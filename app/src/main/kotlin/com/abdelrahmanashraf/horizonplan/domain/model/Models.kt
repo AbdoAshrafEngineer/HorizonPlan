@@ -35,7 +35,7 @@ data class Task(
     val createdAtMillis: Long = 0,
 )
 
-enum class AnchorKind { WORK, SLEEP, MEAL, MEETING, COMMUTE, OTHER }
+enum class AnchorKind { WORK, SLEEP, MEAL, MEETING, COMMUTE, OTHER, PRAYER }
 
 /**
  * A fixed block. [endMinute] <= [startMinute] means it crosses midnight (e.g. sleep 23:00-07:00);
@@ -181,6 +181,7 @@ data class UserSettings(
     val isSeeded: Boolean = false,
     val isOnboarded: Boolean = false,
     val isDemoRemoved: Boolean = false,
+    val prayer: com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerSettings = com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerSettings(),
 )
 
 enum class DeferStatus { DEFERRED, DEADLINE_CONFLICT }

@@ -48,6 +48,7 @@ import com.abdelrahmanashraf.horizonplan.domain.model.BlockStatus
 import com.abdelrahmanashraf.horizonplan.domain.model.BlockType
 import com.abdelrahmanashraf.horizonplan.domain.model.ScheduledBlock
 import com.abdelrahmanashraf.horizonplan.ui.common.anchorIcon
+import com.abdelrahmanashraf.horizonplan.ui.common.anchorTitle
 import com.abdelrahmanashraf.horizonplan.ui.common.breakIcon
 import com.abdelrahmanashraf.horizonplan.ui.common.categoryIcon
 import com.abdelrahmanashraf.horizonplan.ui.common.clock
@@ -145,7 +146,7 @@ fun DayTimeline(
                     Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.Top) {
                         Icon(anchorIcon(anchor.kind), contentDescription = null, modifier = Modifier.size(16.dp))
                         Text(
-                            anchor.title,
+                            anchorTitle(anchor.title),
                             style = MaterialTheme.typography.labelMedium,
                             modifier = Modifier.padding(start = 6.dp),
                             maxLines = 1,

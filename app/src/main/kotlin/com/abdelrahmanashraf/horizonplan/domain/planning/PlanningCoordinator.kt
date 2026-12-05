@@ -24,6 +24,7 @@ import com.abdelrahmanashraf.horizonplan.domain.model.PlanDiagnostics
 import com.abdelrahmanashraf.horizonplan.domain.model.ScheduledBlock
 import com.abdelrahmanashraf.horizonplan.domain.model.Task
 import com.abdelrahmanashraf.horizonplan.domain.model.UserSettings
+import com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerAnchors
 import java.time.LocalDate
 
 /** Everything the planner needs, read from storage in one go. */
@@ -123,7 +124,8 @@ class PlanningCoordinator(
             val usedHigh = (split.kept + split.fixed)
                 .filter { it.epochDay == date.toEpochDay() && it.type != BlockType.BREAK && it.status != BlockStatus.MISSED && it.cognitiveLoad >= CognitiveLoad.HIGH }
                 .sumOf { it.durationMinutes }
-            highCap[d] = (s.settings.highLoadCapMinutes - usedHigh).coerceAtLeast(0)
+            val cap = PrayerAnchors.highLoadCap(date, s.settings.highLoadCapMinutes, s.settings.prayer)
+            highCap[d] = (cap - usedHigh).coerceAtLeast(0)
         }
 
         val weekResult = engine.solveWeek(

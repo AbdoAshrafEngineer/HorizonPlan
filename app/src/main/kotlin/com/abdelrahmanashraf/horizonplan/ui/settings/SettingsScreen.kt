@@ -158,6 +158,17 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
             }
             items(state.anchors, key = { it.id }) { anchor -> AnchorRow(anchor, onClick = { viewModel.editAnchor(anchor) }) }
 
+            // ---------------------------------------------------------- prayer times
+            item { SectionTitle(stringResource(R.string.prayer_title)) }
+            item {
+                PrayerSettingsSection(
+                    settings = settings.prayer,
+                    onUpdate = viewModel::updatePrayer,
+                    onChooseCity = viewModel::chooseCity,
+                    onDeviceLocation = viewModel::useDeviceLocation,
+                )
+            }
+
             // ---------------------------------------------------------- week start / language
             item { SectionTitle(stringResource(R.string.week_start_title)) }
             item {
@@ -289,7 +300,7 @@ private fun AnchorEditorDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    AnchorKind.entries.forEach { kind ->
+                    AnchorKind.entries.filter { it != AnchorKind.PRAYER }.forEach { kind ->
                         FilterChip(
                             selected = draft.kind == kind,
                             onClick = { onChange { it.copy(kind = kind) } },

@@ -9,6 +9,7 @@ import com.abdelrahmanashraf.horizonplan.domain.model.EnergyProfile
 import com.abdelrahmanashraf.horizonplan.domain.model.ScheduledBlock
 import com.abdelrahmanashraf.horizonplan.domain.planning.AnchorExpander
 import com.abdelrahmanashraf.horizonplan.domain.planning.QuickOption
+import com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerAnchors
 import com.abdelrahmanashraf.horizonplan.domain.repository.AnchorRepository
 import com.abdelrahmanashraf.horizonplan.domain.repository.ScheduleRepository
 import com.abdelrahmanashraf.horizonplan.domain.repository.SettingsRepository
@@ -93,7 +94,7 @@ class TodayViewModel @Inject constructor(
             date = date,
             nowMinute = now,
             blocks = blocks,
-            anchors = AnchorExpander.spansOn(anchorList, date).map {
+            anchors = AnchorExpander.spansOn(anchorList + PrayerAnchors.forRange(userSettings.prayer, date.minusDays(1), 2), date).map {
                 TimelineAnchor(it.anchor.title, it.anchor.kind, it.range.start, it.range.end)
             },
             energy = userSettings.energy.hourly,

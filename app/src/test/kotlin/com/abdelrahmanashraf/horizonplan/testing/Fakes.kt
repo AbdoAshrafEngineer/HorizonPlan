@@ -138,6 +138,7 @@ class FakeSettingsRepository(initial: UserSettings = UserSettings(isSeeded = tru
     override suspend fun markSeeded() = state.update { it.copy(isSeeded = true) }
     override suspend fun markOnboarded() = state.update { it.copy(isOnboarded = true) }
     override suspend fun markDemoRemoved() = state.update { it.copy(isDemoRemoved = true) }
+    override suspend fun setPrayer(settings: com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerSettings) = state.update { it.copy(prayer = settings) }
 }
 
 class FakeTaskRepository : TaskRepository {

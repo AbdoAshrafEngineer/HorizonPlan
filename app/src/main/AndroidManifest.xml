@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- 100% offline: no INTERNET permission on purpose. -->
+    <!-- Optional, approximate only: used once to calculate prayer times for your area. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <application
         android:name=".HorizonApp"

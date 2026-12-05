@@ -10,6 +10,7 @@ import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.LocalCafe
+import androidx.compose.material.icons.outlined.Mosque
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.ShoppingCart
@@ -105,6 +106,7 @@ fun anchorKindLabel(kind: AnchorKind): String = stringResource(
         AnchorKind.MEETING -> R.string.anchor_meeting
         AnchorKind.COMMUTE -> R.string.anchor_commute
         AnchorKind.OTHER -> R.string.anchor_other
+        AnchorKind.PRAYER -> R.string.anchor_prayer
     },
 )
 
@@ -115,6 +117,7 @@ fun anchorIcon(kind: AnchorKind): ImageVector = when (kind) {
     AnchorKind.MEETING -> Icons.Outlined.Groups
     AnchorKind.COMMUTE -> Icons.Outlined.DirectionsCar
     AnchorKind.OTHER -> Icons.Outlined.Event
+    AnchorKind.PRAYER -> Icons.Outlined.Mosque
 }
 
 @Composable
@@ -140,3 +143,22 @@ fun priorityName(priority: Int): String = stringResource(
         else -> R.string.priority_5
     },
 )
+
+/** Localised title for anchors; generated prayer anchors store a key like "prayer:FAJR". */
+@Composable
+fun anchorTitle(title: String): String {
+    val block = com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerAnchors.blockOf(title) ?: return title
+    return stringResource(prayerBlockLabel(block))
+}
+
+fun prayerBlockLabel(block: com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerBlock): Int = when (block) {
+    com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerBlock.FAJR -> R.string.prayer_fajr
+    com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerBlock.DHUHR -> R.string.prayer_dhuhr
+    com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerBlock.ASR -> R.string.prayer_asr
+    com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerBlock.MAGHRIB -> R.string.prayer_maghrib
+    com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerBlock.ISHA -> R.string.prayer_isha
+    com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerBlock.JUMUAH -> R.string.prayer_jumuah
+    com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerBlock.SUHOOR -> R.string.prayer_suhoor
+    com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerBlock.IFTAR -> R.string.prayer_iftar
+    com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerBlock.TARAWEEH -> R.string.prayer_taraweeh
+}

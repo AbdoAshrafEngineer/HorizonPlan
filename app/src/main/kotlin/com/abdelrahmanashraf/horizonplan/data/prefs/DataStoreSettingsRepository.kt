@@ -12,6 +12,7 @@ import com.abdelrahmanashraf.horizonplan.domain.model.EnergyPreset
 import com.abdelrahmanashraf.horizonplan.domain.model.EnergyProfile
 import com.abdelrahmanashraf.horizonplan.domain.model.SolverWeights
 import com.abdelrahmanashraf.horizonplan.domain.model.UserSettings
+import com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerSettings
 import com.abdelrahmanashraf.horizonplan.domain.repository.SettingsRepository
 import java.io.IOException
 import java.time.DayOfWeek
@@ -40,6 +41,7 @@ class DataStoreSettingsRepository @Inject constructor(
         val SEEDED = booleanPreferencesKey("seeded")
         val ONBOARDED = booleanPreferencesKey("onboarded")
         val DEMO_REMOVED = booleanPreferencesKey("demo_removed")
+        val PRAYER = stringPreferencesKey("prayer_settings")
     }
 
     override val settings: Flow<UserSettings> = dataStore.data
@@ -94,6 +96,10 @@ class DataStoreSettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.ONBOARDED] = true }
     }
 
+    override suspend fun setPrayer(settings: PrayerSettings) {
+        dataStore.edit { it[Keys.PRAYER] = PrayerSettingsCodec.encode(settings) }
+    }
+
     override suspend fun markDemoRemoved() {
         dataStore.edit { it[Keys.DEMO_REMOVED] = true }
     }
@@ -120,6 +126,7 @@ class DataStoreSettingsRepository @Inject constructor(
             isSeeded = p[Keys.SEEDED] ?: false,
             isOnboarded = p[Keys.ONBOARDED] ?: false,
             isDemoRemoved = p[Keys.DEMO_REMOVED] ?: false,
+            prayer = p[Keys.PRAYER]?.let(PrayerSettingsCodec::decode) ?: PrayerSettings(),
         )
     }
 }

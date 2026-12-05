@@ -8,6 +8,10 @@ import com.abdelrahmanashraf.horizonplan.domain.model.AppLanguage
 import com.abdelrahmanashraf.horizonplan.domain.model.EnergyPreset
 import com.abdelrahmanashraf.horizonplan.domain.model.SolverWeights
 import com.abdelrahmanashraf.horizonplan.domain.model.UserSettings
+import com.abdelrahmanashraf.horizonplan.domain.prayer.Cities
+import com.abdelrahmanashraf.horizonplan.domain.prayer.City
+import com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerLocation
+import com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerSettings
 import com.abdelrahmanashraf.horizonplan.domain.repository.AnchorRepository
 import com.abdelrahmanashraf.horizonplan.domain.repository.ScheduleRepository
 import com.abdelrahmanashraf.horizonplan.domain.repository.SettingsRepository
@@ -85,6 +89,24 @@ class SettingsViewModel @Inject constructor(
 
     /** The UI applies the locale through AppCompatDelegate; this only remembers the choice. */
     fun setLanguage(language: AppLanguage) = viewModelScope.launch { settingsRepository.setLanguage(language) }
+
+    // ---------------------------------------------------------------- prayer times
+    fun updatePrayer(transform: (PrayerSettings) -> PrayerSettings) = persistAndReplan {
+        settingsRepository.setPrayer(transform(settingsRepository.current().prayer))
+    }
+
+    fun chooseCity(city: City) = updatePrayer { it.copy(enabled = true, location = city.toLocation()) }
+
+    /** GPS fix: keep exact coordinates, take country (for the method) from the nearest known city. */
+    fun useDeviceLocation(latitude: Double, longitude: Double) {
+        val nearest = Cities.nearest(latitude, longitude)
+        updatePrayer {
+            it.copy(
+                enabled = true,
+                location = PrayerLocation(Cities.MY_LOCATION_ID, latitude, longitude, java.time.ZoneId.systemDefault().id, nearest.countryCode),
+            )
+        }
+    }
 
     // ---------------------------------------------------------------- anchors
     fun newAnchor() = local.update { it.copy(anchorDraft = AnchorDraft()) }

@@ -22,6 +22,7 @@ import com.abdelrahmanashraf.horizonplan.domain.planning.PlanItemFactory
 import com.abdelrahmanashraf.horizonplan.domain.planning.PlanOutcome
 import com.abdelrahmanashraf.horizonplan.domain.planning.PlanningCoordinator
 import com.abdelrahmanashraf.horizonplan.domain.planning.QuickOption
+import com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerAnchors
 import com.abdelrahmanashraf.horizonplan.domain.repository.ScheduleRepository
 import com.abdelrahmanashraf.horizonplan.domain.repository.SettingsRepository
 import com.abdelrahmanashraf.horizonplan.domain.repository.TimeProvider
@@ -194,14 +195,16 @@ class RoomScheduleRepository @Inject constructor(
     private suspend fun snapshot(): HorizonSnapshot = withContext(io) {
         val today = time.today()
         val from = today.toEpochDay()
+        val settings = settingsRepository.current()
         HorizonSnapshot(
             today = today,
             nowMinute = time.nowMinute(),
             tasks = taskDao.getAll().map { it.toDomain() },
             goals = learningDao.getGoals().map { it.toDomain() },
-            anchors = anchorDao.getAll().map { it.toDomain() },
+            anchors = anchorDao.getAll().map { it.toDomain() } +
+                PrayerAnchors.forRange(settings.prayer, today.minusDays(1), HORIZON_DAYS + 1),
             blocks = scheduleDao.getRange(from, from + HORIZON_DAYS - 1).map { it.toDomain() },
-            settings = settingsRepository.current(),
+            settings = settings,
         )
     }
 

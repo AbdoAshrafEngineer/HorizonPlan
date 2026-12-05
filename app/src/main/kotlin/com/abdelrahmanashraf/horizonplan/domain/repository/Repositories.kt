@@ -46,6 +46,7 @@ interface SettingsRepository {
     suspend fun markSeeded()
     suspend fun markOnboarded()
     suspend fun markDemoRemoved()
+    suspend fun setPrayer(settings: com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerSettings)
 }
 
 interface ScheduleRepository {

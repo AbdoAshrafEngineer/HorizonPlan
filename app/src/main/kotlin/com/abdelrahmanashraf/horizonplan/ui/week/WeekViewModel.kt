@@ -13,6 +13,7 @@ import com.abdelrahmanashraf.horizonplan.domain.model.UserSettings
 import com.abdelrahmanashraf.horizonplan.domain.planning.AnchorExpander
 import com.abdelrahmanashraf.horizonplan.domain.planning.HORIZON_DAYS
 import com.abdelrahmanashraf.horizonplan.domain.planning.PlanItemFactory
+import com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerAnchors
 import com.abdelrahmanashraf.horizonplan.domain.repository.AnchorRepository
 import com.abdelrahmanashraf.horizonplan.domain.repository.LearningRepository
 import com.abdelrahmanashraf.horizonplan.domain.repository.ScheduleRepository
@@ -111,13 +112,14 @@ class WeekViewModel @Inject constructor(
         userSettings: UserSettings,
     ): WeekUiState {
         val work = blocks.filter { it.type != BlockType.BREAK }
+        val allAnchors = anchorList + PrayerAnchors.forRange(userSettings.prayer, today.minusDays(1), HORIZON_DAYS + 1)
         val days = (0 until HORIZON_DAYS).map { d ->
             val date = today.plusDays(d.toLong())
             val dayBlocks = work.filter { it.epochDay == date.toEpochDay() }
             val active = dayBlocks.filter { it.status != BlockStatus.MISSED }
             DaySummary(
                 date = date,
-                freeMinutes = AnchorExpander.freeMinutes(AnchorExpander.blockedRanges(anchorList, date)),
+                freeMinutes = AnchorExpander.freeMinutes(AnchorExpander.blockedRanges(allAnchors, date)),
                 plannedMinutes = active.sumOf { it.durationMinutes },
                 doneMinutes = dayBlocks.filter { it.status == BlockStatus.DONE }.sumOf { it.durationMinutes },
                 highLoadMinutes = active.filter { it.cognitiveLoad >= CognitiveLoad.HIGH }.sumOf { it.durationMinutes },
@@ -137,6 +139,6 @@ class WeekViewModel @Inject constructor(
                 }.sumOf { it.durationMinutes },
             )
         }
-        return WeekUiState(days = days, goals = goalProgress, highLoadCap = userSettings.highLoadCapMinutes)
+        return WeekUiState(days = days, goals = goalProgress, highLoadCap = PrayerAnchors.highLoadCap(today, userSettings.highLoadCapMinutes, userSettings.prayer))
     }
 }
