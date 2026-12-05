@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.abdelrahmanashraf.horizonplan.ui.week
 
 import androidx.compose.foundation.background

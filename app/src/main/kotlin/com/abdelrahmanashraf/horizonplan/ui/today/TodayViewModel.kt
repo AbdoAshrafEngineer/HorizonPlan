@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
 package com.abdelrahmanashraf.horizonplan.ui.today
 
 import androidx.lifecycle.ViewModel

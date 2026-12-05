@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package com.abdelrahmanashraf.horizonplan.ui.theme
 
 import android.os.Build

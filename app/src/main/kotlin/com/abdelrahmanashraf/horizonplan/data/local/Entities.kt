@@ -10,7 +10,6 @@ import com.abdelrahmanashraf.horizonplan.domain.model.AnchorKind
 import com.abdelrahmanashraf.horizonplan.domain.model.BlockStatus
 import com.abdelrahmanashraf.horizonplan.domain.model.BlockType
 import com.abdelrahmanashraf.horizonplan.domain.model.Category
-import kotlinx.serialization.Serializable
 
 @Entity(tableName = "tasks", indices = [Index("isCompleted"), Index("deadlineEpochDay")])
 data class TaskEntity(
@@ -121,7 +120,6 @@ data class PlanRunEntity(
     }
 }
 
-@Serializable
 data class DeferredItemDto(
     val title: String,
     val minutes: Int,

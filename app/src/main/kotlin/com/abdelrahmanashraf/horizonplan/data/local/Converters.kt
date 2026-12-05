@@ -5,13 +5,11 @@ import com.abdelrahmanashraf.horizonplan.domain.model.AnchorKind
 import com.abdelrahmanashraf.horizonplan.domain.model.BlockStatus
 import com.abdelrahmanashraf.horizonplan.domain.model.BlockType
 import com.abdelrahmanashraf.horizonplan.domain.model.Category
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
+import org.json.JSONArray
+import org.json.JSONObject
 
-/** Enums are stored by name (stable across reordering); diagnostics lists as JSON. */
+/** Enums are stored by name (stable across reordering); diagnostics lists as JSON (org.json, no codegen). */
 class Converters {
-    private val json = Json { ignoreUnknownKeys = true }
-    private val deferredSerializer = ListSerializer(DeferredItemDto.serializer())
 
     @TypeConverter fun categoryToString(value: Category): String = value.name
     @TypeConverter fun stringToCategory(value: String): Category =
@@ -29,7 +27,17 @@ class Converters {
     @TypeConverter fun stringToBlockStatus(value: String): BlockStatus =
         BlockStatus.entries.firstOrNull { it.name == value } ?: BlockStatus.PLANNED
 
-    @TypeConverter fun deferredToJson(value: List<DeferredItemDto>): String = json.encodeToString(deferredSerializer, value)
-    @TypeConverter fun jsonToDeferred(value: String): List<DeferredItemDto> =
-        runCatching { json.decodeFromString(deferredSerializer, value) }.getOrDefault(emptyList())
+    @TypeConverter fun deferredToJson(value: List<DeferredItemDto>): String = JSONArray().apply {
+        value.forEach { d ->
+            put(JSONObject().put("title", d.title).put("minutes", d.minutes).put("priority", d.priority).put("status", d.status).put("reason", d.reason))
+        }
+    }.toString()
+
+    @TypeConverter fun jsonToDeferred(value: String): List<DeferredItemDto> = runCatching {
+        val array = JSONArray(value)
+        List(array.length()) { i ->
+            val o = array.getJSONObject(i)
+            DeferredItemDto(o.getString("title"), o.getInt("minutes"), o.getInt("priority"), o.getString("status"), o.getInt("reason"))
+        }
+    }.getOrDefault(emptyList())
 }
