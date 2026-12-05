@@ -1,0 +1,68 @@
+name: Build OR-Tools for Android
+
+# Cross-compiles Google OR-Tools (C++ only, CP-SAT/routing/LP core) for Android with the NDK
+# and publishes static libraries + headers as release "ortools-android-v9.15".
+# The app's build downloads them (see app/src/main/cpp/CMakeLists.txt).
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/ortools-android.yml']
+
+permissions:
+  contents: write
+
+env:
+  ORTOOLS_TAG: v9.15
+  NDK_VERSION: 29.0.14206865
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, x86_64]
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - name: Fetch OR-Tools source
+        run: git clone --depth 1 -b "$ORTOOLS_TAG" https://github.com/google/or-tools.git or-tools
+      - name: Configure (Android NDK toolchain)
+        run: |
+          NDK="$ANDROID_HOME/ndk/$NDK_VERSION"
+          ls "$NDK" >/dev/null
+          cmake -S or-tools -B build -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=${{ matrix.abi }} -DANDROID_PLATFORM=android-26 -DANDROID_STL=c++_static \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/install" \
+            -DBUILD_DEPS=ON -DBUILD_SHARED_LIBS=OFF -DBUILD_CXX=ON \
+            -DBUILD_PYTHON=OFF -DBUILD_JAVA=OFF -DBUILD_DOTNET=OFF \
+            -DBUILD_SAMPLES=OFF -DBUILD_EXAMPLES=OFF -DBUILD_TESTING=OFF -DBUILD_DOC=OFF \
+            -DBUILD_FLATZINC=OFF \
+            -DUSE_COINOR=OFF -DUSE_SCIP=OFF -DUSE_HIGHS=OFF -DUSE_GLPK=OFF -DUSE_PDLP=OFF \
+            2>&1 | tee configure.log
+          exit ${PIPESTATUS[0]}
+      - name: Build
+        run: |
+          cmake --build build -j4 2>&1 | tail -n 400 > build-tail.log
+          exit ${PIPESTATUS[0]}
+      - name: Install and package
+        run: |
+          cmake --install build
+          tar czf ortools-android-${{ matrix.abi }}.tar.gz -C install .
+          ls -lh ortools-android-${{ matrix.abi }}.tar.gz
+      - name: Publish release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view ortools-android-v9.15 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create ortools-android-v9.15 -R "$GITHUB_REPOSITORY" --title "OR-Tools v9.15 for Android" \
+              --notes "Static OR-Tools libraries + headers cross-compiled with NDK $NDK_VERSION (C++ only)."
+          gh release upload ortools-android-v9.15 ortools-android-${{ matrix.abi }}.tar.gz -R "$GITHUB_REPOSITORY" --clobber
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ortools-logs-${{ matrix.abi }}
+          path: |
+            configure.log
+            build-tail.log
