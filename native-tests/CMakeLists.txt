@@ -32,3 +32,7 @@ target_compile_options(solver_tests PRIVATE -Wall -Wextra)
 
 include(GoogleTest)
 gtest_discover_tests(solver_tests)
+
+# Command-line solver used by benchmark/cpsat_benchmark.py (CP-SAT comparison).
+add_executable(solver_cli benchmark/solver_cli.cpp)
+target_link_libraries(solver_cli PRIVATE horizon_core)

@@ -210,3 +210,21 @@ TEST(WeekSolver, FinishesWithinBudgetForRealisticWeek) {
     std::printf("[ info ] week: 80 items, %d iterations in %lld us\n", r.iterations, static_cast<long long>(us));
     EXPECT_LT(us, 20000);
 }
+
+TEST(WeekSolver, PullsWholePrerequisiteChainForward) {
+    // Chain A -> B -> C -> D where D has an earlier deadline than its predecessors:
+    // D can only be placed if A, B and C all move to early days together.
+    WeekInput in = uniformWeek(200, 200);
+    WeekItem a = task(1, 90, 3, 3, 5);
+    WeekItem b = task(2, 90, 1, 3, 6);  b.prereq = 0;
+    WeekItem c = task(3, 90, 1, 3, 6);  c.prereq = 1;
+    WeekItem d = task(4, 90, 5, 3, 3);  d.prereq = 2;
+    a.prevDay = 4; b.prevDay = 5; c.prevDay = 6;  // previous plan put the chain late
+    in.items = {a, b, c, d};
+    SolverConfig cfg;
+    cfg.maxIterations = 0;  // repair alone must find it
+    const WeekResult r = solveWeek(in, cfg);
+    expectHardConstraints(in, r);
+    EXPECT_EQ(r.status[3], kScheduled);
+    EXPECT_LE(r.day[3], 3);
+}

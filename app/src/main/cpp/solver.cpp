@@ -128,11 +128,17 @@ public:
         return term;
     }
 
+    // Balance only matters on days with real capacity; a nearly blocked day (travel,
+    // family) must not drag the rest of the week down. The scale is kept small enough
+    // that spreading work never outweighs doing it.
+    static constexpr int kMinBalanceCapacity = 120;
+    static constexpr double kVarianceScale = 2.0;
+
     double variancePenalty() const {
         int count = 0;
         double sum = 0.0;
         for (int d = 0; d < days_; ++d) {
-            if (in_.capacity[d] <= 0) continue;
+            if (in_.capacity[d] < kMinBalanceCapacity) continue;
             sum += static_cast<double>(dayMinutes_[d]) / in_.capacity[d];
             ++count;
         }
@@ -140,11 +146,11 @@ public:
         const double mean = sum / count;
         double var = 0.0;
         for (int d = 0; d < days_; ++d) {
-            if (in_.capacity[d] <= 0) continue;
+            if (in_.capacity[d] < kMinBalanceCapacity) continue;
             const double u = static_cast<double>(dayMinutes_[d]) / in_.capacity[d] - mean;
             var += u * u;
         }
-        return w_.variance * var * 10.0;
+        return w_.variance * var * kVarianceScale;
     }
 
     double objective() const {
@@ -276,6 +282,7 @@ void evictionPass(WeekModel& m) {
             std::vector<int> cands;
             for (int j = 0; j < m.size(); ++j) {
                 if (m.dayOf(j) != d || m.fixed(j) || m.value(j) >= m.value(i)) continue;
+                if (j == m.prereqOf(i)) continue;  // never evict the item's own prerequisite
                 bool hasScheduledDependent = false;
                 for (int k : m.dependents(j))
                     if (m.dayOf(k) != kNoDay) hasScheduledDependent = true;
@@ -312,6 +319,134 @@ void evictionPass(WeekModel& m) {
         for (int j : bestEvict) m.set(j, kNoDay);
         m.set(i, bestDay);
         for (int j : bestEvict) greedyInsert(m, j);
+    }
+}
+
+void restoreDays(WeekModel& m, const std::vector<int>& snapshot) {
+    for (int i = 0; i < m.size(); ++i)
+        if (m.dayOf(i) != snapshot[i]) m.set(i, kNoDay);
+    for (int i = 0; i < m.size(); ++i)
+        if (m.dayOf(i) != snapshot[i]) m.set(i, snapshot[i]);
+}
+
+// Free capacity on day d by deferring lower-value items (never protected chain members,
+// fixed items, or items whose dependents are scheduled). Returns whether d now fits.
+bool makeRoom(WeekModel& m, int d, const std::vector<char>& protect, double limit) {
+    if (m.dayOk(d)) return true;
+    std::vector<int> cands;
+    for (int j = 0; j < m.size(); ++j) {
+        if (m.dayOf(j) != d || m.fixed(j) || protect[j] || m.value(j) >= limit) continue;
+        bool hasScheduledDependent = false;
+        for (int k : m.dependents(j))
+            if (m.dayOf(k) != kNoDay) hasScheduledDependent = true;
+        if (!hasScheduledDependent) cands.push_back(j);
+    }
+    std::stable_sort(cands.begin(), cands.end(), [&](int a, int b) { return m.value(a) < m.value(b); });
+    // First relieve the deep-work cap with high-load items only, then plain capacity.
+    for (int j : cands) {
+        if (m.dayHigh(d) <= m.highCap(d)) break;
+        if (m.item(j).load >= kHighLoad && m.dayOf(j) == d) m.set(j, kNoDay);
+    }
+    for (int j : cands) {
+        if (m.dayOk(d)) return true;
+        if (m.dayOf(j) == d && m.dayMinutes(d) > m.capacity(d)) m.set(j, kNoDay);
+    }
+    return m.dayOk(d);
+}
+
+// Make sure the prerequisite chain of item i is scheduled on or before day d, moving earlier
+// pieces forward (latest feasible day first) and, if needed, evicting lower-value items.
+// Leaves partial moves on failure; the caller restores.
+bool pullPrerequisites(WeekModel& m, int i, int d, const std::vector<char>& protect, double limit, int depth = 0) {
+    const int p = m.prereqOf(i);
+    if (p < 0) return true;
+    if (m.dayOf(p) != kNoDay && m.dayOf(p) <= d) return true;
+    if (depth > m.size() || m.fixed(p)) return false;
+    const std::vector<int> before = m.days_of();
+    for (int dp = std::min(d, m.hi(p)); dp >= m.lo(p); --dp) {
+        m.set(p, dp);
+        bool ok = makeRoom(m, dp, protect, limit);
+        for (int j : m.dependents(p))
+            if (j != i && m.dayOf(j) != kNoDay && m.dayOf(j) < dp) ok = false;
+        if (ok && pullPrerequisites(m, p, dp, protect, limit, depth + 1)) return true;
+        restoreDays(m, before);
+    }
+    return false;
+}
+
+// Hill-climb a small set of items (e.g. a pulled chain) over their windows, keeping order valid.
+void localImprove(WeekModel& m, const std::vector<int>& members) {
+    for (int pass = 0; pass < 6; ++pass) {
+        bool improved = false;
+        for (int j : members) {
+            if (m.fixed(j) || m.dayOf(j) == kNoDay) continue;
+            const int cur = m.dayOf(j);
+            double best = m.objective();
+            int bestDay = cur;
+            for (int dd = m.lo(j); dd <= m.hi(j); ++dd) {
+                if (dd == cur) continue;
+                m.set(j, dd);
+                if (m.dayOk(dd) && m.orderOk(j)) {
+                    const double obj = m.objective();
+                    if (obj > best + 1e-9) {
+                        best = obj;
+                        bestDay = dd;
+                    }
+                }
+                m.set(j, cur);
+            }
+            if (bestDay != cur) {
+                m.set(j, bestDay);
+                improved = true;
+            }
+        }
+        if (!improved) break;
+    }
+}
+
+// Chain repair: a deferred item whose prerequisites sit too late can only be placed if the
+// whole chain moves earlier together, which single-item moves cannot discover.
+void chainPullPass(WeekModel& m) {
+    std::vector<int> order;
+    for (int i = 0; i < m.size(); ++i)
+        if (m.dayOf(i) == kNoDay && !m.windowEmpty(i) && m.prereqOf(i) >= 0) order.push_back(i);
+    std::stable_sort(order.begin(), order.end(),
+                     [&](int a, int b) { return m.value(a) > m.value(b); });
+    for (int i : order) {
+        if (m.dayOf(i) != kNoDay) continue;
+        const std::vector<int> start = m.days_of();
+        double best = m.objective();
+        std::vector<int> bestDays;
+        // The chain (i and its ancestors) is protected from eviction.
+        std::vector<char> protect(m.size(), 0);
+        for (int k = i, guard = 0; k >= 0 && guard <= m.size(); k = m.prereqOf(k), ++guard) protect[k] = 1;
+        const double limit = m.value(i);
+        for (int d = m.hi(i); d >= m.lo(i); --d) {
+            // Reserve i's slot first so the pulled chain is packed around it.
+            m.set(i, d);
+            if (makeRoom(m, d, protect, limit) && pullPrerequisites(m, i, d, protect, limit) && m.dayOk(d) &&
+                m.orderOk(i)) {
+                // Give evicted items a chance to land elsewhere.
+                std::vector<int> evicted;
+                for (int j = 0; j < m.size(); ++j)
+                    if (start[j] != kNoDay && m.dayOf(j) == kNoDay) evicted.push_back(j);
+                std::stable_sort(evicted.begin(), evicted.end(), [&](int a, int b) { return m.value(a) > m.value(b); });
+                for (int j : evicted) greedyInsert(m, j);
+                std::vector<int> chain;
+                for (int k = i; k >= 0; k = m.prereqOf(k)) {
+                    chain.push_back(k);
+                    if (chain.size() > static_cast<size_t>(m.size())) break;
+                }
+                localImprove(m, chain);
+                const double obj = m.objective();
+                if (obj > best + 1e-9) {
+                    best = obj;
+                    bestDays = m.days_of();
+                }
+            }
+            restoreDays(m, start);
+        }
+        if (!bestDays.empty()) restoreDays(m, bestDays);
     }
 }
 
@@ -357,6 +492,12 @@ WeekResult solveWeek(const WeekInput& input, const SolverConfig& config) {
         }
     }
     insertPass(m);
+    chainPullPass(m);
+    {
+        std::vector<int> everyone(n);
+        std::iota(everyone.begin(), everyone.end(), 0);
+        localImprove(m, everyone);
+    }
 
     // ---- 2. simulated annealing over day assignments.
     std::vector<int> movable;
@@ -440,6 +581,14 @@ WeekResult solveWeek(const WeekInput& input, const SolverConfig& config) {
     }
     evictionPass(m);
     insertPass(m);
+    chainPullPass(m);
+    insertPass(m);
+    {
+        // Final deterministic hill-climb: relocate any item if it improves the objective.
+        std::vector<int> everyone(n);
+        std::iota(everyone.begin(), everyone.end(), 0);
+        localImprove(m, everyone);
+    }
 
     // ---- 4. outputs and diagnostics.
     for (int i = 0; i < n; ++i) {
