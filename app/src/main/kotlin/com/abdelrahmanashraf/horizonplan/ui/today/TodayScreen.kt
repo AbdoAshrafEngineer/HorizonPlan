@@ -21,23 +21,26 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -52,9 +55,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -70,6 +76,7 @@ import com.abdelrahmanashraf.horizonplan.ui.common.clock
 import com.abdelrahmanashraf.horizonplan.ui.common.currentLocale
 import com.abdelrahmanashraf.horizonplan.ui.common.durationText
 import com.abdelrahmanashraf.horizonplan.ui.common.formatDate
+import com.abdelrahmanashraf.horizonplan.ui.theme.LocalHorizonPalette
 
 @Composable
 fun TodayRoute(viewModel: TodayViewModel = hiltViewModel()) {
@@ -78,10 +85,12 @@ fun TodayRoute(viewModel: TodayViewModel = hiltViewModel()) {
         state = state,
         actions = TodayActions(
             onReoptimize = viewModel::reoptimize,
+            onPlanWeek = viewModel::planWeek,
             onQuickWindow = viewModel::openQuickWindow,
             onBlockClick = { viewModel.selectBlock(it.id) },
             onDismissBlock = { viewModel.selectBlock(null) },
             onComplete = { viewModel.complete(it.id) },
+            onStartNow = viewModel::startNow,
             onTogglePin = viewModel::togglePin,
             onShift = viewModel::shift,
             onSetStart = viewModel::setStart,
@@ -96,10 +105,12 @@ fun TodayRoute(viewModel: TodayViewModel = hiltViewModel()) {
 /** All callbacks of the stateless screen (keeps the signature small and testable). */
 data class TodayActions(
     val onReoptimize: () -> Unit = {},
+    val onPlanWeek: () -> Unit = {},
     val onQuickWindow: () -> Unit = {},
     val onBlockClick: (ScheduledBlock) -> Unit = {},
     val onDismissBlock: () -> Unit = {},
     val onComplete: (ScheduledBlock) -> Unit = {},
+    val onStartNow: (ScheduledBlock) -> Unit = {},
     val onTogglePin: (ScheduledBlock) -> Unit = {},
     val onShift: (ScheduledBlock, Int) -> Unit = { _, _ -> },
     val onSetStart: (ScheduledBlock, Int) -> Unit = { _, _ -> },
@@ -108,6 +119,25 @@ data class TodayActions(
     val onCloseQuick: () -> Unit = {},
     val onMessageShown: () -> Unit = {},
 )
+
+/** Derived, read-only view of today used by the header card. */
+private data class DayFocus(
+    val current: ScheduledBlock?,
+    val next: ScheduledBlock?,
+    val doneMinutes: Int,
+    val totalMinutes: Int,
+)
+
+private fun focusOf(state: TodayUiState): DayFocus {
+    val work = state.blocks.filter { it.type != BlockType.BREAK && it.status != BlockStatus.MISSED }
+    val planned = work.filter { it.status == BlockStatus.PLANNED }.sortedBy { it.startMinute }
+    return DayFocus(
+        current = planned.firstOrNull { it.startMinute <= state.nowMinute && state.nowMinute < it.endMinute },
+        next = planned.firstOrNull { it.startMinute >= state.nowMinute },
+        doneMinutes = work.filter { it.status == BlockStatus.DONE }.sumOf { it.durationMinutes },
+        totalMinutes = work.sumOf { it.durationMinutes },
+    )
+}
 
 @Composable
 fun TodayScreen(state: TodayUiState, actions: TodayActions) {
@@ -126,6 +156,8 @@ fun TodayScreen(state: TodayUiState, actions: TodayActions) {
         snackbar.showSnackbar(text)
         actions.onMessageShown()
     }
+    val hasWork = state.blocks.any { it.type != BlockType.BREAK }
+    val focus = focusOf(state)
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -142,58 +174,170 @@ fun TodayScreen(state: TodayUiState, actions: TodayActions) {
                         )
                     }
                 },
-                actions = {
-                    IconButton(onClick = actions.onQuickWindow, modifier = Modifier.testTag("quick_window")) {
+            )
+        },
+        floatingActionButton = {
+            if (hasWork) {
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SmallFloatingActionButton(onClick = actions.onQuickWindow, modifier = Modifier.testTag("quick_window")) {
                         Icon(Icons.Outlined.Bolt, contentDescription = stringResource(R.string.quick_window_cd))
                     }
-                    FilledTonalButton(
-                        onClick = actions.onReoptimize,
-                        enabled = !state.isBusy,
-                        modifier = Modifier.padding(end = 8.dp).testTag("reoptimize"),
-                    ) {
-                        Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.size(6.dp))
-                        Text(stringResource(R.string.reoptimize_today))
-                    }
-                },
-            )
+                    ExtendedFloatingActionButton(
+                        onClick = { if (!state.isBusy) actions.onReoptimize() },
+                        icon = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
+                        text = { Text(stringResource(if (state.isBusy) R.string.optimizing else R.string.reoptimize_today)) },
+                        modifier = Modifier.testTag("reoptimize"),
+                    )
+                }
+            }
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            if (state.isBusy) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (state.isBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (!hasWork) {
+                EmptyToday(isBusy = state.isBusy, onPlanWeek = actions.onPlanWeek)
             } else {
-                Spacer(Modifier.height(4.dp))
+                FocusCard(
+                    focus = focus,
+                    energyNow = state.energy.getOrElse(state.nowMinute / 60) { 5 },
+                    onComplete = actions.onComplete,
+                    onStartNow = actions.onStartNow,
+                    onOpen = actions.onBlockClick,
+                    onQuickWindow = actions.onQuickWindow,
+                )
+                DayTimeline(
+                    blocks = state.blocks,
+                    anchors = state.anchors,
+                    energy = state.energy,
+                    nowMinute = state.nowMinute,
+                    onBlockClick = actions.onBlockClick,
+                    modifier = Modifier.weight(1f),
+                )
             }
-            if (state.blocks.none { it.type != BlockType.BREAK }) {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                ) {
-                    Text(stringResource(R.string.today_empty), modifier = Modifier.padding(16.dp))
-                }
-            }
-            DayTimeline(
-                blocks = state.blocks,
-                anchors = state.anchors,
-                energy = state.energy,
-                nowMinute = state.nowMinute,
-                onBlockClick = actions.onBlockClick,
-                modifier = Modifier.weight(1f),
-            )
         }
     }
 
-    state.selectedBlock?.let { block ->
-        BlockActionsSheet(block = block, actions = actions)
+    state.selectedBlock?.let { block -> BlockActionsSheet(block = block, nowMinute = state.nowMinute, actions = actions) }
+    state.quick?.let { quick -> QuickWindowSheet(quick = quick, actions = actions) }
+}
+
+@Composable
+private fun EmptyToday(isBusy: Boolean, onPlanWeek: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(Icons.Outlined.EventAvailable, contentDescription = null, modifier = Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(16.dp))
+        Text(stringResource(R.string.today_empty), style = MaterialTheme.typography.bodyLarge)
+        Spacer(Modifier.height(24.dp))
+        Button(onClick = onPlanWeek, enabled = !isBusy, modifier = Modifier.testTag("plan_from_today")) {
+            Icon(Icons.Outlined.AutoAwesome, contentDescription = null)
+            Spacer(Modifier.size(8.dp))
+            Text(stringResource(R.string.plan_my_week))
+        }
     }
-    state.quick?.let { quick ->
-        QuickWindowSheet(quick = quick, actions = actions)
+}
+
+/** "What should I do now?": current or next block with one-tap actions, plus today's progress. */
+@Composable
+private fun FocusCard(
+    focus: DayFocus,
+    energyNow: Int,
+    onComplete: (ScheduledBlock) -> Unit,
+    onStartNow: (ScheduledBlock) -> Unit,
+    onOpen: (ScheduledBlock) -> Unit,
+    onQuickWindow: () -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    val block = focus.current ?: focus.next
+    val palette = LocalHorizonPalette.current
+    val colors = block?.let { palette.of(it.category) }
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = colors?.container ?: MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = colors?.content ?: MaterialTheme.colorScheme.onSecondaryContainer,
+        ),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("focus_card"),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(if (focus.current != null) R.string.today_in_progress else R.string.today_next_up),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(stringResource(R.string.today_energy_now, energyNow), style = MaterialTheme.typography.labelMedium)
+            }
+            if (block == null) {
+                Text(
+                    stringResource(R.string.today_nothing_left),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
+                OutlinedButton(onClick = onQuickWindow) {
+                    Icon(Icons.Outlined.Bolt, contentDescription = null)
+                    Spacer(Modifier.size(6.dp))
+                    Text(stringResource(R.string.today_free_time))
+                }
+            } else {
+                val whenText = if (focus.current != null) {
+                    stringResource(R.string.today_until, clock(block.endMinute))
+                } else {
+                    stringResource(R.string.today_starts_at, clock(block.startMinute))
+                }
+                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(categoryIcon(block.category), contentDescription = null, modifier = Modifier.size(28.dp))
+                    Spacer(Modifier.size(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(block.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(durationText(block.durationMinutes) + " · " + whenText, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onComplete(block)
+                        },
+                        modifier = Modifier.weight(1f).testTag("focus_done"),
+                    ) {
+                        Icon(Icons.Outlined.CheckCircle, contentDescription = null)
+                        Spacer(Modifier.size(6.dp))
+                        Text(stringResource(R.string.block_mark_done), maxLines = 1)
+                    }
+                    if (focus.current == null) {
+                        FilledTonalButton(onClick = { onStartNow(block) }, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Outlined.PlayArrow, contentDescription = null)
+                            Spacer(Modifier.size(6.dp))
+                            Text(stringResource(R.string.quick_window_start), maxLines = 1)
+                        }
+                    } else {
+                        OutlinedButton(onClick = { onOpen(block) }, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.edit))
+                        }
+                    }
+                }
+            }
+            if (focus.totalMinutes > 0) {
+                Spacer(Modifier.height(12.dp))
+                LinearProgressIndicator(
+                    progress = { focus.doneMinutes / focus.totalMinutes.toFloat() },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    stringResource(R.string.today_progress, durationText(focus.doneMinutes), durationText(focus.totalMinutes)),
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun BlockActionsSheet(block: ScheduledBlock, actions: TodayActions) {
+private fun BlockActionsSheet(block: ScheduledBlock, nowMinute: Int, actions: TodayActions) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var pickTime by rememberSaveable { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = actions.onDismissBlock, sheetState = sheetState) {
@@ -202,10 +346,10 @@ private fun BlockActionsSheet(block: ScheduledBlock, actions: TodayActions) {
                 if (block.type == BlockType.BREAK) stringResource(R.string.block_break) else block.title,
                 style = MaterialTheme.typography.titleLarge,
             )
+            val category = if (block.type != BlockType.BREAK) " · " + categoryLabel(block.category) else ""
             Text(
                 stringResource(R.string.time_range, clock(block.startMinute), clock(block.endMinute)) +
-                    " · " + durationText(block.durationMinutes) +
-                    if (block.type != BlockType.BREAK) " · " + categoryLabel(block.category) else "",
+                    " · " + durationText(block.durationMinutes) + category,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
@@ -216,6 +360,13 @@ private fun BlockActionsSheet(block: ScheduledBlock, actions: TodayActions) {
                     Icon(Icons.Outlined.CheckCircle, contentDescription = null)
                     Spacer(Modifier.size(8.dp))
                     Text(stringResource(R.string.block_mark_done))
+                }
+                if (block.startMinute > nowMinute) {
+                    FilledTonalButton(onClick = { actions.onStartNow(block) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                        Icon(Icons.Outlined.PlayArrow, contentDescription = null)
+                        Spacer(Modifier.size(8.dp))
+                        Text(stringResource(R.string.quick_window_start))
+                    }
                 }
             }
             if (actionable) {

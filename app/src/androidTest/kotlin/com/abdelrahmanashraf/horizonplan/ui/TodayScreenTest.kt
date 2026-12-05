@@ -3,7 +3,6 @@ package com.abdelrahmanashraf.horizonplan.ui
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.abdelrahmanashraf.horizonplan.domain.model.BlockType
@@ -42,7 +41,7 @@ class TodayScreenTest {
                 )
             }
         }
-        compose.onNodeWithText("Write proposal").assertIsDisplayed()
+        compose.onNodeWithTag("focus_card").assertIsDisplayed()
         compose.onNodeWithTag("block_42").performClick()
         assertEquals(42L, clicked?.id)
         compose.onNodeWithTag("reoptimize").performClick()

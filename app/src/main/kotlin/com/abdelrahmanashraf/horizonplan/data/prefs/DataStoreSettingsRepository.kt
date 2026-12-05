@@ -38,6 +38,7 @@ class DataStoreSettingsRepository @Inject constructor(
         val WEIGHTS = stringPreferencesKey("solver_weights")
         val LANGUAGE = stringPreferencesKey("language")
         val SEEDED = booleanPreferencesKey("seeded")
+        val ONBOARDED = booleanPreferencesKey("onboarded")
     }
 
     override val settings: Flow<UserSettings> = dataStore.data
@@ -88,6 +89,10 @@ class DataStoreSettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.SEEDED] = true }
     }
 
+    override suspend fun markOnboarded() {
+        dataStore.edit { it[Keys.ONBOARDED] = true }
+    }
+
     private fun toSettings(p: Preferences): UserSettings {
         val defaults = UserSettings()
         val curve = p[Keys.CURVE]?.split(',')?.mapNotNull { it.trim().toIntOrNull() }
@@ -108,6 +113,7 @@ class DataStoreSettingsRepository @Inject constructor(
             weights = weights,
             language = p[Keys.LANGUAGE]?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() } ?: defaults.language,
             isSeeded = p[Keys.SEEDED] ?: false,
+            isOnboarded = p[Keys.ONBOARDED] ?: false,
         )
     }
 }

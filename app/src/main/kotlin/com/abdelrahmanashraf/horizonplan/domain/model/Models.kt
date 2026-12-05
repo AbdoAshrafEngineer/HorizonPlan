@@ -179,6 +179,7 @@ data class UserSettings(
     val weights: SolverWeights = SolverWeights(),
     val language: AppLanguage = AppLanguage.SYSTEM,
     val isSeeded: Boolean = false,
+    val isOnboarded: Boolean = false,
 )
 
 enum class DeferStatus { DEFERRED, DEADLINE_CONFLICT }

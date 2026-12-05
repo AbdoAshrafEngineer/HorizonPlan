@@ -5,7 +5,7 @@
     <string name="nav_today">اليوم</string>
     <string name="nav_week">الأسبوع</string>
     <string name="nav_backlog">المهام</string>
-    <string name="nav_settings">الطاقة</string>
+    <string name="nav_settings">الإعدادات</string>
 
     <string name="save">حفظ</string>
     <string name="cancel">إلغاء</string>
@@ -157,4 +157,39 @@
     <string name="weight_urgency">إنجاز المهم مبكرًا</string>
     <string name="reset_defaults">استعادة الافتراضي</string>
     <string name="apply_and_replan">تطبيق وإعادة التخطيط</string>
+
+    <!-- UX v2 -->
+    <string name="today_next_up">التالي</string>
+    <string name="today_in_progress">جارٍ الآن</string>
+    <string name="today_nothing_left">لا شيء متبقٍ اليوم</string>
+    <string name="today_progress">تم %1$s من %2$s</string>
+    <string name="today_energy_now">طاقتك الآن %1$d/10</string>
+    <string name="today_until">حتى %1$s</string>
+    <string name="today_starts_at">الساعة %1$s</string>
+    <string name="today_free_time">لديك وقت فراغ؟</string>
+    <string name="quick_add_hint">أضف مهمة ثم اضغط إدخال</string>
+    <string name="add_task_cd">إضافة مهمة بالتفاصيل</string>
+    <string name="section_overdue">متأخرة</string>
+    <string name="section_today">مستحقة اليوم</string>
+    <string name="section_week">الأيام السبعة القادمة</string>
+    <string name="section_later">لاحقًا</string>
+    <string name="section_done">مكتملة</string>
+    <string name="deadline_today">اليوم</string>
+    <string name="deadline_tomorrow">غدًا</string>
+    <string name="deadline_week">بعد أسبوع</string>
+    <string name="deadline_pick">اختر تاريخًا</string>
+    <string name="priority_1">يومًا ما</string>
+    <string name="priority_2">منخفضة</string>
+    <string name="priority_3">عادية</string>
+    <string name="priority_4">مرتفعة</string>
+    <string name="priority_5">عاجلة</string>
+    <string name="welcome_title">مرحبًا بك في HorizonPlan</string>
+    <string name="welcome_1_title">أضف ما يهمك</string>
+    <string name="welcome_1_body">مهام بموعد نهائي وأولوية، وأهداف تعلّم أسبوعية.</string>
+    <string name="welcome_2_title">عرّفه على يومك</string>
+    <string name="welcome_2_body">حدّد الأوقات الثابتة كالنوم والعمل، وساعات ذروة طاقتك.</string>
+    <string name="welcome_3_title">دعه يخطط</string>
+    <string name="welcome_3_body">بلمسة واحدة يُبنى أسبوعك. العمل العميق في أفضل ساعاتك مع استراحات بينها.</string>
+    <string name="welcome_demo">أضفنا مهام تجريبية لتجرّب التطبيق فورًا.</string>
+    <string name="welcome_start">ابدأ</string>
 </resources>

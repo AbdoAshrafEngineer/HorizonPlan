@@ -4,7 +4,7 @@ package com.abdelrahmanashraf.horizonplan.ui.navigation
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.CalendarViewWeek
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Today
@@ -15,6 +15,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -44,12 +46,14 @@ private enum class TopLevel(
     TODAY(TodayDestination, TodayDestination::class, R.string.nav_today, Icons.Outlined.Today),
     WEEK(WeekDestination, WeekDestination::class, R.string.nav_week, Icons.Outlined.CalendarViewWeek),
     BACKLOG(BacklogDestination, BacklogDestination::class, R.string.nav_backlog, Icons.Outlined.Checklist),
-    SETTINGS(SettingsDestination, SettingsDestination::class, R.string.nav_settings, Icons.Outlined.Bolt),
+    SETTINGS(SettingsDestination, SettingsDestination::class, R.string.nav_settings, Icons.Outlined.Tune),
 }
 
 /** Single-activity shell: adaptive bottom bar / rail / drawer + type-safe Navigation Compose graph. */
 @Composable
-fun HorizonNavHost() {
+fun HorizonNavHost(welcomeViewModel: WelcomeViewModel = hiltViewModel()) {
+    val showWelcome by welcomeViewModel.showWelcome.collectAsStateWithLifecycle()
+    if (showWelcome == true) WelcomeSheet(onDismiss = welcomeViewModel::dismiss)
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val current = backStack?.destination

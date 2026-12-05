@@ -56,6 +56,7 @@ import com.abdelrahmanashraf.horizonplan.ui.common.currentLocale
 import com.abdelrahmanashraf.horizonplan.ui.common.durationText
 import com.abdelrahmanashraf.horizonplan.ui.common.formatDate
 import com.abdelrahmanashraf.horizonplan.ui.common.loadLabel
+import com.abdelrahmanashraf.horizonplan.ui.common.priorityName
 import java.time.LocalDate
 
 @Composable
@@ -122,7 +123,7 @@ fun TaskEditorSheet(
                 )
             }
 
-            FieldLabel(stringResource(R.string.task_priority))
+            FieldLabel(stringResource(R.string.task_priority) + ": " + priorityName(draft.priority))
             SegmentedChoice(options = (1..5).toList(), selected = draft.priority, label = { it.toLocaleString() }, onSelect = { p ->
                 onChange { it.copy(priority = p) }
             })
@@ -144,12 +145,25 @@ fun TaskEditorSheet(
                 }
             }
 
-            FieldLabel(stringResource(R.string.task_deadline))
-            AssistChip(
-                onClick = { pickDeadline = true },
-                leadingIcon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null) },
-                label = { Text(formatDate(draft.deadline, locale, "EEEE d MMMM")) },
-            )
+            FieldLabel(stringResource(R.string.task_deadline) + ": " + formatDate(draft.deadline, locale, "EEEE d MMMM"))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    R.string.deadline_today to today,
+                    R.string.deadline_tomorrow to today.plusDays(1),
+                    R.string.deadline_week to today.plusDays(7),
+                ).forEach { (label, date) ->
+                    FilterChip(
+                        selected = draft.deadline == date,
+                        onClick = { onChange { it.copy(deadline = date) } },
+                        label = { Text(stringResource(label)) },
+                    )
+                }
+                AssistChip(
+                    onClick = { pickDeadline = true },
+                    leadingIcon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null) },
+                    label = { Text(stringResource(R.string.deadline_pick)) },
+                )
+            }
 
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.task_pin), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
@@ -249,7 +263,7 @@ fun GoalEditorSheet(
                 }
             }
 
-            FieldLabel(stringResource(R.string.task_priority))
+            FieldLabel(stringResource(R.string.task_priority) + ": " + priorityName(draft.priority))
             SegmentedChoice(options = (1..5).toList(), selected = draft.priority, label = { it.toLocaleString() }, onSelect = { p ->
                 onChange { it.copy(priority = p) }
             })

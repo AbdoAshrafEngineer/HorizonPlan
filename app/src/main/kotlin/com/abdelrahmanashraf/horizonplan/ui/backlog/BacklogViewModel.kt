@@ -166,6 +166,24 @@ class BacklogViewModel @Inject constructor(
         }
     }
 
+    /** One-line capture: 30 min, normal priority, medium load, due in 2 days. Details can be edited later. */
+    fun quickAdd(title: String) {
+        val clean = title.trim()
+        if (clean.isEmpty()) return
+        mutateAndReplan {
+            tasks.save(
+                Task(
+                    title = clean,
+                    durationMinutes = 30,
+                    deadlineEpochDay = time.today().plusDays(2).toEpochDay(),
+                    priority = 3,
+                    cognitiveLoad = CognitiveLoad.MEDIUM,
+                    category = Category.ADMIN,
+                ),
+            )
+        }
+    }
+
     fun deleteTask(taskId: Long) {
         local.update { it.copy(taskDraft = null) }
         mutateAndReplan { tasks.delete(taskId) }

@@ -6,6 +6,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import com.abdelrahmanashraf.horizonplan.ui.common.priorityName
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -92,7 +105,7 @@ fun BacklogRoute(viewModel: BacklogViewModel = hiltViewModel()) {
             }
             if (state.isBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (tab == 0) {
-                TaskList(state.tasks, state.today, onEdit = viewModel::editTask, onToggle = viewModel::toggleCompleted)
+                TaskList(state.tasks, state.today, onEdit = viewModel::editTask, onToggle = viewModel::toggleCompleted, onQuickAdd = viewModel::quickAdd)
             } else {
                 GoalList(state.goals, state.weekStartEpochDay, onEdit = viewModel::editGoal)
             }
@@ -120,47 +133,121 @@ fun BacklogRoute(viewModel: BacklogViewModel = hiltViewModel()) {
     }
 }
 
-@Composable
-private fun TaskList(tasks: List<Task>, today: LocalDate, onEdit: (Task) -> Unit, onToggle: (Task) -> Unit) {
-    if (tasks.isEmpty()) {
-        Text(stringResource(R.string.tasks_empty), modifier = Modifier.padding(24.dp))
-        return
+private enum class TaskSection(val title: Int) {
+    OVERDUE(R.string.section_overdue),
+    TODAY(R.string.section_today),
+    WEEK(R.string.section_week),
+    LATER(R.string.section_later),
+    DONE(R.string.section_done),
+}
+
+private fun sectionOf(task: Task, today: LocalDate): TaskSection {
+    val days = task.deadlineEpochDay - today.toEpochDay()
+    return when {
+        task.isCompleted -> TaskSection.DONE
+        days < 0 -> TaskSection.OVERDUE
+        days == 0L -> TaskSection.TODAY
+        days <= 7 -> TaskSection.WEEK
+        else -> TaskSection.LATER
     }
+}
+
+@Composable
+private fun QuickAddField(onAdd: (String) -> Unit) {
+    var text by rememberSaveable { mutableStateOf("") }
+    val submit = {
+        if (text.isNotBlank()) {
+            onAdd(text)
+            text = ""
+        }
+    }
+    OutlinedTextField(
+        value = text,
+        onValueChange = { text = it },
+        placeholder = { Text(stringResource(R.string.quick_add_hint)) },
+        leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) },
+        trailingIcon = {
+            if (text.isNotBlank()) {
+                IconButton(onClick = submit) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.add)) }
+            }
+        },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { submit() }),
+        shape = MaterialTheme.shapes.extraLarge,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("quick_add"),
+    )
+}
+
+@Composable
+private fun TaskList(
+    tasks: List<Task>,
+    today: LocalDate,
+    onEdit: (Task) -> Unit,
+    onToggle: (Task) -> Unit,
+    onQuickAdd: (String) -> Unit,
+) {
     val locale = currentLocale()
     val palette = LocalHorizonPalette.current
+    val grouped = tasks.groupBy { sectionOf(it, today) }
+    var showDone by rememberSaveable { mutableStateOf(false) }
     LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
-        items(tasks, key = { it.id }) { task ->
-            val deadline = LocalDate.ofEpochDay(task.deadlineEpochDay)
-            val due = if (!task.isCompleted && deadline.isBefore(today)) {
-                stringResource(R.string.task_overdue)
-            } else {
-                stringResource(R.string.task_due, formatDate(deadline, locale, "EEE d MMM"))
-            }
-            val remaining = if (task.remainingMinutes in 1 until task.durationMinutes) {
-                " · " + stringResource(R.string.task_remaining, durationText(task.remainingMinutes))
-            } else ""
-            ListItem(
-                modifier = Modifier.clickable { onEdit(task) },
-                leadingContent = {
-                    Icon(categoryIcon(task.category), contentDescription = categoryLabel(task.category), tint = palette.of(task.category).content)
-                },
-                headlineContent = {
-                    Text(task.title, textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null)
-                },
-                supportingContent = {
+        item { QuickAddField(onQuickAdd) }
+        if (tasks.isEmpty()) {
+            item { Text(stringResource(R.string.tasks_empty), modifier = Modifier.padding(24.dp)) }
+        }
+        TaskSection.entries.forEach { section ->
+            val sectionTasks = grouped[section].orEmpty()
+            if (sectionTasks.isEmpty()) return@forEach
+            item(key = "header_${section.name}") {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .then(if (section == TaskSection.DONE) Modifier.clickable { showDone = !showDone } else Modifier)
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
-                        "${durationText(task.durationMinutes)} · ${stringResource(R.string.priority_short, task.priority)} · $due$remaining",
-                        color = if (!task.isCompleted && deadline.isBefore(today)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        "${stringResource(section.title)} (${sectionTasks.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (section == TaskSection.OVERDUE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f),
                     )
-                },
-                trailingContent = {
-                    Checkbox(
-                        checked = task.isCompleted,
-                        onCheckedChange = { onToggle(task) },
-                        modifier = Modifier.testTag("task_done_${task.id}"),
-                    )
-                },
-            )
+                    if (section == TaskSection.DONE) {
+                        Icon(if (showDone) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
+                    }
+                }
+            }
+            if (section == TaskSection.DONE && !showDone) return@forEach
+            items(sectionTasks, key = { it.id }) { task ->
+                val deadline = LocalDate.ofEpochDay(task.deadlineEpochDay)
+                val remaining = if (task.remainingMinutes in 1 until task.durationMinutes) {
+                    " · " + stringResource(R.string.task_remaining, durationText(task.remainingMinutes))
+                } else ""
+                ListItem(
+                    modifier = Modifier.clickable { onEdit(task) },
+                    leadingContent = {
+                        Icon(categoryIcon(task.category), contentDescription = categoryLabel(task.category), tint = palette.of(task.category).content)
+                    },
+                    headlineContent = {
+                        Text(task.title, textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null)
+                    },
+                    supportingContent = {
+                        Text(
+                            "${durationText(task.durationMinutes)} · ${priorityName(task.priority)} · " +
+                                stringResource(R.string.task_due, formatDate(deadline, locale, "EEE d MMM")) + remaining,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    trailingContent = {
+                        Checkbox(
+                            checked = task.isCompleted,
+                            onCheckedChange = { onToggle(task) },
+                            modifier = Modifier.testTag("task_done_${task.id}"),
+                        )
+                    },
+                )
+            }
         }
     }
 }

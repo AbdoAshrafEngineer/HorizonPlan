@@ -5,8 +5,8 @@
     <!-- Navigation -->
     <string name="nav_today">Today</string>
     <string name="nav_week">Week</string>
-    <string name="nav_backlog">Backlog</string>
-    <string name="nav_settings">Energy</string>
+    <string name="nav_backlog">Tasks</string>
+    <string name="nav_settings">Settings</string>
 
     <!-- Common -->
     <string name="save">Save</string>
@@ -166,4 +166,39 @@
     <string name="weight_urgency">Do important work early</string>
     <string name="reset_defaults">Reset defaults</string>
     <string name="apply_and_replan">Apply &amp; re-plan</string>
+
+    <!-- UX v2 -->
+    <string name="today_next_up">Up next</string>
+    <string name="today_in_progress">In progress</string>
+    <string name="today_nothing_left">Nothing left for today</string>
+    <string name="today_progress">%1$s of %2$s done</string>
+    <string name="today_energy_now">Energy now %1$d/10</string>
+    <string name="today_until">until %1$s</string>
+    <string name="today_starts_at">at %1$s</string>
+    <string name="today_free_time">Free time?</string>
+    <string name="quick_add_hint">Add a task, then press enter</string>
+    <string name="add_task_cd">Add task with details</string>
+    <string name="section_overdue">Overdue</string>
+    <string name="section_today">Due today</string>
+    <string name="section_week">Next 7 days</string>
+    <string name="section_later">Later</string>
+    <string name="section_done">Completed</string>
+    <string name="deadline_today">Today</string>
+    <string name="deadline_tomorrow">Tomorrow</string>
+    <string name="deadline_week">In a week</string>
+    <string name="deadline_pick">Pick date</string>
+    <string name="priority_1">Someday</string>
+    <string name="priority_2">Low</string>
+    <string name="priority_3">Normal</string>
+    <string name="priority_4">High</string>
+    <string name="priority_5">Urgent</string>
+    <string name="welcome_title">Welcome to HorizonPlan</string>
+    <string name="welcome_1_title">Add what matters</string>
+    <string name="welcome_1_body">Tasks with a deadline and priority, plus weekly learning goals.</string>
+    <string name="welcome_2_title">Tell it how your day works</string>
+    <string name="welcome_2_body">Set fixed times like sleep and work, and the hours when your energy peaks.</string>
+    <string name="welcome_3_title">Let it plan</string>
+    <string name="welcome_3_body">One tap builds your week. Deep work lands in your best hours, with breaks in between.</string>
+    <string name="welcome_demo">We added sample tasks so you can try it right away.</string>
+    <string name="welcome_start">Get started</string>
 </resources>

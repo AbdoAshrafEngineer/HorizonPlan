@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -53,7 +54,7 @@ import com.abdelrahmanashraf.horizonplan.ui.common.clock
 import com.abdelrahmanashraf.horizonplan.ui.common.durationText
 import com.abdelrahmanashraf.horizonplan.ui.theme.LocalHorizonPalette
 
-private val MinuteHeight: Dp = 1.5.dp
+private val MinuteHeight: Dp = 2.dp
 private val HourLabelWidth = 56.dp
 private val EnergyStripWidth = 6.dp
 
@@ -73,8 +74,20 @@ fun DayTimeline(
     val scroll = rememberScrollState()
     val density = LocalDensity.current
     val minutePx = with(density) { MinuteHeight.toPx() }
+    // Show waking hours only: from the end of the overnight anchor (or first block) to the
+    // start of the evening sleep anchor (or last block), always including "now".
+    val windowStart = remember(blocks, anchors, nowMinute) {
+        val wake = anchors.filter { it.start == 0 }.maxOfOrNull { it.end } ?: (6 * 60)
+        val first = blocks.minOfOrNull { it.startMinute } ?: wake
+        (minOf(wake, first, nowMinute) / 60) * 60
+    }
+    val windowEnd = remember(blocks, anchors, nowMinute) {
+        val sleep = anchors.filter { it.end >= MINUTES_IN_DAY }.minOfOrNull { it.start } ?: MINUTES_IN_DAY
+        val last = blocks.maxOfOrNull { it.endMinute } ?: sleep
+        (((maxOf(sleep, last, nowMinute + 30) + 59) / 60) * 60).coerceAtMost(MINUTES_IN_DAY)
+    }
     LaunchedEffect(Unit) {
-        scroll.scrollTo(((nowMinute - 90).coerceAtLeast(0) * minutePx).toInt())
+        scroll.scrollTo(((nowMinute - windowStart - 60).coerceAtLeast(0) * minutePx).toInt())
     }
     val palette = LocalHorizonPalette.current
     val contentStart = HourLabelWidth + EnergyStripWidth + 8.dp
@@ -83,13 +96,13 @@ fun DayTimeline(
         modifier
             .fillMaxWidth()
             .verticalScroll(scroll)
-            .height(MinuteHeight * MINUTES_IN_DAY)
+            .height(MinuteHeight * (windowEnd - windowStart))
             .testTag("timeline"),
     ) {
         // Hour grid + labels.
-        for (hour in 0 until 24) {
+        for (hour in windowStart / 60 until windowEnd / 60) {
             Row(
-                Modifier.offset { IntOffset(0, (hour * 60 * minutePx).toInt()) }.fillMaxWidth(),
+                Modifier.offset { IntOffset(0, ((hour * 60 - windowStart) * minutePx).toInt()) }.fillMaxWidth(),
                 verticalAlignment = Alignment.Top,
             ) {
                 Text(
@@ -108,7 +121,7 @@ fun DayTimeline(
         Column(
             Modifier.padding(start = HourLabelWidth).width(EnergyStripWidth).semantics { contentDescription = energyDescription },
         ) {
-            energy.forEach { level ->
+            energy.subList(windowStart / 60, (windowEnd / 60).coerceAtMost(energy.size)).forEach { level ->
                 Box(
                     Modifier
                         .width(EnergyStripWidth)
@@ -119,8 +132,10 @@ fun DayTimeline(
         }
 
         // Anchors.
-        anchors.forEach { anchor ->
-            TimelineSlot(start = anchor.start, end = anchor.end, minutePx = minutePx, contentStart = contentStart) {
+        anchors.forEach { raw ->
+            val anchor = raw.copy(start = maxOf(raw.start, windowStart), end = minOf(raw.end, windowEnd))
+            if (anchor.end <= anchor.start) return@forEach
+            TimelineSlot(start = anchor.start - windowStart, end = anchor.end - windowStart, minutePx = minutePx, contentStart = contentStart) {
                 Surface(
                     color = palette.anchor.container,
                     contentColor = palette.anchor.content,
@@ -143,7 +158,7 @@ fun DayTimeline(
 
         // Planned / done / missed blocks.
         blocks.forEach { block ->
-            TimelineSlot(start = block.startMinute, end = block.endMinute, minutePx = minutePx, contentStart = contentStart) {
+            TimelineSlot(start = block.startMinute - windowStart, end = block.endMinute - windowStart, minutePx = minutePx, contentStart = contentStart) {
                 TimelineBlock(block = block, onClick = { onBlockClick(block) })
             }
         }
@@ -152,7 +167,7 @@ fun DayTimeline(
         val nowLabel = stringResource(R.string.now_label)
         Box(
             Modifier
-                .offset { IntOffset(0, (nowMinute * minutePx).toInt()) }
+                .offset { IntOffset(0, ((nowMinute - windowStart) * minutePx).toInt()) }
                 .padding(start = HourLabelWidth)
                 .fillMaxWidth()
                 .height(2.dp)

@@ -44,6 +44,7 @@ interface SettingsRepository {
     suspend fun setWeights(weights: SolverWeights)
     suspend fun setLanguage(language: AppLanguage)
     suspend fun markSeeded()
+    suspend fun markOnboarded()
 }
 
 interface ScheduleRepository {

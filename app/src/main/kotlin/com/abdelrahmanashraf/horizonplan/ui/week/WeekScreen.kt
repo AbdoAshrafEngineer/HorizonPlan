@@ -169,10 +169,19 @@ private const val MAX_BANNER_ITEMS = 6
 @Composable
 private fun DayCapacityCard(day: DaySummary, highLoadCap: Int) {
     val locale = currentLocale()
-    Card(Modifier.fillMaxWidth()) {
+    val offset = day.date.toEpochDay() - java.time.LocalDate.now().toEpochDay()
+    val label = when (offset) {
+        0L -> stringResource(R.string.deadline_today) + " · " + formatDate(day.date, locale, "d MMM")
+        1L -> stringResource(R.string.deadline_tomorrow) + " · " + formatDate(day.date, locale, "d MMM")
+        else -> formatDate(day.date, locale)
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        border = if (offset == 0L) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+    ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(formatDate(day.date, locale), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 Text(
                     stringResource(R.string.week_free_of, durationText(day.plannedMinutes), durationText(day.freeMinutes)),
                     style = MaterialTheme.typography.bodySmall,

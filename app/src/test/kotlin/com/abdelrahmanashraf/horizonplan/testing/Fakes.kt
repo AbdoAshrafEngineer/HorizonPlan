@@ -136,6 +136,7 @@ class FakeSettingsRepository(initial: UserSettings = UserSettings(isSeeded = tru
     override suspend fun setWeights(weights: SolverWeights) = state.update { it.copy(weights = weights) }
     override suspend fun setLanguage(language: AppLanguage) = state.update { it.copy(language = language) }
     override suspend fun markSeeded() = state.update { it.copy(isSeeded = true) }
+    override suspend fun markOnboarded() = state.update { it.copy(isOnboarded = true) }
 }
 
 class FakeTaskRepository : TaskRepository {

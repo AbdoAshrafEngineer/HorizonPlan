@@ -113,6 +113,19 @@ class TodayViewModel @Inject constructor(
         local.update { it.copy(message = TodayMessage.Reoptimized(diagnostics.solveMillis, diagnostics.deferred.size)) }
     }
 
+    /** Empty-state shortcut: build the whole week from the Today screen. */
+    fun planWeek() = runBusy {
+        val diagnostics = schedule.planWeek()
+        local.update { it.copy(message = TodayMessage.Reoptimized(diagnostics.solveMillis, diagnostics.deferred.size)) }
+    }
+
+    /** "Start now": pins the block at the next 5-minute mark and re-plans the rest of today around it. */
+    fun startNow(block: ScheduledBlock) {
+        selectBlock(null)
+        val start = ((time.nowMinute() + 4) / 5) * 5
+        runBusy { schedule.shiftBlock(block.id, start) }
+    }
+
     fun selectBlock(blockId: Long?) = local.update { it.copy(selectedBlockId = blockId) }
 
     fun complete(blockId: Long) {

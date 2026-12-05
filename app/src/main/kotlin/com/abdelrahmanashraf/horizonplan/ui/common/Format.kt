@@ -129,3 +129,14 @@ fun reasonLabel(reason: DeferReason): String = stringResource(
         DeferReason.NONE -> R.string.reason_none
     },
 )
+
+@Composable
+fun priorityName(priority: Int): String = stringResource(
+    when (priority.coerceIn(1, 5)) {
+        1 -> R.string.priority_1
+        2 -> R.string.priority_2
+        3 -> R.string.priority_3
+        4 -> R.string.priority_4
+        else -> R.string.priority_5
+    },
+)
