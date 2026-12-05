@@ -248,4 +248,8 @@
     <string name="prayer_taraweeh_toggle">Taraweeh after Isha: %1$s</string>
     <string name="prayer_lower_cap">Lower deep-work cap while fasting (by a quarter)</string>
     <string name="prayer_offset">%1$+d min</string>
+    <string name="plan_mode_title">Plan quality</string>
+    <string name="plan_mode_fast">Fast</string>
+    <string name="plan_mode_best">Best plan</string>
+    <string name="plan_mode_hint">Best plan uses the HiGHS optimizer to find the mathematically best week. It takes a few seconds instead of milliseconds.</string>
 </resources>

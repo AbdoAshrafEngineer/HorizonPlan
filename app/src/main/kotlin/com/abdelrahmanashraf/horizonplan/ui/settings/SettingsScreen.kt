@@ -169,6 +169,28 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
                 )
             }
 
+            // ---------------------------------------------------------- plan quality
+            item { SectionTitle(stringResource(R.string.plan_mode_title)) }
+            item {
+                SegmentedChoice(
+                    options = com.abdelrahmanashraf.horizonplan.domain.model.PlanMode.entries.toList(),
+                    selected = settings.planMode,
+                    label = {
+                        stringResource(
+                            if (it == com.abdelrahmanashraf.horizonplan.domain.model.PlanMode.FAST) R.string.plan_mode_fast else R.string.plan_mode_best,
+                        )
+                    },
+                    onSelect = viewModel::setPlanMode,
+                )
+            }
+            item {
+                Text(
+                    stringResource(R.string.plan_mode_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
             // ---------------------------------------------------------- week start / language
             item { SectionTitle(stringResource(R.string.week_start_title)) }
             item {

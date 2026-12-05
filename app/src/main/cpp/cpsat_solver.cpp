@@ -12,7 +12,7 @@
 
 namespace horizon {
 
-#ifndef HORIZON_WITH_ORTOOLS
+#if !defined(HORIZON_WITH_ORTOOLS) && !defined(HORIZON_WITH_HIGHS)
 
 bool exactSolverAvailable() { return false; }
 
@@ -28,7 +28,7 @@ DayResult solveDayBest(const DayInput& input, const SolverConfig& config, int, E
     return r;
 }
 
-#else  // ------------------------------------------------------------------ OR-Tools
+#elif defined(HORIZON_WITH_ORTOOLS)  // ------------------------------------------ OR-Tools
 
 using operations_research::sat::BoolVar;
 using operations_research::sat::CircuitConstraint;
@@ -386,6 +386,6 @@ DayResult solveDayBest(const DayInput& in, const SolverConfig& config, int timeL
     return heuristic;
 }
 
-#endif  // HORIZON_WITH_ORTOOLS
+#endif  // exact backends (HiGHS lives in highs_solver.cpp)
 
 }  // namespace horizon

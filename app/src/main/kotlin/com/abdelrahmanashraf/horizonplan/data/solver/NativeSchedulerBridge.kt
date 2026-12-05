@@ -25,28 +25,34 @@ class NativeSchedulerBridge @Inject constructor() : SchedulerEngine {
     }
 
     override fun solveWeek(request: WeekSolveRequest): WeekSolveResult {
-        val raw = nativeSolveWeek(
-            NativeContract.params(request.config),
-            request.capacity.toIntArray(),
-            request.highLoadCap.toIntArray(),
-            NativeContract.weekItems(request),
-        )
-        return NativeContract.decodeWeek(raw)
+        val params = NativeContract.params(request.config)
+        val capacity = request.capacity.toIntArray()
+        val highCap = request.highLoadCap.toIntArray()
+        val items = NativeContract.weekItems(request)
+        val limit = request.config.exactWeekMillis
+        if (limit > 0 && items.isNotEmpty()) {
+            val raw = nativeSolveWeekBest(params, capacity, highCap, items, limit)
+            return NativeContract.decodeWeek(raw.copyOfRange(BEST_PREFIX, raw.size))
+        }
+        return NativeContract.decodeWeek(nativeSolveWeek(params, capacity, highCap, items))
     }
 
     override fun solveDay(request: DaySolveRequest): DaySolveResult {
-        val raw = nativeSolveDay(
-            NativeContract.params(
-                config = request.config,
-                breakAfter = request.breakAfterMinutes,
-                breakLength = request.breakLengthMinutes,
-                nowMinute = request.nowMinute,
-            ),
-            request.energy.toIntArray(),
-            NativeContract.blocked(request.blocked),
-            NativeContract.dayItems(request),
+        val params = NativeContract.params(
+            config = request.config,
+            breakAfter = request.breakAfterMinutes,
+            breakLength = request.breakLengthMinutes,
+            nowMinute = request.nowMinute,
         )
-        return NativeContract.decodeDay(raw)
+        val energy = request.energy.toIntArray()
+        val blocked = NativeContract.blocked(request.blocked)
+        val items = NativeContract.dayItems(request)
+        val limit = request.config.exactDayMillis
+        if (limit > 0 && items.isNotEmpty()) {
+            val raw = nativeSolveDayBest(params, energy, blocked, items, limit)
+            return NativeContract.decodeDay(raw.copyOfRange(BEST_PREFIX, raw.size))
+        }
+        return NativeContract.decodeDay(nativeSolveDay(params, energy, blocked, items))
     }
 
     override fun rankQuickWindow(request: QuickWindowRequest): List<Int> {
@@ -66,9 +72,14 @@ class NativeSchedulerBridge @Inject constructor() : SchedulerEngine {
     private external fun nativeSolveWeek(params: IntArray, capacity: IntArray, highCap: IntArray, items: IntArray): IntArray
     private external fun nativeSolveDay(params: IntArray, energy: IntArray, blocked: IntArray, items: IntArray): IntArray
     private external fun nativeRankQuickWindow(params: IntArray, energy: IntArray, items: IntArray): IntArray
+    private external fun nativeSolveWeekBest(params: IntArray, capacity: IntArray, highCap: IntArray, items: IntArray, timeLimitMs: Int): IntArray
+    private external fun nativeSolveDayBest(params: IntArray, energy: IntArray, blocked: IntArray, items: IntArray, timeLimitMs: Int): IntArray
+    private external fun nativeExactAvailable(): Boolean
     private external fun nativeContractVersion(): Int
 
     private companion object {
         const val LIBRARY = "horizon_solver"
+        /** [exactStatus, gapPermille, millis, available] before the normal result. */
+        const val BEST_PREFIX = 4
     }
 }

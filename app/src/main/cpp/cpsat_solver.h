@@ -1,12 +1,14 @@
-// "Best plan" mode: Google OR-Tools CP-SAT on top of the fast built-in solver.
+// "Best plan" mode: an exact solver on top of the fast built-in solver.
+// Backends: HiGHS MIP (HORIZON_WITH_HIGHS, shipped in the app) or OR-Tools CP-SAT
+// (HORIZON_WITH_ORTOOLS, used on desktop/CI).
 //
 // 1. The built-in solver (simulated annealing + repair) produces a plan in milliseconds.
-// 2. CP-SAT gets the same model and objective, starts from that plan (solution hint), and
+// 2. The exact solver gets the same model and objective, starts from that plan (solution hint), and
 //    improves it or proves it optimal within a time limit.
-// 3. The CP-SAT plan is re-checked with the built-in rules (incl. the 90-minute break rule)
+// 3. Its plan is re-checked with the built-in rules (incl. the 90-minute break rule)
 //    and only used if it is valid and strictly better.
 //
-// Without OR-Tools (HORIZON_WITH_ORTOOLS undefined) the functions return the built-in plan.
+// Without a backend the functions return the built-in plan.
 #pragma once
 
 #include "solver.h"

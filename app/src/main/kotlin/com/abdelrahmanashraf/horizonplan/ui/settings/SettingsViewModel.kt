@@ -87,6 +87,8 @@ class SettingsViewModel @Inject constructor(
 
     fun replanNow() = persistAndReplan { }
 
+    fun setPlanMode(mode: com.abdelrahmanashraf.horizonplan.domain.model.PlanMode) = persistAndReplan { settingsRepository.setPlanMode(mode) }
+
     /** The UI applies the locale through AppCompatDelegate; this only remembers the choice. */
     fun setLanguage(language: AppLanguage) = viewModelScope.launch { settingsRepository.setLanguage(language) }
 

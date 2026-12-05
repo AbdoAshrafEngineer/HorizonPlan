@@ -43,6 +43,7 @@ interface SettingsRepository {
     suspend fun setWeekStartDay(day: DayOfWeek)
     suspend fun setWeights(weights: SolverWeights)
     suspend fun setLanguage(language: AppLanguage)
+    suspend fun setPlanMode(mode: com.abdelrahmanashraf.horizonplan.domain.model.PlanMode)
     suspend fun markSeeded()
     suspend fun markOnboarded()
     suspend fun markDemoRemoved()

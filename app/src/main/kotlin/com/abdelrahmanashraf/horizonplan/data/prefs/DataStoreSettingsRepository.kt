@@ -41,6 +41,7 @@ class DataStoreSettingsRepository @Inject constructor(
         val SEEDED = booleanPreferencesKey("seeded")
         val ONBOARDED = booleanPreferencesKey("onboarded")
         val DEMO_REMOVED = booleanPreferencesKey("demo_removed")
+        val PLAN_MODE = stringPreferencesKey("plan_mode")
         val PRAYER = stringPreferencesKey("prayer_settings")
     }
 
@@ -84,6 +85,10 @@ class DataStoreSettingsRepository @Inject constructor(
         }
     }
 
+    override suspend fun setPlanMode(mode: com.abdelrahmanashraf.horizonplan.domain.model.PlanMode) {
+        dataStore.edit { it[Keys.PLAN_MODE] = mode.name }
+    }
+
     override suspend fun setLanguage(language: AppLanguage) {
         dataStore.edit { it[Keys.LANGUAGE] = language.name }
     }
@@ -123,6 +128,7 @@ class DataStoreSettingsRepository @Inject constructor(
             weekStartDay = p[Keys.WEEK_START]?.let { DayOfWeek.of(it.coerceIn(1, 7)) } ?: defaults.weekStartDay,
             weights = weights,
             language = p[Keys.LANGUAGE]?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() } ?: defaults.language,
+            planMode = p[Keys.PLAN_MODE]?.let { runCatching { com.abdelrahmanashraf.horizonplan.domain.model.PlanMode.valueOf(it) }.getOrNull() } ?: com.abdelrahmanashraf.horizonplan.domain.model.PlanMode.FAST,
             isSeeded = p[Keys.SEEDED] ?: false,
             isOnboarded = p[Keys.ONBOARDED] ?: false,
             isDemoRemoved = p[Keys.DEMO_REMOVED] ?: false,

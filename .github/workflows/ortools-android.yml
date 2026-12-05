@@ -3,10 +3,9 @@ name: Build OR-Tools for Android
 # Cross-compiles Google OR-Tools (C++ only, CP-SAT/routing/LP core) for Android with the NDK
 # and publishes static libraries + headers as release "ortools-android-v9.15".
 # The app's build downloads them (see app/src/main/cpp/CMakeLists.txt).
+# Manual only: the app currently ships HiGHS; this stays available for a future CP-SAT build.
 on:
   workflow_dispatch:
-  push:
-    paths: ['.github/workflows/ortools-android.yml']
 
 permissions:
   contents: write

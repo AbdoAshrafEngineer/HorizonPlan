@@ -239,4 +239,8 @@
     <string name="prayer_taraweeh_toggle">التراويح بعد العشاء: %1$s</string>
     <string name="prayer_lower_cap">تقليل حد العمل العميق أثناء الصيام (بمقدار الربع)</string>
     <string name="prayer_offset">%1$+d د</string>
+    <string name="plan_mode_title">جودة الخطة</string>
+    <string name="plan_mode_fast">سريعة</string>
+    <string name="plan_mode_best">أفضل خطة</string>
+    <string name="plan_mode_hint">أفضل خطة تستخدم محرك HiGHS للوصول لأفضل أسبوع ممكن رياضيًا. تأخذ ثواني قليلة بدل أجزاء من الثانية.</string>
 </resources>

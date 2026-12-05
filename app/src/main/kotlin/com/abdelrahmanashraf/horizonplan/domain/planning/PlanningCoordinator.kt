@@ -78,10 +78,19 @@ class PlanningCoordinator(
         const val QUICK_TOP_K = 3
     }
 
+    private fun engineConfig(s: HorizonSnapshot): EngineConfig {
+        val best = s.settings.planMode == com.abdelrahmanashraf.horizonplan.domain.model.PlanMode.BEST
+        return EngineConfig(
+            weights = s.settings.weights,
+            exactWeekMillis = if (best) 3_000 else 0,
+            exactDayMillis = if (best) 800 else 0,
+        )
+    }
+
     // ------------------------------------------------------------------ plan week
     fun planWeek(s: HorizonSnapshot): PlanOutcome {
         val startedAt = clockMillis()
-        val config = EngineConfig(weights = s.settings.weights)
+        val config = engineConfig(s)
         val split = classify(s)
 
         // Task pins set from the task editor become fixed blocks (once).
@@ -196,7 +205,7 @@ class PlanningCoordinator(
      */
     fun reoptimizeDay(s: HorizonSnapshot, dayIndex: Int = 0): PlanOutcome {
         val startedAt = clockMillis()
-        val config = EngineConfig(weights = s.settings.weights)
+        val config = engineConfig(s)
         val split = classify(s)
         val dayItems = Array(HORIZON_DAYS) { mutableListOf<PlanItem>() }
         dayItems[dayIndex] += existingItems(s, split, dayIndex)

@@ -168,7 +168,10 @@ data class SolverWeights(
 
 enum class AppLanguage(val tag: String) { SYSTEM(""), ENGLISH("en"), ARABIC("ar") }
 
+enum class PlanMode { FAST, BEST }
+
 data class UserSettings(
+    val planMode: PlanMode = PlanMode.FAST,
     val energy: EnergyProfile = EnergyProfile.MORNING_LARK,
     val customCurve: List<Int> = EnergyProfile.MORNING_LARK.hourly,
     val highLoadCapMinutes: Int = 240,

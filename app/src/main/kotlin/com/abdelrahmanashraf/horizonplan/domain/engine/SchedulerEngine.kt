@@ -19,6 +19,9 @@ data class EngineConfig(
     val maxIterations: Int = 12_000,
     val timeBudgetMicros: Int = 15_000,
     val weights: SolverWeights = SolverWeights(),
+    /** >0 enables Best-plan mode (HiGHS exact solver) with this time limit. */
+    val exactWeekMillis: Int = 0,
+    val exactDayMillis: Int = 0,
 )
 
 object EngineStatus {

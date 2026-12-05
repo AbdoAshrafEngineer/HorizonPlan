@@ -5,6 +5,7 @@
 #include <exception>
 #include <vector>
 
+#include "cpsat_solver.h"
 #include "flat_codec.h"
 
 namespace {
@@ -71,6 +72,38 @@ Java_com_abdelrahmanashraf_horizonplan_data_solver_NativeSchedulerBridge_nativeR
         throwSolverError(env, e.what());
         return nullptr;
     }
+}
+
+JNIEXPORT jintArray JNICALL
+Java_com_abdelrahmanashraf_horizonplan_data_solver_NativeSchedulerBridge_nativeSolveWeekBest(
+    JNIEnv* env, jobject /*thiz*/, jintArray params, jintArray capacity, jintArray highCap, jintArray items,
+    jint timeLimitMs) {
+    try {
+        return toJava(env, horizon::flat::runWeekBest(toVector(env, params), toVector(env, capacity),
+                                                      toVector(env, highCap), toVector(env, items), timeLimitMs));
+    } catch (const std::exception& e) {
+        throwSolverError(env, e.what());
+        return nullptr;
+    }
+}
+
+JNIEXPORT jintArray JNICALL
+Java_com_abdelrahmanashraf_horizonplan_data_solver_NativeSchedulerBridge_nativeSolveDayBest(
+    JNIEnv* env, jobject /*thiz*/, jintArray params, jintArray energy, jintArray blocked, jintArray items,
+    jint timeLimitMs) {
+    try {
+        return toJava(env, horizon::flat::runDayBest(toVector(env, params), toVector(env, energy),
+                                                     toVector(env, blocked), toVector(env, items), timeLimitMs));
+    } catch (const std::exception& e) {
+        throwSolverError(env, e.what());
+        return nullptr;
+    }
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_abdelrahmanashraf_horizonplan_data_solver_NativeSchedulerBridge_nativeExactAvailable(
+    JNIEnv* /*env*/, jobject /*thiz*/) {
+    return horizon::exactSolverAvailable() ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jint JNICALL
