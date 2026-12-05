@@ -175,12 +175,29 @@ private fun DayCapacityCard(day: DaySummary, highLoadCap: Int) {
         1L -> stringResource(R.string.deadline_tomorrow) + " · " + formatDate(day.date, locale, "d MMM")
         else -> formatDate(day.date, locale)
     }
+    val isToday = offset == 0L
     Card(
         modifier = Modifier.fillMaxWidth(),
-        border = if (offset == 0L) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        border = if (isToday) androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(40.dp).background(
+                        if (isToday) androidx.compose.ui.graphics.Brush.linearGradient(com.abdelrahmanashraf.horizonplan.ui.theme.BrandGradient)
+                        else androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primaryContainer),
+                        RoundedCornerShape(12.dp),
+                    ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        formatDate(day.date, locale, "d"),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (isToday) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
                 Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 Text(
                     stringResource(R.string.week_free_of, durationText(day.plannedMinutes), durationText(day.freeMinutes)),
@@ -191,7 +208,10 @@ private fun DayCapacityCard(day: DaySummary, highLoadCap: Int) {
             Spacer(Modifier.height(8.dp))
             LinearProgressIndicator(
                 progress = { if (day.freeMinutes == 0) 0f else (day.plannedMinutes.toFloat() / day.freeMinutes).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.secondary,
+                trackColor = MaterialTheme.colorScheme.secondaryContainer,
+                strokeCap = androidx.compose.ui.graphics.StrokeCap.Round,
+                modifier = Modifier.fillMaxWidth().height(8.dp),
             )
             Spacer(Modifier.height(10.dp))
             val loadFraction = if (highLoadCap == 0) 0f else (day.highLoadMinutes.toFloat() / highLoadCap).coerceIn(0f, 1f)
@@ -216,11 +236,11 @@ private fun LoadMeter(fraction: Float) {
         repeat(segments) { i ->
             val color = when {
                 i >= filled -> MaterialTheme.colorScheme.surfaceVariant
-                i < 3 -> Color(0xFF2E9E6A)
+                i < 3 -> MaterialTheme.colorScheme.secondary
                 i == 3 -> Color(0xFFE0A100)
                 else -> MaterialTheme.colorScheme.error
             }
-            Box(Modifier.size(width = 14.dp, height = 8.dp).background(color, RoundedCornerShape(2.dp)))
+            Box(Modifier.size(width = 14.dp, height = 8.dp).background(color, RoundedCornerShape(4.dp)))
         }
     }
 }

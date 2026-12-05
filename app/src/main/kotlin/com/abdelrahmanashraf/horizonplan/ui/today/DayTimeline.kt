@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -211,7 +212,7 @@ private fun TimelineBlock(block: ScheduledBlock, onClick: () -> Unit) {
     Surface(
         color = colors.container,
         contentColor = colors.content,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(12.dp),
         border = if (block.isPinned) BorderStroke(2.dp, colors.content.copy(alpha = 0.6f)) else null,
         modifier = Modifier
             .fillMaxWidth()
@@ -220,9 +221,12 @@ private fun TimelineBlock(block: ScheduledBlock, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .testTag("block_${block.id}"),
     ) {
-        Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+        Box(Modifier.width(4.dp).fillMaxHeight().background(colors.accent))
+        Row(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(
                 if (block.type == BlockType.BREAK) breakIcon else categoryIcon(block.category),
+                tint = colors.accent,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp).padding(top = 2.dp),
             )
@@ -244,6 +248,7 @@ private fun TimelineBlock(block: ScheduledBlock, onClick: () -> Unit) {
             }
             if (block.isPinned) Icon(Icons.Outlined.PushPin, contentDescription = pinnedCd, modifier = Modifier.size(16.dp))
             if (done) Icon(Icons.Outlined.CheckCircle, contentDescription = doneCd, modifier = Modifier.size(16.dp))
+        }
         }
     }
 }

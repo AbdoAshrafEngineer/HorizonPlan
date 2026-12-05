@@ -47,6 +47,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.Surface
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.background
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -254,14 +257,27 @@ private fun FocusCard(
     val block = focus.current ?: focus.next
     val palette = LocalHorizonPalette.current
     val colors = block?.let { palette.of(it.category) }
+    val heroButton = ButtonDefaults.buttonColors(
+        containerColor = androidx.compose.ui.graphics.Color.White,
+        contentColor = MaterialTheme.colorScheme.primary,
+    )
+    val heroTonal = ButtonDefaults.filledTonalButtonColors(
+        containerColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.2f),
+        contentColor = androidx.compose.ui.graphics.Color.White,
+    )
     Card(
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
-            containerColor = colors?.container ?: MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = colors?.content ?: MaterialTheme.colorScheme.onSecondaryContainer,
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            contentColor = androidx.compose.ui.graphics.Color.White,
         ),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("focus_card"),
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(
+            Modifier
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(com.abdelrahmanashraf.horizonplan.ui.theme.BrandGradient))
+                .padding(20.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(if (focus.current != null) R.string.today_in_progress else R.string.today_next_up),
@@ -276,7 +292,7 @@ private fun FocusCard(
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
-                OutlinedButton(onClick = onQuickWindow) {
+                FilledTonalButton(colors = heroTonal, onClick = onQuickWindow) {
                     Icon(Icons.Outlined.Bolt, contentDescription = null)
                     Spacer(Modifier.size(6.dp))
                     Text(stringResource(R.string.today_free_time))
@@ -288,7 +304,9 @@ private fun FocusCard(
                     stringResource(R.string.today_starts_at, clock(block.startMinute))
                 }
                 Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(categoryIcon(block.category), contentDescription = null, modifier = Modifier.size(28.dp))
+                    Surface(shape = MaterialTheme.shapes.small, color = colors!!.accent.copy(alpha = 0.95f), contentColor = androidx.compose.ui.graphics.Color.White) {
+                        Icon(categoryIcon(block.category), contentDescription = null, modifier = Modifier.padding(8.dp).size(24.dp))
+                    }
                     Spacer(Modifier.size(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(block.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -297,6 +315,7 @@ private fun FocusCard(
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
+                        colors = heroButton,
                         onClick = {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             onComplete(block)
@@ -308,13 +327,13 @@ private fun FocusCard(
                         Text(stringResource(R.string.block_mark_done), maxLines = 1)
                     }
                     if (focus.current == null) {
-                        FilledTonalButton(onClick = { onStartNow(block) }, modifier = Modifier.weight(1f)) {
+                        FilledTonalButton(colors = heroTonal, onClick = { onStartNow(block) }, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Outlined.PlayArrow, contentDescription = null)
                             Spacer(Modifier.size(6.dp))
                             Text(stringResource(R.string.quick_window_start), maxLines = 1)
                         }
                     } else {
-                        OutlinedButton(onClick = { onOpen(block) }, modifier = Modifier.weight(1f)) {
+                        FilledTonalButton(colors = heroTonal, onClick = { onOpen(block) }, modifier = Modifier.weight(1f)) {
                             Text(stringResource(R.string.edit))
                         }
                     }
@@ -324,7 +343,10 @@ private fun FocusCard(
                 Spacer(Modifier.height(12.dp))
                 LinearProgressIndicator(
                     progress = { focus.doneMinutes / focus.totalMinutes.toFloat() },
-                    modifier = Modifier.fillMaxWidth(),
+                    color = androidx.compose.ui.graphics.Color.White,
+                    trackColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f),
+                    strokeCap = androidx.compose.ui.graphics.StrokeCap.Round,
+                    modifier = Modifier.fillMaxWidth().height(8.dp),
                 )
                 Text(
                     stringResource(R.string.today_progress, durationText(focus.doneMinutes), durationText(focus.totalMinutes)),

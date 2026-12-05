@@ -5,6 +5,8 @@ package com.abdelrahmanashraf.horizonplan.ui.common
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -40,12 +42,16 @@ import java.time.ZoneOffset
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(top = 20.dp, bottom = 8.dp),
-    )
+    Row(modifier.padding(top = 24.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.layout.Box(
+            Modifier.size(width = 4.dp, height = 18.dp).background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(com.abdelrahmanashraf.horizonplan.ui.theme.BrandGradient),
+                androidx.compose.foundation.shape.RoundedCornerShape(2.dp),
+            ),
+        )
+        androidx.compose.foundation.layout.Spacer(Modifier.size(10.dp))
+        Text(text = text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+    }
 }
 
 /** Generic single-choice segmented row. */
