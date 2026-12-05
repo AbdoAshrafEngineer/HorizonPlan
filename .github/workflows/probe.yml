@@ -1,0 +1,10 @@
+name: Probe SDK
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          ls $ANDROID_HOME/cmdline-tools; "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --version
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list 2>/dev/null | grep -E "platforms;android-3[6-9]|ndk;29|cmake;3\.22|build-tools;3[6-7]" | head -30
+          ls $ANDROID_HOME/platforms $ANDROID_HOME/ndk 2>/dev/null
