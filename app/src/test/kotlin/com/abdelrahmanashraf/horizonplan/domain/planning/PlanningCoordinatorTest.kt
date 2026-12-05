@@ -1,0 +1,113 @@
+package com.abdelrahmanashraf.horizonplan.domain.planning
+
+import com.abdelrahmanashraf.horizonplan.domain.model.Anchor
+import com.abdelrahmanashraf.horizonplan.domain.model.AnchorKind
+import com.abdelrahmanashraf.horizonplan.domain.model.BlockStatus
+import com.abdelrahmanashraf.horizonplan.domain.model.BlockType
+import com.abdelrahmanashraf.horizonplan.domain.model.Category
+import com.abdelrahmanashraf.horizonplan.domain.model.DeferStatus
+import com.abdelrahmanashraf.horizonplan.domain.model.ScheduledBlock
+import com.abdelrahmanashraf.horizonplan.domain.model.Task
+import com.abdelrahmanashraf.horizonplan.domain.model.UserSettings
+import com.abdelrahmanashraf.horizonplan.testing.GreedyFakeEngine
+import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PlanningCoordinatorTest {
+
+    private val today = LocalDate.of(2026, 12, 6)
+    private val t = today.toEpochDay()
+    private val engine = GreedyFakeEngine()
+    private val coordinator = PlanningCoordinator(engine) { 0L }
+    private val sleep = Anchor(1, "Sleep", AnchorKind.SLEEP, 22 * 60, 8 * 60)
+
+    private fun task(id: Long, minutes: Int, due: Long, priority: Int = 3, load: Int = 2) =
+        Task(id, "Task $id", minutes, minutes, t + due, priority, load, Category.CODE)
+
+    private fun snapshot(tasks: List<Task>, blocks: List<ScheduledBlock> = emptyList(), now: Int = 8 * 60, anchors: List<Anchor> = listOf(sleep)) =
+        HorizonSnapshot(today, now, tasks, emptyList(), anchors, blocks, UserSettings())
+
+    @Test
+    fun `plan week schedules every task without overlaps and before deadlines`() {
+        val outcome = coordinator.planWeek(snapshot(listOf(task(1, 60, 0), task(2, 150, 2), task(3, 30, 5))))
+        assertEquals(7, outcome.days.size)
+        assertTrue(outcome.diagnostics.isFeasible)
+        val work = outcome.blocks.filter { it.type == BlockType.TASK }
+        assertEquals(240, work.sumOf { it.durationMinutes })
+        work.forEach { b ->
+            assertTrue("in waking hours", b.startMinute >= 8 * 60 && b.endMinute <= 22 * 60)
+            val task = listOf(task(1, 60, 0), task(2, 150, 2), task(3, 30, 5)).first { it.id == b.taskId }
+            assertTrue("deadline", b.epochDay <= task.deadlineEpochDay)
+        }
+        work.groupBy { it.epochDay }.values.forEach { day ->
+            day.sortedBy { it.startMinute }.zipWithNext().forEach { (a, b) -> assertTrue(a.endMinute <= b.startMinute) }
+        }
+    }
+
+    @Test
+    fun `overload is reported as deadline conflict with reasons`() {
+        val tight = (1L..20L).map { task(it, 90, 0, priority = (it % 5 + 1).toInt()) }
+        val outcome = coordinator.planWeek(snapshot(tight))
+        assertFalse(outcome.diagnostics.isFeasible)
+        assertTrue(outcome.diagnostics.deferred.all { it.status == DeferStatus.DEADLINE_CONFLICT })
+    }
+
+    @Test
+    fun `pinned and done blocks are kept and missed blocks are marked`() {
+        val pinned = ScheduledBlock(10, t, 11 * 60, 60, BlockType.TASK, "Pinned", Category.CODE, 2, 3, isPinned = true, itemKey = "T1#pin", taskId = 1)
+        val done = ScheduledBlock(11, t, 8 * 60, 30, BlockType.TASK, "Done", Category.CODE, 2, 3, status = BlockStatus.DONE, itemKey = "T2#0", taskId = 2)
+        val stale = ScheduledBlock(12, t, 8 * 60 + 30, 30, BlockType.TASK, "Stale", Category.CODE, 2, 3, itemKey = "T3#0", taskId = 3)
+        val tasks = listOf(task(1, 60, 3), task(2, 30, 3).copy(remainingMinutes = 0, isCompleted = true), task(3, 30, 3))
+        val outcome = coordinator.planWeek(snapshot(tasks, listOf(pinned, done, stale), now = 10 * 60 + 5))
+
+        assertTrue(outcome.blocks.any { it.id == 10L && it.startMinute == 11 * 60 && it.status == BlockStatus.PLANNED })
+        assertTrue(outcome.blocks.any { it.id == 11L && it.status == BlockStatus.DONE })
+        assertTrue(outcome.blocks.any { it.id == 12L && it.status == BlockStatus.MISSED })
+        // Task 1 is fully covered by its pinned block; task 3 is re-planned after "now".
+        assertEquals(0, outcome.blocks.count { it.taskId == 1L && it.id == 0L })
+        val replanned = outcome.blocks.single { it.taskId == 3L && it.status == BlockStatus.PLANNED }
+        assertTrue(replanned.epochDay > t || replanned.startMinute >= 10 * 60 + 5)
+    }
+
+    @Test
+    fun `reoptimize today only rewrites today and keeps pins`() {
+        val pinned = ScheduledBlock(1, t, 12 * 60, 60, BlockType.TASK, "Pinned", Category.CODE, 2, 3, isPinned = true, itemKey = "T1#0", taskId = 1)
+        val movable = ScheduledBlock(2, t, 9 * 60, 45, BlockType.TASK, "Movable", Category.CODE, 2, 3, itemKey = "T2#0", taskId = 2)
+        val tomorrow = ScheduledBlock(3, t + 1, 9 * 60, 30, BlockType.TASK, "Tomorrow", Category.CODE, 2, 3, itemKey = "T3#0", taskId = 3)
+        val tasks = listOf(task(1, 60, 2), task(2, 45, 2), task(3, 30, 2))
+        val outcome = coordinator.reoptimizeDay(snapshot(tasks, listOf(pinned, movable, tomorrow), now = 11 * 60), 0)
+        assertEquals(listOf(t), outcome.days)
+        assertTrue(outcome.blocks.any { it.id == 1L && it.startMinute == 12 * 60 })
+        assertTrue(outcome.blocks.any { it.id == 2L && it.status == BlockStatus.MISSED })
+        val moved = outcome.blocks.single { it.taskId == 2L && it.status == BlockStatus.PLANNED }
+        assertTrue(moved.startMinute >= 11 * 60)
+        assertFalse(moved.startMinute < 13 * 60 && moved.endMinute > 12 * 60)
+    }
+
+    @Test
+    fun `day overflow cascades to the next day`() {
+        // Week tier sees 130 free minutes (cap 115) and puts both tasks on day 0, but the day is
+        // fragmented (08:00-08:40 and 09:00-10:30), so the 50-minute task must move to day 1.
+        val gap = Anchor(2, "Gap", AnchorKind.MEETING, 8 * 60 + 40, 9 * 60)
+        val busy = Anchor(3, "Busy", AnchorKind.WORK, 10 * 60 + 30, 22 * 60)
+        val tasks = listOf(task(1, 60, 3), task(2, 50, 3))
+        val outcome = coordinator.planWeek(snapshot(tasks, anchors = listOf(sleep, gap, busy)))
+        val work = outcome.blocks.filter { it.type == BlockType.TASK }
+        assertEquals(2, work.size)
+        assertEquals(t, work.single { it.taskId == 1L }.epochDay)
+        assertEquals(t + 1, work.single { it.taskId == 2L }.epochDay)
+        assertTrue(outcome.diagnostics.isFeasible)
+    }
+
+    @Test
+    fun `quick options fit the window and are ranked`() {
+        val tasks = listOf(task(1, 20, 1, priority = 2), task(2, 45, 1, priority = 5), task(3, 15, 1, priority = 4))
+        val options = coordinator.quickOptions(snapshot(tasks), 30)
+        assertTrue(options.size <= PlanningCoordinator.QUICK_TOP_K)
+        assertTrue(options.all { it.minutes <= 30 })
+        assertEquals(2L, options.first().taskId) // 30-minute piece of the P5 task
+    }
+}

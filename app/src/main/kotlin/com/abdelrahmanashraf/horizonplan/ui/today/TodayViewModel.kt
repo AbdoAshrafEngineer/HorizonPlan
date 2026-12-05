@@ -1,0 +1,184 @@
+package com.abdelrahmanashraf.horizonplan.ui.today
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.abdelrahmanashraf.horizonplan.domain.model.AnchorKind
+import com.abdelrahmanashraf.horizonplan.domain.model.EnergyProfile
+import com.abdelrahmanashraf.horizonplan.domain.model.ScheduledBlock
+import com.abdelrahmanashraf.horizonplan.domain.planning.AnchorExpander
+import com.abdelrahmanashraf.horizonplan.domain.planning.QuickOption
+import com.abdelrahmanashraf.horizonplan.domain.repository.AnchorRepository
+import com.abdelrahmanashraf.horizonplan.domain.repository.ScheduleRepository
+import com.abdelrahmanashraf.horizonplan.domain.repository.SettingsRepository
+import com.abdelrahmanashraf.horizonplan.domain.repository.TimeProvider
+import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
+import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class TimelineAnchor(val title: String, val kind: AnchorKind, val start: Int, val end: Int)
+
+data class QuickWindowState(
+    val minutes: Int = 30,
+    val loading: Boolean = false,
+    val options: List<QuickOption> = emptyList(),
+)
+
+sealed interface TodayMessage {
+    data class Reoptimized(val millis: Long, val deferredCount: Int) : TodayMessage
+    data class Failure(val detail: String) : TodayMessage
+}
+
+data class TodayUiState(
+    val date: LocalDate,
+    val nowMinute: Int,
+    val blocks: List<ScheduledBlock> = emptyList(),
+    val anchors: List<TimelineAnchor> = emptyList(),
+    val energy: List<Int> = EnergyProfile.MORNING_LARK.hourly,
+    val isBusy: Boolean = false,
+    val selectedBlock: ScheduledBlock? = null,
+    val quick: QuickWindowState? = null,
+    val message: TodayMessage? = null,
+)
+
+private data class LocalState(
+    val isBusy: Boolean = false,
+    val selectedBlockId: Long? = null,
+    val quick: QuickWindowState? = null,
+    val message: TodayMessage? = null,
+)
+
+@HiltViewModel
+class TodayViewModel @Inject constructor(
+    private val schedule: ScheduleRepository,
+    anchors: AnchorRepository,
+    settings: SettingsRepository,
+    private val time: TimeProvider,
+) : ViewModel() {
+
+    private val local = MutableStateFlow(LocalState())
+
+    /** Emits (today, minute-of-day) every 30 s so the "now" line and date stay current. */
+    private val clock = flow {
+        while (true) {
+            emit(time.today() to time.nowMinute())
+            delay(CLOCK_TICK_MS)
+        }
+    }.distinctUntilChanged()
+
+    private val dayBlocks = clock.map { it.first }.distinctUntilChanged().flatMapLatest { schedule.observeDay(it) }
+
+    val uiState: StateFlow<TodayUiState> = combine(
+        clock,
+        dayBlocks,
+        anchors.observeAnchors(),
+        settings.settings,
+        local,
+    ) { (date, now), blocks, anchorList, userSettings, l ->
+        TodayUiState(
+            date = date,
+            nowMinute = now,
+            blocks = blocks,
+            anchors = AnchorExpander.spansOn(anchorList, date).map {
+                TimelineAnchor(it.anchor.title, it.anchor.kind, it.range.start, it.range.end)
+            },
+            energy = userSettings.energy.hourly,
+            isBusy = l.isBusy,
+            selectedBlock = blocks.firstOrNull { it.id == l.selectedBlockId },
+            quick = l.quick,
+            message = l.message,
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = TodayUiState(date = time.today(), nowMinute = time.nowMinute()),
+    )
+
+    fun reoptimize() = runBusy {
+        val diagnostics = schedule.reoptimizeDay(time.today())
+        local.update { it.copy(message = TodayMessage.Reoptimized(diagnostics.solveMillis, diagnostics.deferred.size)) }
+    }
+
+    fun selectBlock(blockId: Long?) = local.update { it.copy(selectedBlockId = blockId) }
+
+    fun complete(blockId: Long) {
+        selectBlock(null)
+        runBusy { schedule.completeBlock(blockId) }
+    }
+
+    fun togglePin(block: ScheduledBlock) {
+        selectBlock(null)
+        runBusy { schedule.setPinned(block.id, !block.isPinned) }
+    }
+
+    fun shift(block: ScheduledBlock, deltaMinutes: Int) {
+        selectBlock(null)
+        runBusy { schedule.shiftBlock(block.id, block.startMinute + deltaMinutes) }
+    }
+
+    fun setStart(block: ScheduledBlock, minuteOfDay: Int) {
+        selectBlock(null)
+        runBusy { schedule.shiftBlock(block.id, minuteOfDay) }
+    }
+
+    fun openQuickWindow() = setQuickMinutes(local.value.quick?.minutes ?: DEFAULT_QUICK_MINUTES)
+
+    fun setQuickMinutes(minutes: Int) {
+        local.update { it.copy(quick = QuickWindowState(minutes = minutes, loading = true)) }
+        viewModelScope.launch {
+            val options = try {
+                schedule.quickOptions(minutes)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                local.update { it.copy(message = TodayMessage.Failure(e.message.orEmpty())) }
+                emptyList()
+            }
+            local.update { state ->
+                if (state.quick?.minutes == minutes) state.copy(quick = QuickWindowState(minutes, false, options)) else state
+            }
+        }
+    }
+
+    fun applyQuick(option: QuickOption) {
+        local.update { it.copy(quick = null) }
+        runBusy { schedule.applyQuickOption(option) }
+    }
+
+    fun closeQuickWindow() = local.update { it.copy(quick = null) }
+
+    fun messageShown() = local.update { it.copy(message = null) }
+
+    private fun runBusy(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            local.update { it.copy(isBusy = true) }
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                local.update { it.copy(message = TodayMessage.Failure(e.message.orEmpty())) }
+            } finally {
+                local.update { it.copy(isBusy = false) }
+            }
+        }
+    }
+
+    companion object {
+        const val CLOCK_TICK_MS = 30_000L
+        const val DEFAULT_QUICK_MINUTES = 30
+        val QUICK_PRESETS = listOf(15, 30, 45, 60, 90)
+    }
+}

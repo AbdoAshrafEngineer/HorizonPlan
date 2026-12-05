@@ -1,0 +1,216 @@
+package com.abdelrahmanashraf.horizonplan.data.repository
+
+import androidx.room.withTransaction
+import com.abdelrahmanashraf.horizonplan.data.local.AnchorDao
+import com.abdelrahmanashraf.horizonplan.data.local.HorizonDatabase
+import com.abdelrahmanashraf.horizonplan.data.local.LearningDao
+import com.abdelrahmanashraf.horizonplan.data.local.ScheduleDao
+import com.abdelrahmanashraf.horizonplan.data.local.ScheduledBlockEntity
+import com.abdelrahmanashraf.horizonplan.data.local.TaskDao
+import com.abdelrahmanashraf.horizonplan.data.local.toDomain
+import com.abdelrahmanashraf.horizonplan.data.local.toEntity
+import com.abdelrahmanashraf.horizonplan.di.DefaultDispatcher
+import com.abdelrahmanashraf.horizonplan.di.IoDispatcher
+import com.abdelrahmanashraf.horizonplan.domain.model.BlockStatus
+import com.abdelrahmanashraf.horizonplan.domain.model.BlockType
+import com.abdelrahmanashraf.horizonplan.domain.model.PlanDiagnostics
+import com.abdelrahmanashraf.horizonplan.domain.model.ScheduledBlock
+import com.abdelrahmanashraf.horizonplan.domain.planning.HORIZON_DAYS
+import com.abdelrahmanashraf.horizonplan.domain.planning.HorizonSnapshot
+import com.abdelrahmanashraf.horizonplan.domain.planning.MINUTES_PER_DAY
+import com.abdelrahmanashraf.horizonplan.domain.planning.PlanItemFactory
+import com.abdelrahmanashraf.horizonplan.domain.planning.PlanOutcome
+import com.abdelrahmanashraf.horizonplan.domain.planning.PlanningCoordinator
+import com.abdelrahmanashraf.horizonplan.domain.planning.QuickOption
+import com.abdelrahmanashraf.horizonplan.domain.repository.ScheduleRepository
+import com.abdelrahmanashraf.horizonplan.domain.repository.SettingsRepository
+import com.abdelrahmanashraf.horizonplan.domain.repository.TimeProvider
+import java.time.LocalDate
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/**
+ * Single source of truth for the schedule. Reads a consistent snapshot on the IO dispatcher,
+ * runs the native optimiser on Dispatchers.Default, and writes the outcome back in one
+ * Room transaction. A mutex serialises planning so concurrent taps cannot interleave.
+ */
+@Singleton
+class RoomScheduleRepository @Inject constructor(
+    private val db: HorizonDatabase,
+    private val scheduleDao: ScheduleDao,
+    private val taskDao: TaskDao,
+    private val learningDao: LearningDao,
+    private val anchorDao: AnchorDao,
+    private val settingsRepository: SettingsRepository,
+    private val coordinator: PlanningCoordinator,
+    private val time: TimeProvider,
+    @param:IoDispatcher private val io: CoroutineDispatcher,
+    @param:DefaultDispatcher private val default: CoroutineDispatcher,
+) : ScheduleRepository {
+
+    private val planningMutex = Mutex()
+
+    override fun observeDay(day: LocalDate): Flow<List<ScheduledBlock>> =
+        scheduleDao.observeDay(day.toEpochDay()).map { list -> list.map { it.toDomain() } }
+
+    override fun observeRange(from: LocalDate, toInclusive: LocalDate): Flow<List<ScheduledBlock>> =
+        scheduleDao.observeRange(from.toEpochDay(), toInclusive.toEpochDay()).map { list -> list.map { it.toDomain() } }
+
+    override fun observeLastPlan(): Flow<PlanDiagnostics?> = scheduleDao.observePlanRun().map { it?.toDomain() }
+
+    override suspend fun planWeek(): PlanDiagnostics = planningMutex.withLock { planWeekLocked() }
+
+    override suspend fun reoptimizeDay(day: LocalDate): PlanDiagnostics = planningMutex.withLock {
+        reoptimizeLocked(day)
+    }
+
+    override suspend fun completeBlock(blockId: Long) {
+        planningMutex.withLock { completeLocked(blockId) }
+    }
+
+    private suspend fun completeLocked(blockId: Long) {
+        withContext(io) {
+            db.withTransaction {
+                val block = scheduleDao.getById(blockId) ?: return@withTransaction
+                if (block.status == BlockStatus.DONE) return@withTransaction
+                scheduleDao.update(block.copy(status = BlockStatus.DONE))
+                when (block.type) {
+                    BlockType.TASK -> block.taskId?.let { taskId ->
+                        val task = taskDao.getById(taskId) ?: return@let
+                        val remaining = (task.remainingMinutes - block.durationMinutes).coerceAtLeast(0)
+                        val done = remaining == 0
+                        taskDao.update(task.copy(remainingMinutes = remaining, isCompleted = done))
+                        if (done) scheduleDao.deletePlannedForTask(taskId)
+                    }
+                    BlockType.LEARNING -> {
+                        block.moduleId?.let { moduleId ->
+                            val module = learningDao.getModule(moduleId) ?: return@let
+                            val completed = (module.completedMinutes + block.durationMinutes).coerceAtMost(module.totalMinutes)
+                            learningDao.updateModule(module.copy(completedMinutes = completed))
+                            if (completed >= module.totalMinutes) scheduleDao.deletePlannedForModule(moduleId)
+                        }
+                        block.goalId?.let { goalId ->
+                            val goal = learningDao.getGoal(goalId) ?: return@let
+                            val settings = settingsRepository.current()
+                            val weekStart = PlanItemFactory.weekStart(time.today(), settings.weekStartDay).toEpochDay()
+                            val base = if (goal.weekStartEpochDay == weekStart) goal.completedMinutesThisWeek else 0
+                            learningDao.updateGoal(
+                                goal.copy(completedMinutesThisWeek = base + block.durationMinutes, weekStartEpochDay = weekStart),
+                            )
+                        }
+                    }
+                    BlockType.BREAK -> Unit
+                }
+                Unit
+            }
+        }
+    }
+
+    override suspend fun setPinned(blockId: Long, pinned: Boolean) {
+        planningMutex.withLock {
+            val block = withContext(io) { scheduleDao.getById(blockId) } ?: return
+            withContext(io) { scheduleDao.update(block.copy(isPinned = pinned)) }
+            if (pinned) reoptimizeLocked(LocalDate.ofEpochDay(block.epochDay))
+        }
+    }
+
+    override suspend fun shiftBlock(blockId: Long, newStartMinute: Int) {
+        planningMutex.withLock {
+            val block = withContext(io) { scheduleDao.getById(blockId) } ?: return
+            val start = newStartMinute.coerceIn(0, MINUTES_PER_DAY - block.durationMinutes)
+            withContext(io) { scheduleDao.update(block.copy(startMinute = start, isPinned = true)) }
+            reoptimizeLocked(LocalDate.ofEpochDay(block.epochDay))
+        }
+    }
+
+    override suspend fun quickOptions(windowMinutes: Int): List<QuickOption> {
+        val snapshot = snapshot()
+        return withContext(default) { coordinator.quickOptions(snapshot, windowMinutes) }
+    }
+
+    override suspend fun applyQuickOption(option: QuickOption) {
+        planningMutex.withLock {
+            val today = time.today()
+            val start = (((time.nowMinute() + 4) / 5) * 5).coerceAtMost(MINUTES_PER_DAY - option.minutes)
+            withContext(io) {
+                db.withTransaction {
+                    val source = option.sourceBlockId?.let { scheduleDao.getById(it) }
+                    if (source != null) {
+                        scheduleDao.update(source.copy(epochDay = today.toEpochDay(), startMinute = start, isPinned = true))
+                    } else {
+                        scheduleDao.insert(
+                            ScheduledBlockEntity(
+                                epochDay = today.toEpochDay(), startMinute = start, durationMinutes = option.minutes,
+                                type = option.type, title = option.title, category = option.category,
+                                cognitiveLoad = option.load, priority = option.priority, status = BlockStatus.PLANNED,
+                                isPinned = true, itemKey = option.key, taskId = option.taskId,
+                                goalId = option.goalId, moduleId = option.moduleId,
+                            ),
+                        )
+                    }
+                }
+            }
+            reoptimizeLocked(today)
+        }
+    }
+
+    override suspend fun rollOverIfNeeded() {
+        planningMutex.withLock {
+            val today = time.today()
+            withContext(io) {
+                db.withTransaction {
+                    scheduleDao.markMissedBefore(today.toEpochDay())
+                    scheduleDao.deletePlannedBreaksBefore(today.toEpochDay())
+                }
+            }
+            val last = withContext(io) { scheduleDao.getPlanRun() }
+            if (last == null || last.startEpochDay != today.toEpochDay()) planWeekLocked()
+        }
+    }
+
+    // ------------------------------------------------------------------ internals
+    private suspend fun planWeekLocked(): PlanDiagnostics {
+        val snapshot = snapshot()
+        val outcome = withContext(default) { coordinator.planWeek(snapshot) }
+        persist(outcome, storeDiagnostics = true)
+        return outcome.diagnostics
+    }
+
+    private suspend fun reoptimizeLocked(day: LocalDate): PlanDiagnostics {
+        val snapshot = snapshot()
+        val index = (day.toEpochDay() - snapshot.today.toEpochDay()).toInt()
+        if (index !in 0 until HORIZON_DAYS) return planWeekLocked()
+        val outcome = withContext(default) { coordinator.reoptimizeDay(snapshot, index) }
+        persist(outcome, storeDiagnostics = false)
+        return outcome.diagnostics
+    }
+
+    private suspend fun snapshot(): HorizonSnapshot = withContext(io) {
+        val today = time.today()
+        val from = today.toEpochDay()
+        HorizonSnapshot(
+            today = today,
+            nowMinute = time.nowMinute(),
+            tasks = taskDao.getAll().map { it.toDomain() },
+            goals = learningDao.getGoals().map { it.toDomain() },
+            anchors = anchorDao.getAll().map { it.toDomain() },
+            blocks = scheduleDao.getRange(from, from + HORIZON_DAYS - 1).map { it.toDomain() },
+            settings = settingsRepository.current(),
+        )
+    }
+
+    private suspend fun persist(outcome: PlanOutcome, storeDiagnostics: Boolean) = withContext(io) {
+        db.withTransaction {
+            scheduleDao.markMissedBefore(time.today().toEpochDay())
+            if (outcome.days.isNotEmpty()) scheduleDao.deleteDays(outcome.days)
+            scheduleDao.insertAll(outcome.blocks.map { it.toEntity() })
+            if (storeDiagnostics) scheduleDao.upsertPlanRun(outcome.diagnostics.toEntity())
+        }
+    }
+}

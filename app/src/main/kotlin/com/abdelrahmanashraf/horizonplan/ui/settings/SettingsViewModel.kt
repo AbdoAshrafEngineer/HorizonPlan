@@ -1,0 +1,135 @@
+package com.abdelrahmanashraf.horizonplan.ui.settings
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.abdelrahmanashraf.horizonplan.domain.model.Anchor
+import com.abdelrahmanashraf.horizonplan.domain.model.AnchorKind
+import com.abdelrahmanashraf.horizonplan.domain.model.AppLanguage
+import com.abdelrahmanashraf.horizonplan.domain.model.EnergyPreset
+import com.abdelrahmanashraf.horizonplan.domain.model.SolverWeights
+import com.abdelrahmanashraf.horizonplan.domain.model.UserSettings
+import com.abdelrahmanashraf.horizonplan.domain.repository.AnchorRepository
+import com.abdelrahmanashraf.horizonplan.domain.repository.ScheduleRepository
+import com.abdelrahmanashraf.horizonplan.domain.repository.SettingsRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.DayOfWeek
+import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class AnchorDraft(
+    val id: Long = 0,
+    val title: String = "",
+    val kind: AnchorKind = AnchorKind.WORK,
+    val startMinute: Int = 9 * 60,
+    val endMinute: Int = 17 * 60,
+    val dayMask: Int = Anchor.ALL_DAYS,
+    val isActive: Boolean = true,
+) {
+    val isValid: Boolean get() = title.isNotBlank() && dayMask != 0 && startMinute != endMinute
+}
+
+data class SettingsUiState(
+    val settings: UserSettings = UserSettings(),
+    val anchors: List<Anchor> = emptyList(),
+    val anchorDraft: AnchorDraft? = null,
+    val isBusy: Boolean = false,
+)
+
+private data class SettingsLocal(val anchorDraft: AnchorDraft? = null, val isBusy: Boolean = false)
+
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    private val settingsRepository: SettingsRepository,
+    private val anchorRepository: AnchorRepository,
+    private val schedule: ScheduleRepository,
+) : ViewModel() {
+
+    private val local = MutableStateFlow(SettingsLocal())
+
+    val uiState: StateFlow<SettingsUiState> = combine(
+        settingsRepository.settings,
+        anchorRepository.observeAnchors(),
+        local,
+    ) { s, a, l -> SettingsUiState(s, a, l.anchorDraft, l.isBusy) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
+
+    fun setPreset(preset: EnergyPreset) = persistAndReplan {
+        if (preset == EnergyPreset.CUSTOM) {
+            settingsRepository.setCustomCurve(uiState.value.settings.energy.hourly)
+        } else {
+            settingsRepository.setEnergyPreset(preset)
+        }
+    }
+
+    /** Called when a drag on the energy editor ends; the whole curve becomes "custom". */
+    fun setCurve(curve: List<Int>) = persistAndReplan { settingsRepository.setCustomCurve(curve) }
+
+    fun setHighLoadCap(minutes: Int) = persistAndReplan { settingsRepository.setHighLoadCap(minutes) }
+
+    fun setBreakRule(after: Int, length: Int) = persistAndReplan { settingsRepository.setBreakRule(after, length) }
+
+    fun setWeekStart(day: DayOfWeek) = persistAndReplan { settingsRepository.setWeekStartDay(day) }
+
+    fun setWeights(weights: SolverWeights) = viewModelScope.launch { settingsRepository.setWeights(weights) }
+
+    fun resetWeights() = setWeights(SolverWeights())
+
+    fun replanNow() = persistAndReplan { }
+
+    /** The UI applies the locale through AppCompatDelegate; this only remembers the choice. */
+    fun setLanguage(language: AppLanguage) = viewModelScope.launch { settingsRepository.setLanguage(language) }
+
+    // ---------------------------------------------------------------- anchors
+    fun newAnchor() = local.update { it.copy(anchorDraft = AnchorDraft()) }
+
+    fun editAnchor(anchor: Anchor) = local.update {
+        it.copy(anchorDraft = AnchorDraft(anchor.id, anchor.title, anchor.kind, anchor.startMinute, anchor.endMinute, anchor.dayMask, anchor.isActive))
+    }
+
+    fun updateAnchorDraft(transform: (AnchorDraft) -> AnchorDraft) =
+        local.update { s -> s.copy(anchorDraft = s.anchorDraft?.let(transform)) }
+
+    fun closeAnchorEditor() = local.update { it.copy(anchorDraft = null) }
+
+    fun saveAnchor() {
+        val d = local.value.anchorDraft ?: return
+        if (!d.isValid) return
+        local.update { it.copy(anchorDraft = null) }
+        persistAndReplan {
+            anchorRepository.save(
+                Anchor(
+                    id = d.id, title = d.title.trim(), kind = d.kind, startMinute = d.startMinute,
+                    endMinute = d.endMinute, dayMask = d.dayMask, isActive = d.isActive,
+                ),
+            )
+        }
+    }
+
+    fun deleteAnchor(id: Long) {
+        local.update { it.copy(anchorDraft = null) }
+        persistAndReplan { anchorRepository.delete(id) }
+    }
+
+    private fun persistAndReplan(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            local.update { it.copy(isBusy = true) }
+            try {
+                block()
+                schedule.planWeek()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Settings are still saved; the next plan run will pick them up.
+            } finally {
+                local.update { it.copy(isBusy = false) }
+            }
+        }
+    }
+}

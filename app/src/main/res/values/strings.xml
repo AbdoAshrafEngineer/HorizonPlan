@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">HorizonPlan</string>
+
+    <!-- Navigation -->
+    <string name="nav_today">Today</string>
+    <string name="nav_week">Week</string>
+    <string name="nav_backlog">Backlog</string>
+    <string name="nav_settings">Energy</string>
+
+    <!-- Common -->
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="done">Done</string>
+    <string name="ok">OK</string>
+    <string name="add">Add</string>
+    <string name="edit">Edit</string>
+    <string name="duration_h_m">%1$dh %2$dm</string>
+    <string name="duration_h">%1$dh</string>
+    <string name="duration_m">%1$dm</string>
+    <string name="time_range">%1$s – %2$s</string>
+    <string name="priority_short">P%1$d</string>
+    <string name="optimizing">Optimizing…</string>
+    <string name="error_generic">Something went wrong: %1$s</string>
+
+    <!-- Categories -->
+    <string name="category_code">Code</string>
+    <string name="category_study">Study</string>
+    <string name="category_writing">Writing</string>
+    <string name="category_admin">Admin</string>
+    <string name="category_errand">Errand</string>
+    <string name="category_learning">Learning</string>
+
+    <!-- Cognitive load -->
+    <string name="load_low">Low</string>
+    <string name="load_medium">Medium</string>
+    <string name="load_high">High</string>
+
+    <!-- Anchor kinds -->
+    <string name="anchor_work">Work</string>
+    <string name="anchor_sleep">Sleep</string>
+    <string name="anchor_meal">Meal</string>
+    <string name="anchor_meeting">Meeting</string>
+    <string name="anchor_commute">Commute</string>
+    <string name="anchor_other">Other</string>
+
+    <!-- Today -->
+    <string name="today_title">Today</string>
+    <string name="reoptimize_today">Re-optimize</string>
+    <string name="reoptimize_today_cd">Re-optimize today from now</string>
+    <string name="quick_window">Quick window</string>
+    <string name="quick_window_cd">I have a few minutes right now</string>
+    <string name="quick_window_title">I have … right now</string>
+    <string name="quick_window_empty">Nothing fits that window. Try a longer one.</string>
+    <string name="quick_window_start">Start now</string>
+    <string name="today_empty">Nothing planned yet. Plan your week to fill today.</string>
+    <string name="block_break">Recovery break</string>
+    <string name="block_mark_done">Mark done</string>
+    <string name="block_pin">Lock time</string>
+    <string name="block_unpin">Unlock time</string>
+    <string name="block_earlier">15 min earlier</string>
+    <string name="block_later">15 min later</string>
+    <string name="block_set_time">Set start time</string>
+    <string name="block_pinned_cd">Locked</string>
+    <string name="block_done_cd">Completed</string>
+    <string name="block_missed">Missed</string>
+    <string name="energy_strip_cd">Energy level by hour</string>
+    <string name="now_label">Now</string>
+    <string name="reopt_result">Re-optimized in %1$d ms</string>
+    <string name="reopt_result_deferred">Re-optimized. %1$d item(s) moved back to the backlog.</string>
+
+    <!-- Week -->
+    <string name="week_title">This week</string>
+    <string name="plan_my_week">Plan my week</string>
+    <string name="week_free_of">%1$s planned of %2$s free</string>
+    <string name="week_load">Deep work %1$s / %2$s</string>
+    <string name="week_learning_title">Learning goals</string>
+    <string name="week_learning_progress">%1$s of %2$s this week · %3$s planned</string>
+    <string name="week_plan_ok">Everything fits. Planned %1$s in %2$d ms.</string>
+    <string name="week_plan_bottleneck">%1$d item(s) could not be scheduled</string>
+    <string name="week_over_capacity">Demand exceeds capacity by %1$s</string>
+    <string name="week_never_planned">Tap “Plan my week” to build your schedule.</string>
+    <string name="status_deadline_conflict">Misses deadline</string>
+    <string name="status_deferred">Deferred</string>
+    <string name="reason_over_capacity">not enough free time</string>
+    <string name="reason_high_load_cap">daily deep-work cap reached</string>
+    <string name="reason_prereq">prerequisite not scheduled</string>
+    <string name="reason_window_empty">deadline before it can start</string>
+    <string name="reason_too_large">longer than any free day</string>
+    <string name="reason_no_gap">no free gap fits it</string>
+    <string name="reason_none">deferred</string>
+
+    <!-- Backlog -->
+    <string name="backlog_title">Backlog</string>
+    <string name="tab_tasks">Tasks</string>
+    <string name="tab_learning">Learning</string>
+    <string name="add_task">New task</string>
+    <string name="add_goal">New learning goal</string>
+    <string name="tasks_empty">No tasks yet. Add one with the + button.</string>
+    <string name="goals_empty">No learning goals yet.</string>
+    <string name="task_due">due %1$s</string>
+    <string name="task_overdue">overdue</string>
+    <string name="task_remaining">%1$s left</string>
+    <string name="task_title_hint">What needs doing?</string>
+    <string name="task_duration">Duration</string>
+    <string name="task_priority">Priority</string>
+    <string name="task_load">Cognitive load</string>
+    <string name="task_category">Category</string>
+    <string name="task_deadline">Deadline</string>
+    <string name="task_pin">Fixed start time</string>
+    <string name="task_pin_day">Day</string>
+    <string name="task_pin_time">Time</string>
+    <string name="task_complete_cd">Mark task complete</string>
+    <string name="task_split_hint">Longer than 90 min: it will be split into focus blocks.</string>
+    <string name="replanned">Plan updated</string>
+
+    <string name="goal_name_hint">Skill name</string>
+    <string name="goal_weekly_target">Weekly target</string>
+    <string name="goal_session_length">Session length</string>
+    <string name="goal_modules">Modules (in order)</string>
+    <string name="goal_add_module">Add module</string>
+    <string name="goal_module_title_hint">Module title</string>
+    <string name="goal_module_minutes">Total</string>
+    <string name="goal_module_requires_previous">Requires previous module</string>
+    <string name="goal_module_remove_cd">Remove module</string>
+    <string name="goal_progress">%1$s / %2$s this week</string>
+    <string name="goal_module_progress">%1$s of %2$s</string>
+    <string name="decrease_cd">Decrease</string>
+    <string name="increase_cd">Increase</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Energy &amp; anchors</string>
+    <string name="energy_profile">Energy profile</string>
+    <string name="preset_lark">Morning lark</string>
+    <string name="preset_owl">Night owl</string>
+    <string name="preset_custom">Custom</string>
+    <string name="energy_editor_hint">Drag the bars to shape your day.</string>
+    <string name="energy_bar_cd">%1$s, energy %2$d of 10</string>
+    <string name="burnout_title">Anti-burnout</string>
+    <string name="high_load_cap">Max deep work per day: %1$s</string>
+    <string name="break_after">Break after %1$s of focus</string>
+    <string name="break_length">Break length: %1$s</string>
+    <string name="anchors_title">Fixed anchors</string>
+    <string name="anchor_add">Add anchor</string>
+    <string name="anchor_edit_title">Anchor</string>
+    <string name="anchor_title_hint">Title</string>
+    <string name="anchor_start">Start</string>
+    <string name="anchor_end">End</string>
+    <string name="anchor_days">Days</string>
+    <string name="anchor_active">Active</string>
+    <string name="anchor_overnight">ends next day</string>
+    <string name="week_start_title">Learning week starts on</string>
+    <string name="language_title">Language</string>
+    <string name="language_system">System</string>
+    <string name="language_english">English</string>
+    <string name="language_arabic">العربية</string>
+    <string name="advanced_title">Advanced: solver weights</string>
+    <string name="advanced_hint">Defaults are tuned. Changes apply on the next plan.</string>
+    <string name="weight_priority">Task priority value</string>
+    <string name="weight_learning">Learning progress value</string>
+    <string name="weight_variance">Even daily load</string>
+    <string name="weight_energy">Energy alignment</string>
+    <string name="weight_context">Context-switch penalty</string>
+    <string name="weight_stability">Plan stability</string>
+    <string name="weight_urgency">Do important work early</string>
+    <string name="reset_defaults">Reset defaults</string>
+    <string name="apply_and_replan">Apply &amp; re-plan</string>
+</resources>

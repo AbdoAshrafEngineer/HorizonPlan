@@ -1,0 +1,246 @@
+package com.abdelrahmanashraf.horizonplan.ui.week
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.abdelrahmanashraf.horizonplan.R
+import com.abdelrahmanashraf.horizonplan.domain.model.DeferStatus
+import com.abdelrahmanashraf.horizonplan.domain.model.PlanDiagnostics
+import com.abdelrahmanashraf.horizonplan.ui.common.SectionTitle
+import com.abdelrahmanashraf.horizonplan.ui.common.currentLocale
+import com.abdelrahmanashraf.horizonplan.ui.common.durationText
+import com.abdelrahmanashraf.horizonplan.ui.common.formatDate
+import com.abdelrahmanashraf.horizonplan.ui.common.reasonLabel
+
+@Composable
+fun WeekRoute(viewModel: WeekViewModel = hiltViewModel()) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    WeekScreen(state = state, onPlanWeek = viewModel::planWeek, onMessageShown = viewModel::messageShown)
+}
+
+@Composable
+fun WeekScreen(state: WeekUiState, onPlanWeek: () -> Unit, onMessageShown: () -> Unit) {
+    val snackbar = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    LaunchedEffect(state.message) {
+        val message = state.message ?: return@LaunchedEffect
+        val text = when (message) {
+            is WeekMessage.Planned -> if (message.diagnostics.isFeasible) {
+                context.getString(R.string.replanned)
+            } else {
+                context.getString(R.string.week_plan_bottleneck, message.diagnostics.deferred.size)
+            }
+            is WeekMessage.Failure -> context.getString(R.string.error_generic, message.detail)
+        }
+        snackbar.showSnackbar(text)
+        onMessageShown()
+    }
+    Scaffold(
+        contentWindowInsets = WindowInsets(0),
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.week_title)) }) },
+        snackbarHost = { SnackbarHost(snackbar) },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { if (!state.isBusy) onPlanWeek() },
+                icon = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
+                text = { Text(stringResource(if (state.isBusy) R.string.optimizing else R.string.plan_my_week)) },
+                modifier = Modifier.testTag("plan_week"),
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.padding(padding).fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (state.isBusy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            item { DiagnosticsBanner(state.diagnostics) }
+            items(state.days, key = { it.date.toEpochDay() }) { day -> DayCapacityCard(day, state.highLoadCap) }
+            if (state.goals.isNotEmpty()) {
+                item { SectionTitle(stringResource(R.string.week_learning_title)) }
+                items(state.goals, key = { it.goalId }) { goal -> GoalProgressRow(goal) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticsBanner(diagnostics: PlanDiagnostics?) {
+    when {
+        diagnostics == null -> Card(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            Text(stringResource(R.string.week_never_planned), modifier = Modifier.padding(16.dp))
+        }
+        diagnostics.isFeasible -> Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        ) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.CheckCircle, contentDescription = null)
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(R.string.week_plan_ok, durationText(diagnostics.scheduledMinutes), diagnostics.solveMillis.toInt()))
+            }
+        }
+        else -> Card(
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+            ),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("bottleneck_banner"),
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.WarningAmber, contentDescription = null)
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        stringResource(R.string.week_plan_bottleneck, diagnostics.deferred.size),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
+                if (diagnostics.overCapacityMinutes > 0) {
+                    Text(
+                        stringResource(R.string.week_over_capacity, durationText(diagnostics.overCapacityMinutes)),
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+                diagnostics.deferred.take(MAX_BANNER_ITEMS).forEach { item ->
+                    val status = stringResource(
+                        if (item.status == DeferStatus.DEADLINE_CONFLICT) R.string.status_deadline_conflict else R.string.status_deferred,
+                    )
+                    Text(
+                        "• ${item.title} (${durationText(item.minutes)}) — $status: ${reasonLabel(item.reason)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+                if (diagnostics.deferred.size > MAX_BANNER_ITEMS) {
+                    Text("…", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+private const val MAX_BANNER_ITEMS = 6
+
+@Composable
+private fun DayCapacityCard(day: DaySummary, highLoadCap: Int) {
+    val locale = currentLocale()
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(formatDate(day.date, locale), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text(
+                    stringResource(R.string.week_free_of, durationText(day.plannedMinutes), durationText(day.freeMinutes)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            LinearProgressIndicator(
+                progress = { if (day.freeMinutes == 0) 0f else (day.plannedMinutes.toFloat() / day.freeMinutes).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(10.dp))
+            val loadFraction = if (highLoadCap == 0) 0f else (day.highLoadMinutes.toFloat() / highLoadCap).coerceIn(0f, 1f)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.week_load, durationText(day.highLoadMinutes), durationText(highLoadCap)),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                LoadMeter(loadFraction)
+            }
+        }
+    }
+}
+
+/** Five-segment cognitive load meter (green -> amber -> red). */
+@Composable
+private fun LoadMeter(fraction: Float) {
+    val segments = 5
+    val filled = (fraction * segments + 0.001f).toInt().coerceIn(0, segments)
+    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        repeat(segments) { i ->
+            val color = when {
+                i >= filled -> MaterialTheme.colorScheme.surfaceVariant
+                i < 3 -> Color(0xFF2E9E6A)
+                i == 3 -> Color(0xFFE0A100)
+                else -> MaterialTheme.colorScheme.error
+            }
+            Box(Modifier.size(width = 14.dp, height = 8.dp).background(color, RoundedCornerShape(2.dp)))
+        }
+    }
+}
+
+@Composable
+private fun GoalProgressRow(goal: GoalProgress) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text(goal.name, style = MaterialTheme.typography.titleSmall)
+            Text(
+                stringResource(
+                    R.string.week_learning_progress,
+                    durationText(goal.completedMinutes),
+                    durationText(goal.targetMinutes),
+                    durationText(goal.plannedMinutes),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 6.dp),
+            )
+            val target = goal.targetMinutes.coerceAtLeast(1).toFloat()
+            LinearProgressIndicator(
+                progress = { (goal.completedMinutes / target).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(4.dp))
+            LinearProgressIndicator(
+                progress = { ((goal.completedMinutes + goal.plannedMinutes) / target).coerceIn(0f, 1f) },
+                color = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}

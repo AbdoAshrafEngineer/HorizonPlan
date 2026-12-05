@@ -1,0 +1,113 @@
+package com.abdelrahmanashraf.horizonplan.data.prefs
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.abdelrahmanashraf.horizonplan.domain.model.AppLanguage
+import com.abdelrahmanashraf.horizonplan.domain.model.EnergyPreset
+import com.abdelrahmanashraf.horizonplan.domain.model.EnergyProfile
+import com.abdelrahmanashraf.horizonplan.domain.model.SolverWeights
+import com.abdelrahmanashraf.horizonplan.domain.model.UserSettings
+import com.abdelrahmanashraf.horizonplan.domain.repository.SettingsRepository
+import java.io.IOException
+import java.time.DayOfWeek
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+/** Energy profile, burnout cap, break rule, week start, solver weights and language in Preferences DataStore. */
+@Singleton
+class DataStoreSettingsRepository @Inject constructor(
+    private val dataStore: DataStore<Preferences>,
+) : SettingsRepository {
+
+    private object Keys {
+        val PRESET = stringPreferencesKey("energy_preset")
+        val CURVE = stringPreferencesKey("energy_custom_curve")
+        val HIGH_CAP = intPreferencesKey("high_load_cap")
+        val BREAK_AFTER = intPreferencesKey("break_after")
+        val BREAK_LENGTH = intPreferencesKey("break_length")
+        val WEEK_START = intPreferencesKey("week_start_day")
+        val WEIGHTS = stringPreferencesKey("solver_weights")
+        val LANGUAGE = stringPreferencesKey("language")
+        val SEEDED = booleanPreferencesKey("seeded")
+    }
+
+    override val settings: Flow<UserSettings> = dataStore.data
+        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        .map(::toSettings)
+
+    override suspend fun current(): UserSettings = settings.first()
+
+    override suspend fun setEnergyPreset(preset: EnergyPreset) {
+        dataStore.edit { it[Keys.PRESET] = preset.name }
+    }
+
+    override suspend fun setCustomCurve(curve: List<Int>) {
+        require(curve.size == 24)
+        dataStore.edit {
+            it[Keys.CURVE] = curve.joinToString(",") { v -> v.coerceIn(1, 10).toString() }
+            it[Keys.PRESET] = EnergyPreset.CUSTOM.name
+        }
+    }
+
+    override suspend fun setHighLoadCap(minutes: Int) {
+        dataStore.edit { it[Keys.HIGH_CAP] = minutes.coerceIn(30, 720) }
+    }
+
+    override suspend fun setBreakRule(afterMinutes: Int, lengthMinutes: Int) {
+        dataStore.edit {
+            it[Keys.BREAK_AFTER] = afterMinutes.coerceIn(30, 240)
+            it[Keys.BREAK_LENGTH] = lengthMinutes.coerceIn(5, 60)
+        }
+    }
+
+    override suspend fun setWeekStartDay(day: DayOfWeek) {
+        dataStore.edit { it[Keys.WEEK_START] = day.value }
+    }
+
+    override suspend fun setWeights(weights: SolverWeights) {
+        dataStore.edit {
+            it[Keys.WEIGHTS] = with(weights) { listOf(priority, learning, variance, energy, context, stability, urgency) }
+                .joinToString(",")
+        }
+    }
+
+    override suspend fun setLanguage(language: AppLanguage) {
+        dataStore.edit { it[Keys.LANGUAGE] = language.name }
+    }
+
+    override suspend fun markSeeded() {
+        dataStore.edit { it[Keys.SEEDED] = true }
+    }
+
+    private fun toSettings(p: Preferences): UserSettings {
+        val defaults = UserSettings()
+        val curve = p[Keys.CURVE]?.split(',')?.mapNotNull { it.trim().toIntOrNull() }
+            ?.takeIf { it.size == 24 } ?: defaults.customCurve
+        val preset = p[Keys.PRESET]?.let { runCatching { EnergyPreset.valueOf(it) }.getOrNull() }
+            ?: defaults.energy.preset
+        val weights = p[Keys.WEIGHTS]?.split(',')?.mapNotNull { it.toIntOrNull() }
+            ?.takeIf { it.size == 7 }
+            ?.let { SolverWeights(it[0], it[1], it[2], it[3], it[4], it[5], it[6]) }
+            ?: defaults.weights
+        return UserSettings(
+            energy = EnergyProfile.forPreset(preset, curve),
+            customCurve = curve,
+            highLoadCapMinutes = p[Keys.HIGH_CAP] ?: defaults.highLoadCapMinutes,
+            breakAfterMinutes = p[Keys.BREAK_AFTER] ?: defaults.breakAfterMinutes,
+            breakLengthMinutes = p[Keys.BREAK_LENGTH] ?: defaults.breakLengthMinutes,
+            weekStartDay = p[Keys.WEEK_START]?.let { DayOfWeek.of(it.coerceIn(1, 7)) } ?: defaults.weekStartDay,
+            weights = weights,
+            language = p[Keys.LANGUAGE]?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() } ?: defaults.language,
+            isSeeded = p[Keys.SEEDED] ?: false,
+        )
+    }
+}

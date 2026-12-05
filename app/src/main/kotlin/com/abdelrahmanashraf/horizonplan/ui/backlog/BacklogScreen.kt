@@ -1,0 +1,200 @@
+package com.abdelrahmanashraf.horizonplan.ui.backlog
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.abdelrahmanashraf.horizonplan.R
+import com.abdelrahmanashraf.horizonplan.domain.model.LearningGoal
+import com.abdelrahmanashraf.horizonplan.domain.model.Task
+import com.abdelrahmanashraf.horizonplan.ui.common.categoryIcon
+import com.abdelrahmanashraf.horizonplan.ui.common.categoryLabel
+import com.abdelrahmanashraf.horizonplan.ui.common.currentLocale
+import com.abdelrahmanashraf.horizonplan.ui.common.durationText
+import com.abdelrahmanashraf.horizonplan.ui.common.formatDate
+import com.abdelrahmanashraf.horizonplan.ui.theme.LocalHorizonPalette
+import java.time.LocalDate
+
+@Composable
+fun BacklogRoute(viewModel: BacklogViewModel = hiltViewModel()) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val snackbar = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    LaunchedEffect(state.message) {
+        val message = state.message ?: return@LaunchedEffect
+        snackbar.showSnackbar(
+            when (message) {
+                BacklogMessage.Replanned -> context.getString(R.string.replanned)
+                is BacklogMessage.Failure -> context.getString(R.string.error_generic, message.detail)
+            },
+        )
+        viewModel.messageShown()
+    }
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0),
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.backlog_title)) }) },
+        snackbarHost = { SnackbarHost(snackbar) },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { if (tab == 0) viewModel.newTask() else viewModel.newGoal() },
+                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                text = { Text(stringResource(if (tab == 0) R.string.add_task else R.string.add_goal)) },
+                modifier = Modifier.testTag("add_item"),
+            )
+        },
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            PrimaryTabRow(selectedTabIndex = tab) {
+                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.tab_tasks)) })
+                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.tab_learning)) })
+            }
+            if (state.isBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (tab == 0) {
+                TaskList(state.tasks, state.today, onEdit = viewModel::editTask, onToggle = viewModel::toggleCompleted)
+            } else {
+                GoalList(state.goals, state.weekStartEpochDay, onEdit = viewModel::editGoal)
+            }
+        }
+    }
+
+    state.taskDraft?.let { draft ->
+        TaskEditorSheet(
+            draft = draft,
+            today = state.today,
+            onChange = viewModel::updateTaskDraft,
+            onSave = viewModel::saveTask,
+            onDelete = { viewModel.deleteTask(draft.id) },
+            onDismiss = viewModel::closeTaskEditor,
+        )
+    }
+    state.goalDraft?.let { draft ->
+        GoalEditorSheet(
+            draft = draft,
+            onChange = viewModel::updateGoalDraft,
+            onSave = viewModel::saveGoal,
+            onDelete = { viewModel.deleteGoal(draft.id) },
+            onDismiss = viewModel::closeGoalEditor,
+        )
+    }
+}
+
+@Composable
+private fun TaskList(tasks: List<Task>, today: LocalDate, onEdit: (Task) -> Unit, onToggle: (Task) -> Unit) {
+    if (tasks.isEmpty()) {
+        Text(stringResource(R.string.tasks_empty), modifier = Modifier.padding(24.dp))
+        return
+    }
+    val locale = currentLocale()
+    val palette = LocalHorizonPalette.current
+    LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
+        items(tasks, key = { it.id }) { task ->
+            val deadline = LocalDate.ofEpochDay(task.deadlineEpochDay)
+            val due = if (!task.isCompleted && deadline.isBefore(today)) {
+                stringResource(R.string.task_overdue)
+            } else {
+                stringResource(R.string.task_due, formatDate(deadline, locale, "EEE d MMM"))
+            }
+            val remaining = if (task.remainingMinutes in 1 until task.durationMinutes) {
+                " · " + stringResource(R.string.task_remaining, durationText(task.remainingMinutes))
+            } else ""
+            ListItem(
+                modifier = Modifier.clickable { onEdit(task) },
+                leadingContent = {
+                    Icon(categoryIcon(task.category), contentDescription = categoryLabel(task.category), tint = palette.of(task.category).content)
+                },
+                headlineContent = {
+                    Text(task.title, textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null)
+                },
+                supportingContent = {
+                    Text(
+                        "${durationText(task.durationMinutes)} · ${stringResource(R.string.priority_short, task.priority)} · $due$remaining",
+                        color = if (!task.isCompleted && deadline.isBefore(today)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                trailingContent = {
+                    Checkbox(
+                        checked = task.isCompleted,
+                        onCheckedChange = { onToggle(task) },
+                        modifier = Modifier.testTag("task_done_${task.id}"),
+                    )
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun GoalList(goals: List<LearningGoal>, weekStartEpochDay: Long, onEdit: (LearningGoal) -> Unit) {
+    if (goals.isEmpty()) {
+        Text(stringResource(R.string.goals_empty), modifier = Modifier.padding(24.dp))
+        return
+    }
+    LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp)) {
+        items(goals, key = { it.id }) { goal ->
+            Card(Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable { onEdit(goal) }) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(goal.skillName, style = MaterialTheme.typography.titleMedium)
+                    val done = goal.completedIn(weekStartEpochDay)
+                    Text(
+                        stringResource(R.string.goal_progress, durationText(done), durationText(goal.weeklyTargetMinutes)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    goal.modules.forEach { module ->
+                        Text(
+                            "${module.orderIndex + 1}. ${module.title} — " +
+                                stringResource(R.string.goal_module_progress, durationText(module.completedMinutes), durationText(module.totalMinutes)),
+                            style = MaterialTheme.typography.bodyMedium,
+                            textDecoration = if (module.isComplete) TextDecoration.LineThrough else null,
+                        )
+                        LinearProgressIndicator(
+                            progress = { module.completedMinutes / module.totalMinutes.coerceAtLeast(1).toFloat() },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
