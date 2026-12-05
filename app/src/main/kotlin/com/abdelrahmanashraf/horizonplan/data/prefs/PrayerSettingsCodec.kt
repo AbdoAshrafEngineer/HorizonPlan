@@ -27,7 +27,7 @@ object PrayerSettingsCodec {
         put("suhoor", s.suhoorEnabled).put("suhoorMinutes", s.suhoorMinutes)
         put("iftar", s.iftarEnabled).put("iftarMinutes", s.iftarMinutes)
         put("taraweeh", s.taraweehEnabled).put("taraweehMinutes", s.taraweehMinutes)
-        put("ramadanLowerCap", s.ramadanLowerCap).put("ramadanCapPercent", s.ramadanCapPercent)
+        put("ramadanEnabled", s.ramadanEnabled).put("ramadanLowerCap", s.ramadanLowerCap).put("ramadanCapPercent", s.ramadanCapPercent)
     }.toString()
 
     fun decode(json: String): PrayerSettings = runCatching {
@@ -60,6 +60,7 @@ object PrayerSettingsCodec {
             iftarMinutes = o.optInt("iftarMinutes", d.iftarMinutes),
             taraweehEnabled = o.optBoolean("taraweeh", d.taraweehEnabled),
             taraweehMinutes = o.optInt("taraweehMinutes", d.taraweehMinutes),
+            ramadanEnabled = o.optBoolean("ramadanEnabled", d.ramadanEnabled),
             ramadanLowerCap = o.optBoolean("ramadanLowerCap", d.ramadanLowerCap),
             ramadanCapPercent = o.optInt("ramadanCapPercent", d.ramadanCapPercent),
         )

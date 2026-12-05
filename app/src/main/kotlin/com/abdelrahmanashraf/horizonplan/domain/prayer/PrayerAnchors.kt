@@ -20,6 +20,8 @@ data class PrayerSettings(
     val afterMinutes: Int = 10,
     /** Per-prayer ± minutes to match the local mosque. */
     val offsets: Map<Prayer, Int> = emptyMap(),
+    /** Ramadan mode (Suhoor, Iftar, Taraweeh, lower deep-work cap). Off until the user turns it on. */
+    val ramadanEnabled: Boolean = false,
     val suhoorEnabled: Boolean = true,
     val suhoorMinutes: Int = 30,
     val iftarEnabled: Boolean = true,
@@ -88,7 +90,7 @@ object PrayerAnchors {
                 add(PrayerBlock.valueOf(prayer.name), at - settings.beforeMinutes, at + settings.prayerMinutes + settings.afterMinutes)
             }
         }
-        if (isRamadan(date)) {
+        if (settings.ramadanEnabled && isRamadan(date)) {
             if (settings.suhoorEnabled) add(PrayerBlock.SUHOOR, t.fajr - settings.suhoorMinutes, t.fajr)
             if (settings.iftarEnabled) add(PrayerBlock.IFTAR, t.maghrib, t.maghrib + settings.iftarMinutes)
             if (settings.taraweehEnabled) {
@@ -104,5 +106,5 @@ object PrayerAnchors {
 
     /** Daily deep-work cap, reduced while fasting if the user asked for it. */
     fun highLoadCap(date: LocalDate, baseCap: Int, settings: PrayerSettings): Int =
-        if (settings.isActive && settings.ramadanLowerCap && isRamadan(date)) baseCap * settings.ramadanCapPercent / 100 else baseCap
+        if (settings.isActive && settings.ramadanEnabled && settings.ramadanLowerCap && isRamadan(date)) baseCap * settings.ramadanCapPercent / 100 else baseCap
 }

@@ -234,7 +234,7 @@
     <string name="prayer_jumuah_length">Jumu\'ah on Friday: %1$s</string>
     <string name="prayer_today">Today</string>
     <string name="prayer_adjust_hint">Use − and + to match your mosque.</string>
-    <string name="prayer_ramadan">Ramadan (automatic)</string>
+    <string name="prayer_ramadan">Ramadan mode</string>
     <string name="prayer_suhoor_toggle">Suhoor before Fajr: %1$s</string>
     <string name="prayer_iftar_toggle">Iftar at Maghrib: %1$s</string>
     <string name="prayer_taraweeh_toggle">Taraweeh after Isha: %1$s</string>

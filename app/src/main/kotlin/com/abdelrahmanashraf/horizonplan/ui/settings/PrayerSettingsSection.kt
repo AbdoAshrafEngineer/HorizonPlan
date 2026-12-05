@@ -243,11 +243,13 @@ fun PrayerSettingsSection(
             HorizontalDivider(Modifier.padding(vertical = 12.dp))
 
             // ---------------------------------------------------------- ramadan
-            Text(stringResource(R.string.prayer_ramadan), style = MaterialTheme.typography.titleSmall)
+            ToggleRow(stringResource(R.string.prayer_ramadan), settings.ramadanEnabled) { on -> onUpdate { it.copy(ramadanEnabled = on) } }
+            if (settings.ramadanEnabled) {
             ToggleRow(stringResource(R.string.prayer_suhoor_toggle, durationText(settings.suhoorMinutes)), settings.suhoorEnabled) { on -> onUpdate { it.copy(suhoorEnabled = on) } }
             ToggleRow(stringResource(R.string.prayer_iftar_toggle, durationText(settings.iftarMinutes)), settings.iftarEnabled) { on -> onUpdate { it.copy(iftarEnabled = on) } }
             ToggleRow(stringResource(R.string.prayer_taraweeh_toggle, durationText(settings.taraweehMinutes)), settings.taraweehEnabled) { on -> onUpdate { it.copy(taraweehEnabled = on) } }
             ToggleRow(stringResource(R.string.prayer_lower_cap), settings.ramadanLowerCap) { on -> onUpdate { it.copy(ramadanLowerCap = on) } }
+            }
         }
     }
 

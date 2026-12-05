@@ -225,7 +225,7 @@
     <string name="prayer_jumuah_length">صلاة الجمعة: %1$s</string>
     <string name="prayer_today">اليوم</string>
     <string name="prayer_adjust_hint">استخدم − و + لمطابقة مسجدك.</string>
-    <string name="prayer_ramadan">رمضان (تلقائي)</string>
+    <string name="prayer_ramadan">وضع رمضان</string>
     <string name="prayer_suhoor_toggle">السحور قبل الفجر: %1$s</string>
     <string name="prayer_iftar_toggle">الإفطار عند المغرب: %1$s</string>
     <string name="prayer_taraweeh_toggle">التراويح بعد العشاء: %1$s</string>

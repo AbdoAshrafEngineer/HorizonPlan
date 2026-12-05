@@ -17,7 +17,7 @@ import org.junit.Test
 class PrayerAnchorsTest {
 
     private val cairo = Cities.byId("cairo")!!.toLocation()
-    private val settings = PrayerSettings(enabled = true, location = cairo)
+    private val settings = PrayerSettings(enabled = true, location = cairo, ramadanEnabled = true)
     private val sunday = LocalDate.of(2026, 12, 6)
 
     @Test
@@ -79,5 +79,15 @@ class PrayerAnchorsTest {
                 assertTrue("${b.title} overlaps ${a.title}", b.endMinute <= a.startMinute || b.startMinute >= a.endMinute)
             }
         }
+    }
+
+    @org.junit.Test
+    fun `ramadan mode is off by default`() {
+        val plain = settings.copy(ramadanEnabled = false)
+        val ramadanDay = LocalDate.of(2026, 3, 1)
+        val blocks = PrayerAnchors.forDate(ramadanDay, plain).mapNotNull { PrayerAnchors.blockOf(it.title) }
+        org.junit.Assert.assertFalse(blocks.contains(PrayerBlock.SUHOOR))
+        assertEquals(240, PrayerAnchors.highLoadCap(ramadanDay, 240, plain))
+        org.junit.Assert.assertFalse(PrayerSettings().ramadanEnabled)
     }
 }
