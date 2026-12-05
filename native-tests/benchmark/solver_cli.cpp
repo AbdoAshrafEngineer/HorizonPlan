@@ -5,6 +5,7 @@
 //   week: params capacity highCap items
 //   day:  params energy blocked items
 // stdout: the flat result array (see flat_codec.h), space separated.
+#include <cstdlib>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -21,7 +22,8 @@ std::vector<int> readArray(std::istream& in) {
 }
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    const int limitMs = argc > 1 ? std::atoi(argv[1]) : 3000;
     std::string mode;
     std::cin >> mode;
     const std::vector<int> params = readArray(std::cin);
@@ -33,6 +35,10 @@ int main() {
         out = horizon::flat::runWeek(params, a, b, items);
     } else if (mode == "day") {
         out = horizon::flat::runDay(params, a, b, items);
+    } else if (mode == "weekbest") {
+        out = horizon::flat::runWeekBest(params, a, b, items, limitMs);
+    } else if (mode == "daybest") {
+        out = horizon::flat::runDayBest(params, a, b, items, limitMs);
     } else {
         std::cerr << "unknown mode " << mode << "\n";
         return 2;

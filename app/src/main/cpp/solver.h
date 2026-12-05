@@ -41,6 +41,10 @@ constexpr int kMinutesPerDay = 1440;
 constexpr int kSlotMinutes = 5;
 constexpr int kSlotsPerDay = kMinutesPerDay / kSlotMinutes;  // 288
 constexpr int kHighLoad = 3;
+// Week balance: only days with at least this much free time count, with a small scale so
+// that spreading work never outweighs doing it.
+constexpr int kMinBalanceCapacity = 120;
+constexpr double kVarianceScale = 2.0;
 
 // ---------------------------------------------------------------- tunables
 struct Weights {
@@ -137,6 +141,14 @@ struct DayResult {
 };
 
 DayResult solveDay(const DayInput& input, const SolverConfig& config);
+
+// ---------------------------------------------------------------- plan evaluation
+// Score / validate a plan produced elsewhere (e.g. by CP-SAT) with exactly the same rules,
+// objective and diagnostics as the built-in solvers.
+bool weekFeasible(const WeekInput& input, const std::vector<int>& days);
+WeekResult evaluateWeek(const WeekInput& input, const SolverConfig& config, const std::vector<int>& days);
+// valid == false if a block overlaps an anchor/another block, starts before now, or is off-grid.
+DayResult evaluateDay(const DayInput& input, const SolverConfig& config, const std::vector<int>& starts, bool* valid);
 
 // ---------------------------------------------------------------- quick window
 struct QuickCandidate {

@@ -128,12 +128,6 @@ public:
         return term;
     }
 
-    // Balance only matters on days with real capacity; a nearly blocked day (travel,
-    // family) must not drag the rest of the week down. The scale is kept small enough
-    // that spreading work never outweighs doing it.
-    static constexpr int kMinBalanceCapacity = 120;
-    static constexpr double kVarianceScale = 2.0;
-
     double variancePenalty() const {
         int count = 0;
         double sum = 0.0;
@@ -452,6 +446,59 @@ void chainPullPass(WeekModel& m) {
 
 }  // namespace
 
+namespace {
+// Outputs and diagnostics for the model's current assignment.
+void fillWeekResult(WeekModel& m, const WeekInput& input, WeekResult& result) {
+    const int n = static_cast<int>(input.items.size());
+    const int days = static_cast<int>(input.capacity.size());
+    result.scheduledMinutes = 0;
+    result.deferredMinutes = 0;
+    for (int i = 0; i < n; ++i) {
+        const int d = m.dayOf(i);
+        result.day[i] = d;
+        if (d != kNoDay) {
+            result.status[i] = kScheduled;
+            result.scheduledMinutes += input.items[i].duration;
+            continue;
+        }
+        result.deferredMinutes += input.items[i].duration;
+        const WeekItem& item = input.items[i];
+        const bool deadlineInsideHorizon = item.deadlineDay >= 0 && item.deadlineDay < days;
+        result.status[i] = deadlineInsideHorizon ? kDeadlineConflict : kDeferred;
+        if (m.windowEmpty(i)) {
+            result.status[i] = kDeadlineConflict;
+            result.reason[i] = kReasonWindowEmpty;
+            continue;
+        }
+        const int p = m.prereqOf(i);
+        if (p >= 0 && m.dayOf(p) == kNoDay) {
+            result.reason[i] = kReasonPrereqUnmet;
+            continue;
+        }
+        int maxCap = 0;
+        bool highBlocked = false;
+        for (int d2 = m.lo(i); d2 <= m.hi(i); ++d2) {
+            maxCap = std::max(maxCap, input.capacity[d2]);
+            const bool capFits = m.dayMinutes(d2) + item.duration <= input.capacity[d2];
+            const bool highFits = item.load < kHighLoad || m.dayHigh(d2) + item.duration <= m.highCap(d2);
+            if (capFits && !highFits) highBlocked = true;
+        }
+        if (item.duration > maxCap) {
+            result.reason[i] = kReasonTooLarge;
+        } else if (highBlocked) {
+            result.reason[i] = kReasonHighLoadCap;
+        } else {
+            result.reason[i] = kReasonOverCapacity;
+        }
+    }
+    for (int d = 0; d < days; ++d) {
+        result.dayMinutes[d] = m.dayMinutes(d);
+        result.dayHighLoad[d] = m.dayHigh(d);
+    }
+    result.objective = m.objective();
+}
+}  // namespace
+
 WeekResult solveWeek(const WeekInput& input, const SolverConfig& config) {
     WeekResult result;
     const int n = static_cast<int>(input.items.size());
@@ -590,50 +637,41 @@ WeekResult solveWeek(const WeekInput& input, const SolverConfig& config) {
         localImprove(m, everyone);
     }
 
-    // ---- 4. outputs and diagnostics.
+    fillWeekResult(m, input, result);
+    return result;
+}
+
+bool weekFeasible(const WeekInput& input, const std::vector<int>& days) {
+    const int n = static_cast<int>(input.items.size());
+    if (static_cast<int>(days.size()) != n || input.capacity.empty()) return false;
+    Weights w;
+    WeekModel m(input, w);
     for (int i = 0; i < n; ++i) {
-        const int d = m.dayOf(i);
-        result.day[i] = d;
-        if (d != kNoDay) {
-            result.status[i] = kScheduled;
-            result.scheduledMinutes += input.items[i].duration;
-            continue;
-        }
-        result.deferredMinutes += input.items[i].duration;
-        const WeekItem& item = input.items[i];
-        const bool deadlineInsideHorizon = item.deadlineDay >= 0 && item.deadlineDay < days;
-        result.status[i] = deadlineInsideHorizon ? kDeadlineConflict : kDeferred;
-        if (m.windowEmpty(i)) {
-            result.status[i] = kDeadlineConflict;
-            result.reason[i] = kReasonWindowEmpty;
-            continue;
-        }
-        const int p = m.prereqOf(i);
-        if (p >= 0 && m.dayOf(p) == kNoDay) {
-            result.reason[i] = kReasonPrereqUnmet;
-            continue;
-        }
-        int maxCap = 0;
-        bool highBlocked = false;
-        for (int d2 = m.lo(i); d2 <= m.hi(i); ++d2) {
-            maxCap = std::max(maxCap, input.capacity[d2]);
-            const bool capFits = m.dayMinutes(d2) + item.duration <= input.capacity[d2];
-            const bool highFits = item.load < kHighLoad || m.dayHigh(d2) + item.duration <= m.highCap(d2);
-            if (capFits && !highFits) highBlocked = true;
-        }
-        if (item.duration > maxCap) {
-            result.reason[i] = kReasonTooLarge;
-        } else if (highBlocked) {
-            result.reason[i] = kReasonHighLoadCap;
-        } else {
-            result.reason[i] = kReasonOverCapacity;
-        }
+        if (days[i] != kNoDay && (days[i] < 0 || days[i] >= m.days())) return false;
+        m.set(i, days[i]);
     }
-    for (int d = 0; d < days; ++d) {
-        result.dayMinutes[d] = m.dayMinutes(d);
-        result.dayHighLoad[d] = m.dayHigh(d);
-    }
-    result.objective = m.objective();
+    for (int d = 0; d < m.days(); ++d)
+        if (!m.dayOk(d)) return false;
+    for (int i = 0; i < n; ++i)
+        if (!m.orderOk(i)) return false;
+    return true;
+}
+
+WeekResult evaluateWeek(const WeekInput& input, const SolverConfig& config, const std::vector<int>& days) {
+    WeekResult result;
+    const int n = static_cast<int>(input.items.size());
+    const int nd = static_cast<int>(input.capacity.size());
+    result.day.assign(n, kNoDay);
+    result.status.assign(n, kDeferred);
+    result.reason.assign(n, kReasonNone);
+    result.dayMinutes.assign(nd, 0);
+    result.dayHighLoad.assign(nd, 0);
+    for (const auto& it : input.items) result.totalDemand += it.duration;
+    for (int c : input.capacity) result.totalCapacity += std::max(0, c);
+    result.overCapacity = std::max(0, result.totalDemand - result.totalCapacity);
+    WeekModel m(input, config.weights);
+    for (int i = 0; i < n && i < static_cast<int>(days.size()); ++i) m.set(i, days[i]);
+    fillWeekResult(m, input, result);
     return result;
 }
 
@@ -985,6 +1023,36 @@ DayResult solveDay(const DayInput& input, const SolverConfig& config) {
     result.violations = m.violations();
     result.breaks = m.breaks();
     result.objective = m.objective();
+    return result;
+}
+
+DayResult evaluateDay(const DayInput& input, const SolverConfig& config, const std::vector<int>& starts, bool* valid) {
+    DayResult result;
+    const int n = static_cast<int>(input.items.size());
+    result.start.assign(n, -1);
+    result.status.assign(n, kDeferred);
+    result.reason.assign(n, kReasonNoGap);
+    DayModel m(input, config.weights);
+    bool ok = static_cast<int>(starts.size()) == n;
+    for (int i = 0; ok && i < n; ++i) {
+        if (m.pinned(i) || starts[i] < 0) continue;
+        if (starts[i] % kSlotMinutes != 0 || !m.canPlace(i, starts[i] / kSlotMinutes)) {
+            ok = false;
+            break;
+        }
+        m.place(i, starts[i] / kSlotMinutes);
+    }
+    for (int i = 0; i < n; ++i) {
+        result.start[i] = m.startOf(i);
+        if (result.start[i] >= 0) {
+            result.status[i] = kScheduled;
+            result.reason[i] = kReasonNone;
+        }
+    }
+    result.violations = m.violations();
+    result.breaks = m.breaks();
+    result.objective = m.objective();
+    if (valid) *valid = ok;
     return result;
 }
 

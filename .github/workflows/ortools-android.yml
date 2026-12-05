@@ -43,8 +43,18 @@ jobs:
           exit ${PIPESTATUS[0]}
       - name: Build
         run: |
-          cmake --build build -j4 2>&1 | tail -n 400 > build-tail.log
-          exit ${PIPESTATUS[0]}
+          set +e
+          cmake --build build -j4 > build.log 2>&1
+          code=$?
+          if [ $code -ne 0 ]; then
+            echo "::group::first errors"
+            grep -n -E "error|Error|FAILED" build.log | head -60
+            echo "::endgroup::"
+            echo "::group::last 120 lines"
+            tail -n 120 build.log
+            echo "::endgroup::"
+          fi
+          exit $code
       - name: Install and package
         run: |
           cmake --install build
@@ -65,4 +75,4 @@ jobs:
           name: ortools-logs-${{ matrix.abi }}
           path: |
             configure.log
-            build-tail.log
+            build.log

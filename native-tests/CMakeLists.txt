@@ -22,7 +22,7 @@ set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
 
 set(SOLVER_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../app/src/main/cpp)
-add_library(horizon_core STATIC ${SOLVER_DIR}/solver.cpp ${SOLVER_DIR}/flat_codec.cpp)
+add_library(horizon_core STATIC ${SOLVER_DIR}/solver.cpp ${SOLVER_DIR}/flat_codec.cpp ${SOLVER_DIR}/cpsat_solver.cpp)
 target_include_directories(horizon_core PUBLIC ${SOLVER_DIR})
 target_compile_options(horizon_core PRIVATE -O3 -Wall -Wextra -Werror)
 

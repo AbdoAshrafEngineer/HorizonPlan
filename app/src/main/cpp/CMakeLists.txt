@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # Pure solver logic: no JNI, reused by native-tests/ on the host.
-add_library(horizon_core STATIC solver.cpp flat_codec.cpp)
+add_library(horizon_core STATIC solver.cpp flat_codec.cpp cpsat_solver.cpp)
 target_include_directories(horizon_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(horizon_core PRIVATE -O3 -Wall -Wextra -fvisibility=hidden)
 set_target_properties(horizon_core PROPERTIES POSITION_INDEPENDENT_CODE ON)

@@ -75,6 +75,14 @@ std::vector<int> runWeek(const std::vector<int>& params, const std::vector<int>&
                          const std::vector<int>& highCap, const std::vector<int>& items);
 std::vector<int> runDay(const std::vector<int>& params, const std::vector<int>& energy,
                         const std::vector<int>& blocked, const std::vector<int>& items);
+// "Best plan" (CP-SAT on top of the built-in solver). Output = 4-int prefix
+//   [exactStatus, gapPermille, millis, available] followed by the normal week/day output.
+constexpr int kBestPrefix = 4;
+std::vector<int> runWeekBest(const std::vector<int>& params, const std::vector<int>& capacity,
+                             const std::vector<int>& highCap, const std::vector<int>& items, int timeLimitMs);
+std::vector<int> runDayBest(const std::vector<int>& params, const std::vector<int>& energy,
+                            const std::vector<int>& blocked, const std::vector<int>& items, int timeLimitMs);
+
 std::vector<int> runQuick(const std::vector<int>& params, const std::vector<int>& energy,
                           const std::vector<int>& items);
 

@@ -1,6 +1,9 @@
 #include "flat_codec.h"
 
 #include <algorithm>
+#include <cmath>
+
+#include "cpsat_solver.h"
 
 namespace horizon::flat {
 
@@ -119,6 +122,30 @@ std::vector<int> runWeek(const std::vector<int>& params, const std::vector<int>&
 std::vector<int> runDay(const std::vector<int>& params, const std::vector<int>& energy,
                         const std::vector<int>& blocked, const std::vector<int>& items) {
     return encodeDay(solveDay(decodeDay(params, energy, blocked, items), decodeConfig(params)));
+}
+
+namespace {
+std::vector<int> withPrefix(const ExactInfo& info, std::vector<int> body) {
+    int gap = 0;
+    if (std::abs(info.bound) > 1e-9) gap = static_cast<int>(std::lround((info.bound - info.objective) / std::abs(info.bound) * 1000.0));
+    std::vector<int> out = {info.status, std::max(0, gap), info.millis, exactSolverAvailable() ? 1 : 0};
+    out.insert(out.end(), body.begin(), body.end());
+    return out;
+}
+}  // namespace
+
+std::vector<int> runWeekBest(const std::vector<int>& params, const std::vector<int>& capacity,
+                             const std::vector<int>& highCap, const std::vector<int>& items, int timeLimitMs) {
+    ExactInfo info;
+    WeekResult r = solveWeekBest(decodeWeek(capacity, highCap, items), decodeConfig(params), timeLimitMs, &info);
+    return withPrefix(info, encodeWeek(r));
+}
+
+std::vector<int> runDayBest(const std::vector<int>& params, const std::vector<int>& energy,
+                            const std::vector<int>& blocked, const std::vector<int>& items, int timeLimitMs) {
+    ExactInfo info;
+    DayResult r = solveDayBest(decodeDay(params, energy, blocked, items), decodeConfig(params), timeLimitMs, &info);
+    return withPrefix(info, encodeDay(r));
 }
 
 std::vector<int> runQuick(const std::vector<int>& params, const std::vector<int>& energy,
