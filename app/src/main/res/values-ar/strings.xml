@@ -48,7 +48,7 @@
     <string name="quick_window_title">لديّ … الآن</string>
     <string name="quick_window_empty">لا شيء يناسب هذه المدة. جرّب مدة أطول.</string>
     <string name="quick_window_start">ابدأ الآن</string>
-    <string name="today_empty">لا يوجد جدول بعد. خطّط لأسبوعك لملء اليوم.</string>
+    <string name="today_empty">لا يوجد جدول بعد. أضف مهامك من تبويب المهام ثم خطّط لأسبوعك.</string>
     <string name="block_break">استراحة تعافٍ</string>
     <string name="block_mark_done">تم الإنجاز</string>
     <string name="block_pin">تثبيت الوقت</string>
@@ -190,6 +190,6 @@
     <string name="welcome_2_body">حدّد الأوقات الثابتة كالنوم والعمل، وساعات ذروة طاقتك.</string>
     <string name="welcome_3_title">دعه يخطط</string>
     <string name="welcome_3_body">بلمسة واحدة يُبنى أسبوعك. العمل العميق في أفضل ساعاتك مع استراحات بينها.</string>
-    <string name="welcome_demo">أضفنا مهام تجريبية لتجرّب التطبيق فورًا.</string>
+    <string name="welcome_demo">ابدأ بإضافة مهمة من تبويب المهام.</string>
     <string name="welcome_start">ابدأ</string>
 </resources>

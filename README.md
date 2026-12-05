@@ -17,8 +17,8 @@ No network permission, no backend, works in airplane mode. English + Arabic (ful
 4. `File → Open…` the `HorizonPlan` folder and let Gradle sync (Gradle **9.6.0** via the wrapper).
 5. Pick an **arm64** device or an **x86_64** emulator (API 26+) and press **Run**.
 
-On first launch the app seeds realistic demo data (anchors, 11 tasks, 3 learning goals) and runs
-"Plan my week" automatically, so the Today screen is populated immediately.
+The app starts empty except for a default "Sleep 23:30–07:00" anchor (editable in Settings).
+Add tasks on the Tasks tab, then tap "Plan my week".
 
 Command line:
 

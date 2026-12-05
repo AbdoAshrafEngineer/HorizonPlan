@@ -39,6 +39,7 @@ class DataStoreSettingsRepository @Inject constructor(
         val LANGUAGE = stringPreferencesKey("language")
         val SEEDED = booleanPreferencesKey("seeded")
         val ONBOARDED = booleanPreferencesKey("onboarded")
+        val DEMO_REMOVED = booleanPreferencesKey("demo_removed")
     }
 
     override val settings: Flow<UserSettings> = dataStore.data
@@ -93,6 +94,10 @@ class DataStoreSettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.ONBOARDED] = true }
     }
 
+    override suspend fun markDemoRemoved() {
+        dataStore.edit { it[Keys.DEMO_REMOVED] = true }
+    }
+
     private fun toSettings(p: Preferences): UserSettings {
         val defaults = UserSettings()
         val curve = p[Keys.CURVE]?.split(',')?.mapNotNull { it.trim().toIntOrNull() }
@@ -114,6 +119,7 @@ class DataStoreSettingsRepository @Inject constructor(
             language = p[Keys.LANGUAGE]?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() } ?: defaults.language,
             isSeeded = p[Keys.SEEDED] ?: false,
             isOnboarded = p[Keys.ONBOARDED] ?: false,
+            isDemoRemoved = p[Keys.DEMO_REMOVED] ?: false,
         )
     }
 }

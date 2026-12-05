@@ -45,6 +45,7 @@ interface SettingsRepository {
     suspend fun setLanguage(language: AppLanguage)
     suspend fun markSeeded()
     suspend fun markOnboarded()
+    suspend fun markDemoRemoved()
 }
 
 interface ScheduleRepository {

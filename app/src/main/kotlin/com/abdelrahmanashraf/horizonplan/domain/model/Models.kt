@@ -180,6 +180,7 @@ data class UserSettings(
     val language: AppLanguage = AppLanguage.SYSTEM,
     val isSeeded: Boolean = false,
     val isOnboarded: Boolean = false,
+    val isDemoRemoved: Boolean = false,
 )
 
 enum class DeferStatus { DEFERRED, DEADLINE_CONFLICT }

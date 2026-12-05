@@ -54,7 +54,7 @@
     <string name="quick_window_title">I have … right now</string>
     <string name="quick_window_empty">Nothing fits that window. Try a longer one.</string>
     <string name="quick_window_start">Start now</string>
-    <string name="today_empty">Nothing planned yet. Plan your week to fill today.</string>
+    <string name="today_empty">Nothing planned yet. Add tasks on the Tasks tab, then plan your week.</string>
     <string name="block_break">Recovery break</string>
     <string name="block_mark_done">Mark done</string>
     <string name="block_pin">Lock time</string>
@@ -199,6 +199,6 @@
     <string name="welcome_2_body">Set fixed times like sleep and work, and the hours when your energy peaks.</string>
     <string name="welcome_3_title">Let it plan</string>
     <string name="welcome_3_body">One tap builds your week. Deep work lands in your best hours, with breaks in between.</string>
-    <string name="welcome_demo">We added sample tasks so you can try it right away.</string>
+    <string name="welcome_demo">Start by adding a task on the Tasks tab.</string>
     <string name="welcome_start">Get started</string>
 </resources>
