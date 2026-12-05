@@ -11,7 +11,10 @@ plugins {
 
 android {
     namespace = "com.abdelrahmanashraf.horizonplan"
-    compileSdk = 37
+    // Compose 1.13 (BOM 2026.11.01) needs the Android 37.1 minor SDK.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
     ndkVersion = libs.versions.ndk.get()
 
     defaultConfig {
