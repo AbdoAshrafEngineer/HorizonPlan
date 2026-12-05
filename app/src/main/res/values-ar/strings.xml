@@ -270,4 +270,8 @@
     <string name="weight_context_hint">خلّي الشغل المتشابه جنب بعضه علشان تنقّلك بين المواضيع يقل.</string>
     <string name="weight_stability">خطة ثابتة</string>
     <string name="weight_stability_hint">عند إعادة التخطيط، حرّك البلوكات اللي شفتها أقل ما يمكن.</string>
+    <string name="theme_title">المظهر</string>
+    <string name="theme_system">حسب الجهاز</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">داكن</string>
 </resources>

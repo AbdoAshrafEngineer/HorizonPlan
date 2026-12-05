@@ -170,8 +170,11 @@ enum class AppLanguage(val tag: String) { SYSTEM(""), ENGLISH("en"), ARABIC("ar"
 
 enum class PlanMode { FAST, BEST }
 
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
 data class UserSettings(
     val planMode: PlanMode = PlanMode.FAST,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val energy: EnergyProfile = EnergyProfile.MORNING_LARK,
     val customCurve: List<Int> = EnergyProfile.MORNING_LARK.hourly,
     val highLoadCapMinutes: Int = 240,

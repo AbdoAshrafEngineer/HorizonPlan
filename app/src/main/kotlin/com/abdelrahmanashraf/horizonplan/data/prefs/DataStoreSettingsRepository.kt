@@ -42,6 +42,7 @@ class DataStoreSettingsRepository @Inject constructor(
         val ONBOARDED = booleanPreferencesKey("onboarded")
         val DEMO_REMOVED = booleanPreferencesKey("demo_removed")
         val PLAN_MODE = stringPreferencesKey("plan_mode")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
         val PRAYER = stringPreferencesKey("prayer_settings")
     }
 
@@ -89,6 +90,10 @@ class DataStoreSettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.PLAN_MODE] = mode.name }
     }
 
+    override suspend fun setThemeMode(mode: com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode) {
+        dataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    }
+
     override suspend fun setLanguage(language: AppLanguage) {
         dataStore.edit { it[Keys.LANGUAGE] = language.name }
     }
@@ -129,6 +134,7 @@ class DataStoreSettingsRepository @Inject constructor(
             weights = weights,
             language = p[Keys.LANGUAGE]?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() } ?: defaults.language,
             planMode = p[Keys.PLAN_MODE]?.let { runCatching { com.abdelrahmanashraf.horizonplan.domain.model.PlanMode.valueOf(it) }.getOrNull() } ?: com.abdelrahmanashraf.horizonplan.domain.model.PlanMode.FAST,
+            themeMode = p[Keys.THEME_MODE]?.let { runCatching { com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode.valueOf(it) }.getOrNull() } ?: com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode.SYSTEM,
             isSeeded = p[Keys.SEEDED] ?: false,
             isOnboarded = p[Keys.ONBOARDED] ?: false,
             isDemoRemoved = p[Keys.DEMO_REMOVED] ?: false,

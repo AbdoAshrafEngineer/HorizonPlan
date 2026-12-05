@@ -279,4 +279,8 @@
     <string name="weight_context_hint">Keep similar work together so you jump between topics less.</string>
     <string name="weight_stability">Keep my plan steady</string>
     <string name="weight_stability_hint">When re-planning, move blocks you already saw as little as possible.</string>
+    <string name="theme_title">Appearance</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
 </resources>

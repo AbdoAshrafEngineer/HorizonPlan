@@ -136,6 +136,7 @@ class FakeSettingsRepository(initial: UserSettings = UserSettings(isSeeded = tru
     override suspend fun setWeights(weights: SolverWeights) = state.update { it.copy(weights = weights) }
     override suspend fun setLanguage(language: AppLanguage) = state.update { it.copy(language = language) }
     override suspend fun setPlanMode(mode: com.abdelrahmanashraf.horizonplan.domain.model.PlanMode) = state.update { it.copy(planMode = mode) }
+    override suspend fun setThemeMode(mode: com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode) = state.update { it.copy(themeMode = mode) }
     override suspend fun markSeeded() = state.update { it.copy(isSeeded = true) }
     override suspend fun markOnboarded() = state.update { it.copy(isOnboarded = true) }
     override suspend fun markDemoRemoved() = state.update { it.copy(isDemoRemoved = true) }

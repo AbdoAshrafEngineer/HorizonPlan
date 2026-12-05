@@ -12,6 +12,10 @@ import com.abdelrahmanashraf.horizonplan.data.AppInitializer
 import com.abdelrahmanashraf.horizonplan.ui.navigation.HorizonNavHost
 import com.abdelrahmanashraf.horizonplan.ui.theme.HorizonTheme
 import dagger.hilt.android.AndroidEntryPoint
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
@@ -24,6 +28,7 @@ import kotlinx.coroutines.launch
 class MainActivity : AppCompatActivity() {
 
     @Inject lateinit var initializer: AppInitializer
+    @Inject lateinit var settingsRepository: com.abdelrahmanashraf.horizonplan.domain.repository.SettingsRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -43,7 +48,20 @@ class MainActivity : AppCompatActivity() {
         }
 
         setContent {
-            HorizonTheme {
+            val themeMode by settingsRepository.settings
+                .map { it.themeMode }.distinctUntilChanged()
+                .collectAsState(initial = com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode.SYSTEM)
+            val dark = when (themeMode) {
+                com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode.LIGHT -> false
+                com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode.DARK -> true
+                com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
+            }
+            androidx.compose.runtime.LaunchedEffect(dark) {
+                val style = if (dark) androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                else androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+            HorizonTheme(darkTheme = dark) {
                 HorizonNavHost()
             }
         }

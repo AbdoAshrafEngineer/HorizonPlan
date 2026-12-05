@@ -201,6 +201,23 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
                     onSelect = viewModel::setWeekStart,
                 )
             }
+            item { SectionTitle(stringResource(R.string.theme_title)) }
+            item {
+                SegmentedChoice(
+                    options = com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode.entries.toList(),
+                    selected = settings.themeMode,
+                    label = {
+                        stringResource(
+                            when (it) {
+                                com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode.SYSTEM -> R.string.theme_system
+                                com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode.LIGHT -> R.string.theme_light
+                                com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode.DARK -> R.string.theme_dark
+                            },
+                        )
+                    },
+                    onSelect = viewModel::setThemeMode,
+                )
+            }
             item { SectionTitle(stringResource(R.string.language_title)) }
             item {
                 SegmentedChoice(
