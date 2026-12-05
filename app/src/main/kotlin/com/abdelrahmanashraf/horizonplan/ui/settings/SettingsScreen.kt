@@ -224,24 +224,27 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
                 )
             }
 
-            // ---------------------------------------------------------- advanced
+            // ---------------------------------------------------------- planning style
+            item { SectionTitle(stringResource(R.string.advanced_title)) }
             item {
-                Row(
-                    Modifier.fillMaxWidth().clickable { advancedOpen = !advancedOpen }.padding(top = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SectionTitle(stringResource(R.string.advanced_title), Modifier.weight(1f))
-                    Icon(if (advancedOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
-                }
+                WeightsEditor(
+                    weights = settings.weights,
+                    onChange = viewModel::setWeights,
+                    onReset = viewModel::resetWeights,
+                    showDetails = advancedOpen,
+                )
             }
             item {
-                AnimatedVisibility(visible = advancedOpen) {
-                    WeightsEditor(
-                        weights = settings.weights,
-                        onChange = viewModel::setWeights,
-                        onReset = viewModel::resetWeights,
-                        onApply = viewModel::replanNow,
+                Row(
+                    Modifier.fillMaxWidth().clickable { advancedOpen = !advancedOpen }.padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(if (advancedOpen) R.string.fine_tune_hide else R.string.fine_tune_show),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f),
                     )
+                    Icon(if (advancedOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
                 }
             }
         }
@@ -378,39 +381,3 @@ private fun AnchorEditorDialog(
     }
 }
 
-@Composable
-private fun WeightsEditor(
-    weights: SolverWeights,
-    onChange: (SolverWeights) -> Unit,
-    onReset: () -> Unit,
-    onApply: () -> Unit,
-) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            Text(stringResource(R.string.advanced_hint), style = MaterialTheme.typography.bodySmall)
-            val rows: List<Triple<Int, Int, (Int) -> SolverWeights>> = listOf(
-                Triple(R.string.weight_priority, weights.priority) { v: Int -> weights.copy(priority = v) },
-                Triple(R.string.weight_learning, weights.learning) { v: Int -> weights.copy(learning = v) },
-                Triple(R.string.weight_variance, weights.variance) { v: Int -> weights.copy(variance = v) },
-                Triple(R.string.weight_energy, weights.energy) { v: Int -> weights.copy(energy = v) },
-                Triple(R.string.weight_context, weights.context) { v: Int -> weights.copy(context = v) },
-                Triple(R.string.weight_stability, weights.stability) { v: Int -> weights.copy(stability = v) },
-                Triple(R.string.weight_urgency, weights.urgency) { v: Int -> weights.copy(urgency = v) },
-            )
-            rows.forEach { (label, value, update) ->
-                val name = stringResource(label)
-                SteppedSlider(
-                    label = { "$name: ${java.text.NumberFormat.getIntegerInstance(currentLocale()).format(it)}" },
-                    value = value,
-                    range = 0..100,
-                    step = 1,
-                    onCommit = { onChange(update(it)) },
-                )
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onReset) { Text(stringResource(R.string.reset_defaults)) }
-                FilledTonalButton(onClick = onApply) { Text(stringResource(R.string.apply_and_replan)) }
-            }
-        }
-    }
-}

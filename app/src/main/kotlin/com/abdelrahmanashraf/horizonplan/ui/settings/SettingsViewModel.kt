@@ -81,7 +81,7 @@ class SettingsViewModel @Inject constructor(
 
     fun setWeekStart(day: DayOfWeek) = persistAndReplan { settingsRepository.setWeekStartDay(day) }
 
-    fun setWeights(weights: SolverWeights) = viewModelScope.launch { settingsRepository.setWeights(weights) }
+    fun setWeights(weights: SolverWeights) = persistAndReplan { settingsRepository.setWeights(weights) }
 
     fun resetWeights() = setWeights(SolverWeights())
 
