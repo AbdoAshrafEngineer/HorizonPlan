@@ -30,7 +30,7 @@ jobs:
         run: |
           NDK="$ANDROID_HOME/ndk/$NDK_VERSION"
           ls "$NDK" >/dev/null
-          cmake -S or-tools -B build -G Ninja \
+          cmake -S or-tools -B build -G "Unix Makefiles" \
             -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
             -DANDROID_ABI=${{ matrix.abi }} -DANDROID_PLATFORM=android-26 -DANDROID_STL=c++_static \
             -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/install" \
