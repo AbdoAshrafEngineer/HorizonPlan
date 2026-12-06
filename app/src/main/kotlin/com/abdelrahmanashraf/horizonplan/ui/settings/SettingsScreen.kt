@@ -59,6 +59,7 @@ import com.abdelrahmanashraf.horizonplan.domain.model.AnchorKind
 import com.abdelrahmanashraf.horizonplan.domain.model.AppLanguage
 import com.abdelrahmanashraf.horizonplan.domain.model.EnergyPreset
 import com.abdelrahmanashraf.horizonplan.domain.model.SolverWeights
+import com.abdelrahmanashraf.horizonplan.ui.common.FitText
 import com.abdelrahmanashraf.horizonplan.ui.common.SectionTitle
 import com.abdelrahmanashraf.horizonplan.ui.common.SegmentedChoice
 import com.abdelrahmanashraf.horizonplan.ui.common.TimePickerDialog
@@ -374,13 +375,13 @@ private fun AnchorEditorDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onSave, enabled = draft.isValid) { Text(stringResource(R.string.save)) } },
+        confirmButton = { TextButton(onClick = onSave, enabled = draft.isValid) { FitText(stringResource(R.string.save)) } },
         dismissButton = {
             Row {
                 if (draft.id != 0L) {
                     TextButton(onClick = onDelete) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
                 }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = onDismiss) { FitText(stringResource(R.string.cancel)) }
             }
         },
     )

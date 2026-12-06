@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.abdelrahmanashraf.horizonplan.R
 import com.abdelrahmanashraf.horizonplan.domain.model.Category
 import com.abdelrahmanashraf.horizonplan.domain.planning.TaskChunker
+import com.abdelrahmanashraf.horizonplan.ui.common.FitText
 import com.abdelrahmanashraf.horizonplan.ui.common.DatePickerSheet
 import com.abdelrahmanashraf.horizonplan.ui.common.SegmentedChoice
 import com.abdelrahmanashraf.horizonplan.ui.common.Stepper
@@ -189,9 +190,9 @@ fun TaskEditorSheet(
                     TextButton(onClick = onDelete) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
                 }
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = onDismiss) { FitText(stringResource(R.string.cancel)) }
                 Button(onClick = onSave, enabled = draft.isValid, modifier = Modifier.testTag("save_task")) {
-                    Text(stringResource(R.string.save))
+                    FitText(stringResource(R.string.save))
                 }
             }
         }
@@ -283,7 +284,7 @@ fun GoalEditorSheet(
                 )
             }
             TextButton(onClick = { onChange { it.copy(modules = it.modules + ModuleDraft()) } }) {
-                Text(stringResource(R.string.goal_add_module))
+                FitText(stringResource(R.string.goal_add_module))
             }
 
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -291,9 +292,9 @@ fun GoalEditorSheet(
                     TextButton(onClick = onDelete) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
                 }
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = onDismiss) { FitText(stringResource(R.string.cancel)) }
                 Button(onClick = onSave, enabled = draft.isValid, modifier = Modifier.testTag("save_goal")) {
-                    Text(stringResource(R.string.save))
+                    FitText(stringResource(R.string.save))
                 }
             }
         }

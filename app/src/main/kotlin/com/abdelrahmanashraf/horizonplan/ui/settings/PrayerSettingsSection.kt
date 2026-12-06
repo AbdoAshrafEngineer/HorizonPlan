@@ -63,6 +63,7 @@ import com.abdelrahmanashraf.horizonplan.domain.prayer.Prayer
 import com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerAnchors
 import com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerBlock
 import com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerSettings
+import com.abdelrahmanashraf.horizonplan.ui.common.FitText
 import com.abdelrahmanashraf.horizonplan.ui.common.SegmentedChoice
 import com.abdelrahmanashraf.horizonplan.ui.common.Stepper
 import com.abdelrahmanashraf.horizonplan.ui.common.clock
@@ -318,6 +319,6 @@ private fun CityPickerDialog(onDismiss: () -> Unit, onPick: (City) -> Unit) {
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { FitText(stringResource(R.string.cancel)) } },
     )
 }

@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.abdelrahmanashraf.horizonplan.R
+import com.abdelrahmanashraf.horizonplan.ui.common.FitText
 import com.abdelrahmanashraf.horizonplan.domain.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -73,7 +74,7 @@ fun WelcomeSheet(onDismiss: () -> Unit) {
                 modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
             )
             Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().testTag("welcome_start")) {
-                Text(stringResource(R.string.welcome_start))
+                FitText(stringResource(R.string.welcome_start))
             }
         }
     }

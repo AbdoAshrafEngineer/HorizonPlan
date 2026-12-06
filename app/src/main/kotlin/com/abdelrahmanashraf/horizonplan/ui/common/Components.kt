@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.abdelrahmanashraf.horizonplan.R
 import java.time.Instant
 import java.time.LocalDate
@@ -55,6 +56,30 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 }
 
 /** Generic single-choice segmented row. */
+/**
+ * One-line label that shrinks (down to 10sp) instead of being cut off, so button text stays
+ * complete in narrow buttons, long Arabic words and large system font sizes.
+ */
+@Composable
+fun FitText(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.labelLarge,
+) {
+    val color = androidx.compose.material3.LocalContentColor.current
+    androidx.compose.foundation.text.BasicText(
+        text = text,
+        modifier = modifier,
+        style = style.merge(color = color, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+        maxLines = 1,
+        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
+            minFontSize = 10.sp,
+            maxFontSize = style.fontSize,
+            stepSize = 0.5.sp,
+        ),
+    )
+}
+
 @Composable
 fun <T> SegmentedChoice(
     options: List<T>,
@@ -69,7 +94,10 @@ fun <T> SegmentedChoice(
                 selected = option == selected,
                 onClick = { onSelect(option) },
                 shape = SegmentedButtonDefaults.itemShape(index, options.size),
-            ) { Text(label(option), maxLines = 1) }
+                // No check mark: the filled segment already shows the choice and the label keeps its room.
+                icon = {},
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
+            ) { FitText(label(option)) }
         }
     }
 }

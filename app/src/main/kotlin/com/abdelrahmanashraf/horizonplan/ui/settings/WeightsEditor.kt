@@ -22,6 +22,7 @@ import com.abdelrahmanashraf.horizonplan.domain.model.SolverWeights
 import com.abdelrahmanashraf.horizonplan.domain.model.WeightKey
 import com.abdelrahmanashraf.horizonplan.domain.model.WeightLevel
 import com.abdelrahmanashraf.horizonplan.domain.model.Weights
+import com.abdelrahmanashraf.horizonplan.ui.common.FitText
 import com.abdelrahmanashraf.horizonplan.ui.common.SegmentedChoice
 
 /** One-tap planning styles, plus plain-language fine tuning (Off … Max) for each preference. */
@@ -67,7 +68,7 @@ fun WeightsEditor(
                         )
                     }
                 }
-                OutlinedButton(onClick = onReset) { Text(stringResource(R.string.reset_defaults)) }
+                OutlinedButton(onClick = onReset) { FitText(stringResource(R.string.reset_defaults)) }
             }
         }
     }

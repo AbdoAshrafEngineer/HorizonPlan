@@ -71,6 +71,7 @@ import com.abdelrahmanashraf.horizonplan.domain.model.BlockStatus
 import com.abdelrahmanashraf.horizonplan.domain.model.BlockType
 import com.abdelrahmanashraf.horizonplan.domain.model.ScheduledBlock
 import com.abdelrahmanashraf.horizonplan.domain.planning.QuickOption
+import com.abdelrahmanashraf.horizonplan.ui.common.FitText
 import com.abdelrahmanashraf.horizonplan.ui.common.TimePickerDialog
 import com.abdelrahmanashraf.horizonplan.ui.common.categoryIcon
 import com.abdelrahmanashraf.horizonplan.ui.common.categoryLabel
@@ -294,7 +295,7 @@ private fun FocusCard(
                 FilledTonalButton(colors = heroTonal, onClick = onQuickWindow) {
                     Icon(Icons.Outlined.Bolt, contentDescription = null)
                     Spacer(Modifier.size(6.dp))
-                    Text(stringResource(R.string.today_free_time))
+                    FitText(stringResource(R.string.today_free_time))
                 }
             } else {
                 val whenText = if (focus.current != null) {
@@ -320,20 +321,21 @@ private fun FocusCard(
                             onComplete(block)
                         },
                         modifier = Modifier.weight(1f).testTag("focus_done"),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     ) {
                         Icon(Icons.Outlined.CheckCircle, contentDescription = null)
                         Spacer(Modifier.size(6.dp))
-                        Text(stringResource(R.string.block_mark_done), maxLines = 1)
+                        FitText(stringResource(R.string.block_mark_done))
                     }
                     if (focus.current == null) {
                         FilledTonalButton(colors = heroTonal, onClick = { onStartNow(block) }, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Outlined.PlayArrow, contentDescription = null)
                             Spacer(Modifier.size(6.dp))
-                            Text(stringResource(R.string.quick_window_start), maxLines = 1)
+                            FitText(stringResource(R.string.quick_window_start))
                         }
                     } else {
                         FilledTonalButton(colors = heroTonal, onClick = { onOpen(block) }, modifier = Modifier.weight(1f)) {
-                            Text(stringResource(R.string.edit))
+                            FitText(stringResource(R.string.edit))
                         }
                     }
                 }
@@ -398,10 +400,10 @@ private fun BlockActionsSheet(block: ScheduledBlock, nowMinute: Int, actions: To
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { actions.onShift(block, -15) }, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.block_earlier))
+                        FitText(stringResource(R.string.block_earlier))
                     }
                     OutlinedButton(onClick = { actions.onShift(block, 15) }, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.block_later))
+                        FitText(stringResource(R.string.block_later))
                     }
                 }
                 OutlinedButton(onClick = { pickTime = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
@@ -445,7 +447,7 @@ private fun QuickWindowSheet(quick: QuickWindowState, actions: TodayActions) {
                             headlineContent = { Text(option.title, maxLines = 2) },
                             supportingContent = { Text(durationText(option.minutes) + " · " + categoryLabel(option.category)) },
                             trailingContent = {
-                                Button(onClick = { actions.onApplyQuick(option) }) { Text(stringResource(R.string.quick_window_start)) }
+                                Button(onClick = { actions.onApplyQuick(option) }) { FitText(stringResource(R.string.quick_window_start)) }
                             },
                         )
                     }
