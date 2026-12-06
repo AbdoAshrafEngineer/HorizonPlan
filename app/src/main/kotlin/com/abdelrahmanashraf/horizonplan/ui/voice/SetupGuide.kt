@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -115,7 +116,8 @@ fun SetupGuide(onFinish: () -> Unit, viewModel: GuideViewModel = hiltViewModel()
     val last = index == STEPS.lastIndex
     Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
         Surface(Modifier.fillMaxSize().testTag("setup_guide"), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(20.dp)) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = 600.dp).fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     LinearProgressIndicator(progress = { (index + 1f) / STEPS.size }, modifier = Modifier.weight(1f))
                     TextButton(onClick = onFinish) { FitText(stringResource(R.string.guide_skip_all)) }
@@ -157,6 +159,7 @@ fun SetupGuide(onFinish: () -> Unit, viewModel: GuideViewModel = hiltViewModel()
                         FitText(stringResource(if (last) R.string.guide_finish else R.string.guide_next))
                     }
                 }
+            }
             }
         }
     }

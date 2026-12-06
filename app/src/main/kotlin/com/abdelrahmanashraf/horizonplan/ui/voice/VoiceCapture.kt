@@ -253,7 +253,8 @@ fun ListeningPanel(viewModel: VoiceViewModel = hiltViewModel()) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).testTag("listening_panel"),
         ) {
             Column(
-                Modifier.heightIn(max = 220.dp).verticalScroll(scroll).padding(16.dp),
+                Modifier.heightIn(max = minOf(220, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 3 / 10).dp)
+                    .verticalScroll(scroll).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) { ListeningContent(listening) }
         }
@@ -683,6 +684,16 @@ private fun ProblemContent(ui: VoiceUi.Problem, viewModel: VoiceViewModel) {
         ),
         style = MaterialTheme.typography.titleMedium,
     )
+    if (ui.kind == VoiceUi.Problem.Kind.OFFLINE_UNAVAILABLE) {
+        // Offline Arabic is the goal: one tap fetches the phone's offline model (Android 13+).
+        Text(stringResource(R.string.voice_offline_how), style = MaterialTheme.typography.bodyMedium)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            val language = viewModel.voiceSettings.collectAsStateWithLifecycle().value.language
+            Button(onClick = { OfflineVoice.download(context, language) }, modifier = Modifier.testTag("voice_offline_download")) {
+                FitText(stringResource(R.string.voice_offline_download))
+            }
+        }
+    }
     if (ui.kind == VoiceUi.Problem.Kind.MIC_DENIED) {
         Button(onClick = {
             context.startActivity(

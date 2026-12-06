@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -307,7 +308,7 @@ private fun CityPickerDialog(onDismiss: () -> Unit, onPick: (City) -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
-                LazyColumn(Modifier.height(360.dp)) {
+                LazyColumn(Modifier.heightIn(max = minOf(360, androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp / 2).dp)) {
                     items(results, key = { it.id }) { city ->
                         ListItem(
                             headlineContent = { Text(cityName(city)) },

@@ -463,4 +463,6 @@
     <string name="voice_hold_hint">خلي صباعك على الميكروفون وانت بتتكلم، وسيبه لما تخلص. وممكن تكتب تحت كمان.</string>
     <string name="voice_bar_title">اضغط مطولًا على الميكروفون واتكلم</string>
     <string name="voice_bar_hint">مهام، أوقات ثابتة، دروس أو إعدادات</string>
+    <string name="voice_offline_how">نزّله مرة واحدة والصوت هيشتغل من غير نت. في الموبايلات القديمة: تطبيق Google ← الإعدادات ← الصوت ← التعرّف على الكلام بلا إنترنت.</string>
+    <string name="voice_offline_download">نزّل الصوت بدون نت</string>
 </resources>

@@ -55,7 +55,7 @@ fun downloadOfflineVoice(context: Context, language: String) {
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private object OfflineVoice {
+internal object OfflineVoice {
     private fun recognizer(context: Context) =
         if (SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
         else SpeechRecognizer.createSpeechRecognizer(context)

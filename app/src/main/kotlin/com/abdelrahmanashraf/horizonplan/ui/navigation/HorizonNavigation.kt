@@ -12,7 +12,11 @@ import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -82,7 +86,14 @@ fun HorizonNavHost(welcomeViewModel: WelcomeViewModel = hiltViewModel()) {
         },
     ) {
         // The mic lives in its own bar above the navigation: always visible, never on top of content.
-        androidx.compose.foundation.layout.Column {
+        // Tablets / landscape: keep content at a readable width, centred.
+        androidx.compose.foundation.layout.Box(
+            androidx.compose.ui.Modifier.fillMaxSize(),
+            contentAlignment = androidx.compose.ui.Alignment.TopCenter,
+        ) {
+        androidx.compose.foundation.layout.Column(
+            androidx.compose.ui.Modifier.widthIn(max = MaxContentWidth).fillMaxHeight(),
+        ) {
         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
         NavHost(navController = navController, startDestination = TodayDestination) {
             composable<TodayDestination> {
@@ -102,5 +113,9 @@ fun HorizonNavHost(welcomeViewModel: WelcomeViewModel = hiltViewModel()) {
         }
         com.abdelrahmanashraf.horizonplan.ui.voice.VoiceBar()
         }
+        }
     }
 }
+
+/** Widest a screen's content gets; beyond this lines get too long to scan. */
+internal val MaxContentWidth = 960.dp
