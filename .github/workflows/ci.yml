@@ -51,7 +51,7 @@ jobs:
           ./gradlew :app:assembleDebug --stacktrace 2>&1 | tee build-log.txt
           exit ${PIPESTATUS[0]}
       - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest --stacktrace
+        run: ./gradlew :app:testDebugUnitTest || { grep -rh -A8 '<failure' app/build/test-results/ | head -150; exit 1; }
       - name: Lint
         run: ./gradlew :app:lintDebug
       - name: Release build (R8 minified, verifies keep rules)
@@ -108,7 +108,7 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: chmod +x gradlew && ./gradlew :app:connectedDebugAndroidTest --stacktrace
+          script: chmod +x gradlew && ./gradlew :app:connectedDebugAndroidTest || { grep -rh -A8 '<failure' app/build/outputs/androidTest-results/ | head -150; exit 1; }
       - name: Upload device test reports
         if: always()
         uses: actions/upload-artifact@v4

@@ -79,7 +79,7 @@ class InsightsCalculatorTest {
     @Test
     fun `best streak and best hour`() {
         val blocks = listOf(6, 5, 4, 2, 1).map { block(it, 30, BlockStatus.DONE, start = 20 * 60) } +
-            block(1, 120, BlockStatus.DONE, start = 8 * 60 + 30)
+            block(1, 200, BlockStatus.DONE, start = 8 * 60 + 30)
         val i = InsightsCalculator.compute(blocks, today, InsightsPeriod.WEEK)
         assertEquals(3, i.bestStreak)
         assertEquals(8, i.bestHour)
