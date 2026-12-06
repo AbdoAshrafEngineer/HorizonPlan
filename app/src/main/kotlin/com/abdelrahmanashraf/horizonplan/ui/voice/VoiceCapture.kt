@@ -190,10 +190,17 @@ fun VoiceMicButton(viewModel: VoiceViewModel = hiltViewModel()) {
                         holding = true
                         viewModel.onListening()
                         capture.start(currentSettings.language, currentSettings.onlineAllowed == true)
+                        val pressedAt = System.currentTimeMillis()
                         tryAwaitRelease()
                         holding = false
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        capture.stop()
+                        if (System.currentTimeMillis() - pressedAt < TAP_MILLIS) {
+                            // A quick tap, not a hold: explain instead of "didn't catch that".
+                            capture.cancel()
+                            viewModel.onProblem(VoiceUi.Problem.Kind.HOLD_HINT)
+                        } else {
+                            capture.stop()
+                        }
                     },
                 )
             },
@@ -221,6 +228,8 @@ fun VoiceMicButton(viewModel: VoiceViewModel = hiltViewModel()) {
         SpokenLanguage(arabic) { VoiceSheet(ui, viewModel) }
     }
 }
+
+private const val TAP_MILLIS = 450L
 
 /** Shows the sheet in the language you spoke (Arabic speech -> Arabic texts, right-to-left). */
 @Composable
@@ -615,6 +624,7 @@ private fun ProblemContent(ui: VoiceUi.Problem, viewModel: VoiceViewModel) {
                 VoiceUi.Problem.Kind.MIC_DENIED -> R.string.voice_mic_denied
                 VoiceUi.Problem.Kind.NOT_AVAILABLE -> R.string.voice_not_available
                 VoiceUi.Problem.Kind.FAILED -> R.string.voice_failed
+                VoiceUi.Problem.Kind.HOLD_HINT -> R.string.voice_hold_hint
             },
         ),
         style = MaterialTheme.typography.titleMedium,

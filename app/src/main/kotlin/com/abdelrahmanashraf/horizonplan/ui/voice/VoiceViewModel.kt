@@ -107,7 +107,7 @@ sealed interface VoiceUi {
     data object Saving : VoiceUi
     data class Done(val placements: List<VoicePlacement>, val canUndo: Boolean = true) : VoiceUi
     data class Problem(val transcript: String, val kind: Kind) : VoiceUi {
-        enum class Kind { NO_MATCH, NO_TASKS, OFFLINE_UNAVAILABLE, MIC_DENIED, NOT_AVAILABLE, FAILED }
+        enum class Kind { NO_MATCH, NO_TASKS, OFFLINE_UNAVAILABLE, MIC_DENIED, NOT_AVAILABLE, FAILED, HOLD_HINT }
     }
 }
 
