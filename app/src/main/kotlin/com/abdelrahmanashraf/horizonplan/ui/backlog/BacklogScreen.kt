@@ -50,7 +50,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
@@ -73,13 +72,13 @@ fun BacklogRoute(viewModel: BacklogViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val snackbar = remember { SnackbarHostState() }
-    val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     LaunchedEffect(state.message) {
         val message = state.message ?: return@LaunchedEffect
         snackbar.showSnackbar(
             when (message) {
-                BacklogMessage.Replanned -> context.getString(R.string.replanned)
-                is BacklogMessage.Failure -> context.getString(R.string.error_generic, message.detail)
+                BacklogMessage.Replanned -> resources.getString(R.string.replanned)
+                is BacklogMessage.Failure -> resources.getString(R.string.error_generic, message.detail)
             },
         )
         viewModel.messageShown()

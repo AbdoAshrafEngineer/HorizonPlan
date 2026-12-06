@@ -59,7 +59,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -145,16 +144,16 @@ private fun focusOf(state: TodayUiState): DayFocus {
 @Composable
 fun TodayScreen(state: TodayUiState, actions: TodayActions) {
     val snackbar = remember { SnackbarHostState() }
-    val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     LaunchedEffect(state.message) {
         val message = state.message ?: return@LaunchedEffect
         val text = when (message) {
             is TodayMessage.Reoptimized -> if (message.deferredCount > 0) {
-                context.getString(R.string.reopt_result_deferred, message.deferredCount)
+                resources.getString(R.string.reopt_result_deferred, message.deferredCount)
             } else {
-                context.getString(R.string.reopt_result, message.millis.toInt())
+                resources.getString(R.string.reopt_result, message.millis.toInt())
             }
-            is TodayMessage.Failure -> context.getString(R.string.error_generic, message.detail)
+            is TodayMessage.Failure -> resources.getString(R.string.error_generic, message.detail)
         }
         snackbar.showSnackbar(text)
         actions.onMessageShown()

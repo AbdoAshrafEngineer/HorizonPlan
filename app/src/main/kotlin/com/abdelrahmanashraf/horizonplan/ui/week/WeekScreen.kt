@@ -41,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -65,16 +64,16 @@ fun WeekRoute(viewModel: WeekViewModel = hiltViewModel()) {
 @Composable
 fun WeekScreen(state: WeekUiState, onPlanWeek: () -> Unit, onMessageShown: () -> Unit) {
     val snackbar = remember { SnackbarHostState() }
-    val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     LaunchedEffect(state.message) {
         val message = state.message ?: return@LaunchedEffect
         val text = when (message) {
             is WeekMessage.Planned -> if (message.diagnostics.isFeasible) {
-                context.getString(R.string.replanned)
+                resources.getString(R.string.replanned)
             } else {
-                context.getString(R.string.week_plan_bottleneck, message.diagnostics.deferred.size)
+                resources.getString(R.string.week_plan_bottleneck, message.diagnostics.deferred.size)
             }
-            is WeekMessage.Failure -> context.getString(R.string.error_generic, message.detail)
+            is WeekMessage.Failure -> resources.getString(R.string.error_generic, message.detail)
         }
         snackbar.showSnackbar(text)
         onMessageShown()
