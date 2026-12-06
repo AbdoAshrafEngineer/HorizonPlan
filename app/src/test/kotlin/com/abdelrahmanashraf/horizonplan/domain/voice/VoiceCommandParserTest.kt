@@ -124,7 +124,7 @@ class VoiceCommandParserTest {
     // ------------------------------------------------------------------ tasks still work, mixed requests
     @Test fun tasksAreUnchanged() {
         val t = (items("عايز اخلص البيرول موديول ساعتين لحد يوم الأحد ومهم").single() as VoiceItem.TaskItem).task
-        assertEquals("Payroll module", t.title)
+        assertEquals("عايز اخلص البيرول موديول", t.title)
         assertTrue(items("اذاكر الكورس ساعة ونص بكرة").single() is VoiceItem.TaskItem)
         assertTrue(items("Payroll module 2 hours").single() is VoiceItem.TaskItem)
         assertTrue("'Arabic' in a title is not a language change", items("Prepare Arabic invoice template 3 hours tomorrow").single() is VoiceItem.TaskItem)
@@ -134,7 +134,7 @@ class VoiceCommandParserTest {
     @Test fun anchorAndTaskTogether() {
         val list = items("بنام من 12 ل 8 وكمان البيرول موديول ساعتين لحد الأحد")
         assertTrue(list[0] is VoiceItem.AnchorItem)
-        assertEquals("Payroll module", (list[1] as VoiceItem.TaskItem).task.title)
+        assertEquals("البيرول موديول", (list[1] as VoiceItem.TaskItem).task.title)
     }
 
     @Test fun exactMinutesAreKept() =

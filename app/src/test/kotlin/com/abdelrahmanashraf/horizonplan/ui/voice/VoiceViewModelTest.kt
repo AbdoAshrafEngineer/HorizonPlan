@@ -74,7 +74,7 @@ class VoiceViewModelTest {
         advanceUntilIdle()
         val done = vm.ui.value as VoiceUi.Done
         val task = tasks.tasks.value.single()
-        assertEquals("Payroll module", task.title)
+        assertEquals("عايز اخلص البيرول موديول", task.title)
         assertEquals(120, task.durationMinutes)
         assertEquals(today.plusDays(7).toEpochDay(), task.deadlineEpochDay)
         assertEquals(4, task.priority)
@@ -82,7 +82,7 @@ class VoiceViewModelTest {
         assertTrue("transcript kept as 'You said'", task.voiceNote!!.contains("البيرول"))
         assertEquals(600, done.placements.single().start)
         assertEquals(0, done.placements.single().lateMinutes)
-        assertTrue("payroll module" in voice.stored.titleHints)
+        assertTrue("عايز اخلص البيرول موديول" in voice.stored.titleHints)
         assertTrue("planWeek" in schedule.calls)
 
         vm.undoAll()
@@ -170,7 +170,7 @@ class VoiceViewModelTest {
         vm.onFinal("Report 2 hours Thursday, and call the bank 15 minutes tomorrow", 1f)
         advanceUntilIdle()
         assertEquals(2, (vm.ui.value as VoiceUi.Done).placements.size)
-        assertEquals(setOf("Report", "Call the bank"), tasks.tasks.value.map { it.title }.toSet())
+        assertEquals(setOf("Report", "call the bank"), tasks.tasks.value.map { it.title }.toSet())
     }
 
     @Test

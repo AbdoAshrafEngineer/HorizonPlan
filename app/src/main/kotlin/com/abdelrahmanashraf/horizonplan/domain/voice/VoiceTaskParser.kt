@@ -146,8 +146,14 @@ class VoiceTaskParser(
                 tags[k - 1] = Tag.Filler
             }
         }
-        // Words that only make sense next to a tagged span ("لحد", "by", "يوم") are filler.
-        for (k in t.indices) if (tags[k] == null && t[k].n in FILLER) tags[k] = Tag.Filler
+        // Only glue words right before a time/date/duration ("لحد يوم الأحد", "by Thursday") and the
+        // "and" between tasks leave the title; every other word stays exactly as heard.
+        for (k in t.indices) {
+            if (tags[k] != null) continue
+            val next = tags.getOrNull(k + 1)
+            val beforeSpan = next != null && next != Tag.Filler && next != Tag.Sep && next != Tag.Cont
+            if (t[k].n in setOf("و", "and") || (t[k].n in FILLER && beforeSpan)) tags[k] = Tag.Filler
+        }
         for (k in t.indices) if (tags[k] == null && t[k].n in SEPARATORS) tags[k] = Tag.Sep
     }
 
@@ -473,27 +479,16 @@ class VoiceTaskParser(
         )
     }
 
-    /** Drops filler and leftover markers, converts English spelled in Arabic letters, keeps the meaning. */
-    private fun cleanTitle(words: List<Tok>): String {
-        val kept = words.filter { it.n !in ANYWHERE_FILLER }.toMutableList()
-        // Leading "I need to finish ..." / "اخلص ..." goes; the same words inside a title stay ("talk to", "about").
-        while (kept.isNotEmpty() && (kept.first().n in LEADING_FILLER || kept.first().n in EDGE_WORDS)) kept.removeAt(0)
-        while (kept.isNotEmpty() && kept.last().n in EDGE_WORDS) kept.removeAt(kept.lastIndex)
-        val out = kept.map { tok ->
-            val bare = when {
-                tok.n.startsWith("لل") && tok.n.length > 4 -> tok.n.substring(2)
-                tok.n.startsWith("ال") && tok.n.length > 4 -> tok.n.substring(2)
-                else -> tok.n
-            }
-            TRANSLIT[bare] ?: TRANSLIT[tok.n] ?: tok.orig
-        }.filter { it.isNotBlank() }
-        val text = out.joinToString(" ").replace(Regex("\\s+"), " ").trim()
-        return if (text.isNotEmpty() && text[0].isLowerCase()) text.replaceFirstChar { it.uppercase() } else text
-    }
+    /** The words exactly as heard (only time/date/priority words were taken out). */
+    private fun cleanTitle(words: List<Tok>): String =
+        words.joinToString(" ") { it.orig }.replace(Regex("\\s+"), " ").trim(' ', ',', '،', '.', '-')
 
     private fun guessCategory(title: String): VoiceCategory? {
         val n = normalize(title)
-        val words = n.split(" ").map { if (it.startsWith("ال") && it.length > 4) it.substring(2) else it }
+        // English spelled in Arabic letters still counts for the category ("البيرول موديول" -> code).
+        val words = n.split(" ")
+            .map { if (it.startsWith("ال") && it.length > 4) it.substring(2) else it }
+            .flatMap { w -> listOf(w) + (TRANSLIT[w]?.lowercase()?.split(" ") ?: emptyList()) }
         val scores = VoiceCategory.entries.associateWith { c -> words.count { it in CATEGORY_WORDS.getValue(c) } }
         val best = scores.maxBy { it.value }
         return best.key.takeIf { best.value > 0 }

@@ -51,12 +51,12 @@ class VoiceTaskParserTest {
     }
 
     // ------------------------------------------------------------------ 1-10
-    @Test fun s01_userSentence() = check("عايز اخلص البيرول موديول ساعتين لحد يوم الأحد ومهم", "Payroll module", 120, day(13), VoiceCategory.CODE, priority = 4)
+    @Test fun s01_userSentence() = check("عايز اخلص البيرول موديول ساعتين لحد يوم الأحد ومهم", "عايز اخلص البيرول موديول", 120, day(13), VoiceCategory.CODE, priority = 4)
     @Test fun s02_callAtElevenTomorrow() = check("Call the client بكرة الساعة 11 ربع ساعة", "Call the client", 15, day(7), VoiceCategory.ADMIN, start = 11 * 60)
-    @Test fun s03_zatcaThursday() = check("خلص ZATCA report ساعتين لحد الخميس", "ZATCA report", 120, day(10), VoiceCategory.CODE)
+    @Test fun s03_zatcaThursday() = check("خلص ZATCA report ساعتين لحد الخميس", "خلص ZATCA report", 120, day(10), VoiceCategory.CODE)
     @Test fun s04_urgentBug() = check("Fix the invoice bug 45 minutes tomorrow, urgent", "Fix the invoice bug", 45, day(7), VoiceCategory.CODE, priority = 5)
     @Test fun s05_studyTonight() = check("Study chapter 3 for one hour tonight", "Study chapter 3", 60, day(6), VoiceCategory.STUDY)
-    @Test fun s06_hourAndHalf() = check("اذاكر الكورس ساعة ونص بكرة", "اذاكر course", 90, day(7), VoiceCategory.STUDY)
+    @Test fun s06_hourAndHalf() = check("اذاكر الكورس ساعة ونص بكرة", "اذاكر الكورس", 90, day(7), VoiceCategory.STUDY)
     @Test fun s07_gymAt7pm() = check("Gym 45 min at 7 pm", "Gym", 45, day(6), VoiceCategory.ERRAND, start = 19 * 60)
     @Test fun s08_bankMorning() = check("اروح البنك بكرة الساعة 10 الصبح نص ساعة", "اروح البنك", 30, day(7), VoiceCategory.ERRAND, start = 10 * 60)
     @Test fun s09_linkedinPost() = check("Write LinkedIn post about Odoo payroll 30 minutes by Thursday", "Write LinkedIn post about Odoo payroll", 30, day(10), VoiceCategory.WRITING)
@@ -64,7 +64,7 @@ class VoiceTaskParserTest {
 
     // ------------------------------------------------------------------ 11-20
     @Test fun s11_reviewMonday() = check("Review the QWeb templates two hours on Monday, important", "Review the QWeb templates", 120, day(7), VoiceCategory.CODE, priority = 4)
-    @Test fun s12_repliesToday() = check("رد على ايميلات العملاء ربع ساعة النهارده", "رد على emails العملاء", 15, day(6), VoiceCategory.ADMIN)
+    @Test fun s12_repliesToday() = check("رد على ايميلات العملاء ربع ساعة النهارده", "رد على ايميلات العملاء", 15, day(6), VoiceCategory.ADMIN)
 
     @Test fun s13_beforeMaghrib() {
         val t = one("Deploy the HR module to production before Maghrib")
@@ -77,7 +77,7 @@ class VoiceTaskParserTest {
 
     @Test fun s14_twoTasksEnglish() {
         val tasks = parser().parse("Report 2 hours Thursday, and call the bank 15 minutes tomorrow")
-        assertEquals(listOf("Report", "Call the bank"), tasks.map { it.title })
+        assertEquals(listOf("Report", "call the bank"), tasks.map { it.title })
         assertEquals(listOf(120, 15), tasks.map { it.durationMinutes })
         assertEquals(listOf(day(10), day(7)), tasks.map { it.deadline })
         assertTrue(tasks.all { it.isConfident })
@@ -85,7 +85,7 @@ class VoiceTaskParserTest {
 
     @Test fun s15_twoTasksArabic() {
         val tasks = parser().parse("خلّص الـ ZATCA integration ساعتين لحد الأربع وكمان أكلم العميل نص ساعة بكرة")
-        assertEquals(listOf("ZATCA integration", "أكلم العميل"), tasks.map { it.title })
+        assertEquals(listOf("خلّص الـ ZATCA integration", "أكلم العميل"), tasks.map { it.title })
         assertEquals(listOf(120, 30), tasks.map { it.durationMinutes })
         assertEquals(listOf(day(9), day(7)), tasks.map { it.deadline })
         assertEquals(VoiceCategory.ADMIN, tasks[1].category)
@@ -112,13 +112,13 @@ class VoiceTaskParserTest {
         assertEquals(3, t.load)
     }
 
-    @Test fun s19_articleEndOfWeek() = check("اكتب مقال عن الـ operations research ساعتين آخر الأسبوع", "اكتب مقال عن operations research", 120, day(11), VoiceCategory.WRITING)
+    @Test fun s19_articleEndOfWeek() = check("اكتب مقال عن الـ operations research ساعتين آخر الأسبوع", "اكتب مقال عن الـ operations research", 120, day(11), VoiceCategory.WRITING)
     @Test fun s20_calendarDate() = check("Odoo inventory configuration for the glass client 3 hours by 15 December", "Odoo inventory configuration for the glass client", 180, day(15), VoiceCategory.CODE)
 
     // ------------------------------------------------------------------ 21-30
     @Test fun s21_readingAtNight() = check("قراية كتاب نص ساعة بالليل", "قراية كتاب", 30, day(6), VoiceCategory.STUDY)
     @Test fun s22_notUrgent() = check("Pay the electricity bill tomorrow, not urgent, 10 minutes", "Pay the electricity bill", 10, day(7), VoiceCategory.ADMIN, priority = 2)
-    @Test fun s23_urgentQuotation() = check("ضروري أبعت الكوتيشن للعميل النهارده ربع ساعة", "أبعت quotation للعميل", 15, day(6), VoiceCategory.ADMIN, priority = 5)
+    @Test fun s23_urgentQuotation() = check("ضروري أبعت الكوتيشن للعميل النهارده ربع ساعة", "أبعت الكوتيشن للعميل", 15, day(6), VoiceCategory.ADMIN, priority = 5)
 
     @Test fun s24_noDeadline() {
         val t = one("Fix bugs in the payroll module 2.5 hours")
@@ -130,8 +130,8 @@ class VoiceTaskParserTest {
 
     @Test fun s25_teamMeetingTuesday() = check("اجتماع الفريق الساعة 11 الصبح يوم التلات ساعة", "اجتماع الفريق", 60, day(8), VoiceCategory.ADMIN, start = 11 * 60)
     @Test fun s26_learnWednesday() = check("Learn about MRP in Odoo for 90 minutes on Wednesday", "Learn about MRP in Odoo", 90, day(9), VoiceCategory.CODE)
-    @Test fun s27_dayAfterTomorrow() = check("Finish the slides day after tomorrow 1 hour", "Slides", 60, day(8), VoiceCategory.ADMIN)
-    @Test fun s28_inTwoDays() = check("بعد يومين ساعتين أراجع الـ payroll مع أحمد", "أراجع payroll مع أحمد", 120, day(8), VoiceCategory.CODE)
+    @Test fun s27_dayAfterTomorrow() = check("Finish the slides day after tomorrow 1 hour", "Finish the slides", 60, day(8), VoiceCategory.ADMIN)
+    @Test fun s28_inTwoDays() = check("بعد يومين ساعتين أراجع الـ payroll مع أحمد", "أراجع الـ payroll مع أحمد", 120, day(8), VoiceCategory.CODE)
 
     @Test fun s29_fixedTimeNoDuration() {
         val t = one("Dentist appointment at 5:30 pm Thursday")
@@ -154,7 +154,7 @@ class VoiceTaskParserTest {
 
     @Test fun s32_beforeFiveIsADeadline() {
         val t = one("خلص الريبورت قبل الساعة 5 ساعتين")
-        assertEquals("Report", t.title)
+        assertEquals("خلص الريبورت", t.title)
         assertEquals(120, t.durationMinutes)
         assertEquals(day(6), t.deadline)
         assertNull("'before 5' is a deadline, not a pinned start", t.fixedStartMinute)
@@ -169,7 +169,7 @@ class VoiceTaskParserTest {
         assertEquals(1, t.load)
     }
 
-    @Test fun s35_veryImportantAt10() = check("Very important: finish the payroll demo for the client, 2 hours, tomorrow at 10 am", "Payroll demo for the client", 120, day(7), VoiceCategory.CODE, priority = 5, start = 10 * 60)
+    @Test fun s35_veryImportantAt10() = check("Very important: finish the payroll demo for the client, 2 hours, tomorrow at 10 am", "finish the payroll demo for the client", 120, day(7), VoiceCategory.CODE, priority = 5, start = 10 * 60)
     @Test fun s36_arabicDigits() = check("مراجعة الحسابات ٣ ساعات يوم ١٥ ديسمبر", "مراجعة الحسابات", 180, day(15), VoiceCategory.ADMIN)
 
     @Test fun s37_andSplitsTwoTasks() {
@@ -179,7 +179,7 @@ class VoiceTaskParserTest {
         assertEquals(120, tasks[1].durationMinutes)
     }
 
-    @Test fun s38_nightTime() = check("اخلص الموديول بتاع الـ school ساعتين بكره الساعة 9 بالليل", "Module بتاع school", 120, day(7), VoiceCategory.CODE, start = 21 * 60)
+    @Test fun s38_nightTime() = check("اخلص الموديول بتاع الـ school ساعتين بكره الساعة 9 بالليل", "اخلص الموديول بتاع الـ school", 120, day(7), VoiceCategory.CODE, start = 21 * 60)
     @Test fun s39_hourQuarter() = check("Client call an hour and a half on Tuesday", "Client call", 90, day(8), VoiceCategory.ADMIN)
     @Test fun s40_pastMorningHourMeansEvening() {
         val t = one("Call Ahmed at 8 today")
@@ -193,7 +193,7 @@ class VoiceTaskParserTest {
             wordFixes = mapOf("زكاه" to "ZATCA"),
             titleHints = mapOf("gym" to VoiceMemory.TitleHint(VoiceCategory.ERRAND, 45)),
         )
-        assertEquals("ZATCA report", one("خلص الزكاة report ساعة بكرة", memory).title)
+        assertEquals("خلص ZATCA report", one("خلص الزكاة report ساعة بكرة", memory).title)
         val gym = one("Gym tomorrow", memory)
         assertEquals(45, gym.durationMinutes)
         assertTrue("learned duration counts as said", gym.isConfident)
