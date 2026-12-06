@@ -1,0 +1,388 @@
+package com.abdelrahmanashraf.horizonplan.ui.insights
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.HighlightOff
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.abdelrahmanashraf.horizonplan.R
+import com.abdelrahmanashraf.horizonplan.domain.insights.DayStats
+import com.abdelrahmanashraf.horizonplan.domain.insights.Insights
+import com.abdelrahmanashraf.horizonplan.domain.insights.InsightsPeriod
+import com.abdelrahmanashraf.horizonplan.ui.common.SectionTitle
+import com.abdelrahmanashraf.horizonplan.ui.common.SegmentedChoice
+import com.abdelrahmanashraf.horizonplan.ui.common.categoryIcon
+import com.abdelrahmanashraf.horizonplan.ui.common.categoryLabel
+import com.abdelrahmanashraf.horizonplan.ui.common.clock
+import com.abdelrahmanashraf.horizonplan.ui.common.currentLocale
+import com.abdelrahmanashraf.horizonplan.ui.common.dayShortName
+import com.abdelrahmanashraf.horizonplan.ui.common.durationText
+import com.abdelrahmanashraf.horizonplan.ui.common.formatDate
+import com.abdelrahmanashraf.horizonplan.ui.theme.BrandGradient
+import com.abdelrahmanashraf.horizonplan.ui.theme.LocalHorizonPalette
+
+@Composable
+fun InsightsRoute(viewModel: InsightsViewModel = hiltViewModel()) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    InsightsScreen(state, viewModel::selectPeriod)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun InsightsScreen(state: InsightsUiState, onPeriod: (InsightsPeriod) -> Unit) {
+    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.insights_title)) }) }) { padding ->
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                SegmentedChoice(
+                    options = InsightsPeriod.entries.toList(),
+                    selected = state.period,
+                    label = { stringResource(R.string.insights_last_days, it.days) },
+                    onSelect = onPeriod,
+                )
+            }
+            val insights = state.insights ?: return@LazyColumn
+            if (insights.isEmpty) {
+                item { EmptyInsights() }
+                return@LazyColumn
+            }
+            item { SummaryGrid(insights) }
+            item { DailyChartCard(insights) }
+            if (insights.byCategory.isNotEmpty()) item { CategoryCard(insights) }
+            insights.bestHour?.let { hour -> item { BestTimeCard(insights, hour) } }
+            item { SectionTitle(stringResource(R.string.history_title)) }
+            val history = insights.days.filter { it.hasActivity }.asReversed()
+            items(history, key = { it.date.toEpochDay() }) { HistoryDay(it) }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------- summary
+@Composable
+private fun SummaryGrid(i: Insights) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StatTile(
+                label = stringResource(R.string.stat_focus_time),
+                value = durationText(i.doneMinutes),
+                note = i.trendPercent?.let { stringResource(if (it >= 0) R.string.stat_trend_up else R.string.stat_trend_down, kotlin.math.abs(it)) },
+                highlight = true,
+                modifier = Modifier.weight(1f),
+            )
+            StatTile(
+                label = stringResource(R.string.stat_completion),
+                value = i.completionPercent?.let { "$it%" } ?: "—",
+                note = stringResource(R.string.stat_missed, durationText(i.missedMinutes)),
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StatTile(
+                label = stringResource(R.string.stat_streak),
+                value = stringResource(R.string.stat_days, i.currentStreak),
+                note = stringResource(R.string.stat_best_streak, i.bestStreak),
+                modifier = Modifier.weight(1f),
+            )
+            StatTile(
+                label = stringResource(R.string.stat_daily_average),
+                value = durationText(i.dailyAverageMinutes),
+                note = stringResource(R.string.stat_active_days, i.activeDays, i.period.days),
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatTile(label: String, value: String, note: String?, modifier: Modifier = Modifier, highlight: Boolean = false) {
+    val shape = MaterialTheme.shapes.large
+    val content = if (highlight) Color.White else MaterialTheme.colorScheme.onSurface
+    val background = if (highlight) {
+        Modifier.background(Brush.linearGradient(BrandGradient), shape)
+    } else {
+        Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow, shape)
+    }
+    Column(
+        modifier.then(background).padding(16.dp).semantics(mergeDescendants = true) {},
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = content.copy(alpha = 0.8f))
+        Text(value, style = MaterialTheme.typography.headlineSmall, color = content, maxLines = 1)
+        if (note != null) {
+            Text(note, style = MaterialTheme.typography.bodySmall, color = content.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------- charts
+@Composable
+private fun ChartCard(title: String, content: @Composable () -> Unit) {
+    Card(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun DailyChartCard(i: Insights) {
+    val locale = currentLocale()
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val missedColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f)
+    val trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+    val max = i.days.maxOf { it.doneMinutes + it.missedMinutes }.coerceAtLeast(60)
+    val summary = stringResource(R.string.chart_daily_cd, durationText(i.doneMinutes), durationText(i.missedMinutes))
+    ChartCard(stringResource(R.string.chart_daily_title)) {
+        Canvas(Modifier.fillMaxWidth().height(140.dp).semantics { contentDescription = summary }) {
+            val n = i.days.size
+            val slot = size.width / n
+            val barWidth = (slot * if (n <= 7) 0.5f else 0.7f).coerceAtLeast(2f)
+            val radius = CornerRadius(barWidth / 2, barWidth / 2)
+            drawLine(trackColor, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1.dp.toPx())
+            i.days.forEachIndexed { index, d ->
+                val pos = if (rtl) n - 1 - index else index
+                val x = pos * slot + (slot - barWidth) / 2
+                val doneH = size.height * d.doneMinutes / max
+                val missedH = size.height * d.missedMinutes / max
+                if (missedH > 0) {
+                    drawRoundRect(missedColor, Offset(x, size.height - doneH - missedH), Size(barWidth, missedH), radius)
+                }
+                if (doneH > 0) {
+                    drawRoundRect(
+                        Brush.verticalGradient(BrandGradient.reversed(), startY = size.height - doneH, endY = size.height),
+                        Offset(x, size.height - doneH),
+                        Size(barWidth, doneH),
+                        radius,
+                    )
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            if (i.days.size <= 7) {
+                i.days.forEach { d ->
+                    Text(
+                        dayShortName(d.date.dayOfWeek, locale),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
+            } else {
+                Text(formatDate(i.days.first().date, locale, "d MMM"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.weight(1f))
+                Text(formatDate(i.days.last().date, locale, "d MMM"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Legend(Brush.linearGradient(BrandGradient), stringResource(R.string.legend_done))
+            Legend(androidx.compose.ui.graphics.SolidColor(missedColor), stringResource(R.string.legend_missed))
+        }
+    }
+}
+
+@Composable
+private fun Legend(brush: Brush, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(10.dp).background(brush, RoundedCornerShape(3.dp)))
+        Spacer(Modifier.width(6.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun CategoryCard(i: Insights) {
+    val palette = LocalHorizonPalette.current
+    val top = i.byCategory.first().second.toFloat()
+    ChartCard(stringResource(R.string.chart_category_title)) {
+        i.byCategory.forEach { (category, minutes) ->
+            val colors = palette.of(category)
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                Box(Modifier.size(32.dp).background(colors.container, MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
+                    Icon(categoryIcon(category), contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Row {
+                        Text(categoryLabel(category), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Text(durationText(minutes), style = MaterialTheme.typography.labelLarge)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    LinearProgressIndicator(
+                        progress = { minutes / top },
+                        color = colors.accent,
+                        trackColor = colors.container,
+                        strokeCap = StrokeCap.Round,
+                        drawStopIndicator = {},
+                        modifier = Modifier.fillMaxWidth().height(6.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BestTimeCard(i: Insights, bestHour: Int) {
+    val primary = MaterialTheme.colorScheme.primary
+    val empty = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val max = i.byHour.max().toFloat()
+    ChartCard(stringResource(R.string.chart_best_time_title)) {
+        Text(
+            stringResource(R.string.chart_best_time_text, clock(bestHour * 60)),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Canvas(Modifier.fillMaxWidth().height(28.dp)) {
+            val gap = 2.dp.toPx()
+            val cell = (size.width - gap * 23) / 24
+            i.byHour.forEachIndexed { hour, minutes ->
+                val pos = if (rtl) 23 - hour else hour
+                val alpha = if (minutes == 0) 0f else 0.25f + 0.75f * minutes / max
+                drawRoundRect(
+                    if (minutes == 0) empty else primary.copy(alpha = alpha),
+                    Offset(pos * (cell + gap), 0f),
+                    Size(cell, size.height),
+                    CornerRadius(4.dp.toPx()),
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            listOf(0, 6, 12, 18).forEach { h ->
+                Text(clock(h * 60), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------- history
+@Composable
+private fun HistoryDay(day: DayStats) {
+    val locale = currentLocale()
+    var open by rememberSaveable(day.date.toEpochDay()) { mutableStateOf(false) }
+    val total = day.doneMinutes + day.missedMinutes
+    Card(
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.clickable { open = !open }.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(formatDate(day.date, locale, "EEEE d MMM"), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        stringResource(R.string.history_day_summary, durationText(day.doneMinutes), day.doneBlocks.size + day.missedBlocks.size),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    if (total == 0) "—" else "${Math.round(100.0 * day.doneMinutes / total)}%",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
+            }
+            AnimatedVisibility(open) {
+                Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    (day.doneBlocks.map { it to true } + day.missedBlocks.map { it to false })
+                        .sortedBy { it.first.startMinute }
+                        .forEach { (block, done) ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    if (done) Icons.Outlined.CheckCircle else Icons.Outlined.HighlightOff,
+                                    contentDescription = stringResource(if (done) R.string.legend_done else R.string.legend_missed),
+                                    tint = if (done) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(clock(block.startMinute), style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(56.dp))
+                                Text(block.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                Text(durationText(block.durationMinutes), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyInsights() {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(72.dp).background(Brush.linearGradient(BrandGradient), RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Insights, contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
+        }
+        Text(stringResource(R.string.insights_empty_title), style = MaterialTheme.typography.titleMedium)
+        Text(
+            stringResource(R.string.insights_empty_text),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+    }
+}

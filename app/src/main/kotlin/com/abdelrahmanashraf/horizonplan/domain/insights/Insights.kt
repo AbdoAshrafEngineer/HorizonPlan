@@ -1,0 +1,122 @@
+package com.abdelrahmanashraf.horizonplan.domain.insights
+
+import com.abdelrahmanashraf.horizonplan.domain.model.BlockStatus
+import com.abdelrahmanashraf.horizonplan.domain.model.BlockType
+import com.abdelrahmanashraf.horizonplan.domain.model.Category
+import com.abdelrahmanashraf.horizonplan.domain.model.ScheduledBlock
+import java.time.LocalDate
+
+enum class InsightsPeriod(val days: Int) { WEEK(7), MONTH(30), QUARTER(90) }
+
+data class DayStats(
+    val date: LocalDate,
+    val doneMinutes: Int,
+    val missedMinutes: Int,
+    val plannedMinutes: Int,
+    val doneBlocks: List<ScheduledBlock>,
+    val missedBlocks: List<ScheduledBlock>,
+) {
+    val hasActivity: Boolean get() = doneMinutes > 0 || missedMinutes > 0
+}
+
+data class Insights(
+    val period: InsightsPeriod,
+    val days: List<DayStats>,          // oldest -> newest, one entry per day of the period
+    val doneMinutes: Int,
+    val missedMinutes: Int,
+    /** done / (done + missed) in 0..100, or null when nothing was due yet. */
+    val completionPercent: Int?,
+    val currentStreak: Int,
+    val bestStreak: Int,
+    val activeDays: Int,
+    val dailyAverageMinutes: Int,      // over active days
+    val byCategory: List<Pair<Category, Int>>,  // done minutes, largest first
+    val byHour: List<Int>,             // done minutes per start hour (24)
+    val learningMinutes: Int,
+    /** Change in done minutes vs the previous period of the same length, in percent; null if no data. */
+    val trendPercent: Int?,
+) {
+    val bestHour: Int? get() = byHour.indices.maxByOrNull { byHour[it] }?.takeIf { byHour[it] > 0 }
+    val isEmpty: Boolean get() = doneMinutes == 0 && missedMinutes == 0
+}
+
+/**
+ * Turns the stored schedule history into statistics. Pure and deterministic: [blocks] must cover
+ * at least the period and the one before it (for the trend); breaks are ignored.
+ */
+object InsightsCalculator {
+
+    const val HISTORY_DAYS = 2 * 90
+
+    fun compute(blocks: List<ScheduledBlock>, today: LocalDate, period: InsightsPeriod): Insights {
+        val work = blocks.filter { it.type != BlockType.BREAK }
+        val byDay = work.groupBy { it.epochDay }
+        val start = today.minusDays(period.days - 1L)
+        val days = (0 until period.days).map { offset ->
+            val date = start.plusDays(offset.toLong())
+            val list = byDay[date.toEpochDay()].orEmpty()
+            val done = list.filter { it.status == BlockStatus.DONE }
+            val missed = list.filter { it.status == BlockStatus.MISSED }
+            DayStats(
+                date = date,
+                doneMinutes = done.sumOf { it.durationMinutes },
+                missedMinutes = missed.sumOf { it.durationMinutes },
+                plannedMinutes = list.filter { it.status == BlockStatus.PLANNED }.sumOf { it.durationMinutes },
+                doneBlocks = done.sortedBy { it.startMinute },
+                missedBlocks = missed.sortedBy { it.startMinute },
+            )
+        }
+        val doneBlocks = days.flatMap { it.doneBlocks }
+        val done = days.sumOf { it.doneMinutes }
+        val missed = days.sumOf { it.missedMinutes }
+        val active = days.count { it.doneMinutes > 0 }
+        val hours = IntArray(24)
+        doneBlocks.forEach { hours[(it.startMinute / 60).coerceIn(0, 23)] += it.durationMinutes }
+
+        val previousDone = work.filter {
+            it.status == BlockStatus.DONE &&
+                it.epochDay in start.minusDays(period.days.toLong()).toEpochDay() until start.toEpochDay()
+        }.sumOf { it.durationMinutes }
+
+        return Insights(
+            period = period,
+            days = days,
+            doneMinutes = done,
+            missedMinutes = missed,
+            completionPercent = if (done + missed == 0) null else Math.round(100.0 * done / (done + missed)).toInt(),
+            currentStreak = currentStreak(byDay, today),
+            bestStreak = bestStreak(days),
+            activeDays = active,
+            dailyAverageMinutes = if (active == 0) 0 else done / active,
+            byCategory = doneBlocks.groupBy { it.category }
+                .map { (c, l) -> c to l.sumOf { it.durationMinutes } }
+                .sortedWith(compareByDescending<Pair<Category, Int>> { it.second }.thenBy { it.first.ordinal }),
+            byHour = hours.toList(),
+            learningMinutes = doneBlocks.filter { it.type == BlockType.LEARNING }.sumOf { it.durationMinutes },
+            trendPercent = if (previousDone == 0) null else Math.round(100.0 * (done - previousDone) / previousDone).toInt(),
+        )
+    }
+
+    /** Consecutive days with finished work ending today (or yesterday, if today has none yet). */
+    private fun currentStreak(byDay: Map<Long, List<ScheduledBlock>>, today: LocalDate): Int {
+        fun doneOn(day: Long) = byDay[day].orEmpty().any { it.status == BlockStatus.DONE }
+        var day = today.toEpochDay()
+        if (!doneOn(day)) day -= 1
+        var streak = 0
+        while (doneOn(day)) {
+            streak++
+            day--
+        }
+        return streak
+    }
+
+    private fun bestStreak(days: List<DayStats>): Int {
+        var best = 0
+        var run = 0
+        days.forEach { d ->
+            run = if (d.doneMinutes > 0) run + 1 else 0
+            best = maxOf(best, run)
+        }
+        return best
+    }
+}

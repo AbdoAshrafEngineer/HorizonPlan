@@ -8,6 +8,7 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.CalendarViewWeek
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Today
+import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
@@ -26,6 +27,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.abdelrahmanashraf.horizonplan.R
 import com.abdelrahmanashraf.horizonplan.ui.backlog.BacklogRoute
+import com.abdelrahmanashraf.horizonplan.ui.insights.InsightsRoute
 import com.abdelrahmanashraf.horizonplan.ui.settings.SettingsRoute
 import com.abdelrahmanashraf.horizonplan.ui.today.TodayRoute
 import com.abdelrahmanashraf.horizonplan.ui.week.WeekRoute
@@ -35,6 +37,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object TodayDestination
 @Serializable data object WeekDestination
 @Serializable data object BacklogDestination
+@Serializable data object InsightsDestination
 @Serializable data object SettingsDestination
 
 private enum class TopLevel(
@@ -46,6 +49,7 @@ private enum class TopLevel(
     TODAY(TodayDestination, TodayDestination::class, R.string.nav_today, Icons.Outlined.Today),
     WEEK(WeekDestination, WeekDestination::class, R.string.nav_week, Icons.Outlined.CalendarViewWeek),
     BACKLOG(BacklogDestination, BacklogDestination::class, R.string.nav_backlog, Icons.Outlined.Checklist),
+    INSIGHTS(InsightsDestination, InsightsDestination::class, R.string.nav_insights, Icons.Outlined.Insights),
     SETTINGS(SettingsDestination, SettingsDestination::class, R.string.nav_settings, Icons.Outlined.Tune),
 }
 
@@ -80,6 +84,7 @@ fun HorizonNavHost(welcomeViewModel: WelcomeViewModel = hiltViewModel()) {
             composable<TodayDestination> { TodayRoute() }
             composable<WeekDestination> { WeekRoute() }
             composable<BacklogDestination> { BacklogRoute() }
+            composable<InsightsDestination> { InsightsRoute() }
             composable<SettingsDestination> { SettingsRoute() }
         }
     }
