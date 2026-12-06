@@ -121,6 +121,11 @@ class VoiceCommandParser(
 
     private fun setting(orig: String, n: String): VoiceItem.SettingItem? {
         fun item(c: SettingChange) = VoiceItem.SettingItem(orig.trim(), c)
+        // A request with its own duration or deadline is work ("Implement dark mode 3 hours by Thursday"),
+        // not a settings change - except the settings that are about time (phone goal, breaks).
+        val looksLikeWork = tasks.parse(orig).any { it.durationSaid || it.deadlineSaid }
+        val timeSetting = Regex("phone|screen time|الموبايل|التليفون|الشاشه|break|استراحه|بريك|راحه|week start|start the week|الاسبوع يبدا|بدايه الاسبوع|اول الاسبوع|الاسبوع بيبدا|focus best|بركز|تركيزي").containsMatchIn(n)
+        if (looksLikeWork && !timeSetting) return null
         val on = words("on", "enable", "turn on", "شغل", "شغال", "شغاله", "فعل", "افتح", "تشغيل", "اتشغل", "يشتغل", "تشتغل").anyIn(n)
         val off = words("off", "disable", "turn off", "اقفل", "وقف", "الغي", "اطفي", "قفل").anyIn(n)
         // Theme

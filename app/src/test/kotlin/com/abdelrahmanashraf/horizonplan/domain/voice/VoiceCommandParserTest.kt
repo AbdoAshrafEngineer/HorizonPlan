@@ -157,4 +157,46 @@ class VoiceCommandParserTest {
         assertEquals(15, call.durationMinutes)
         assertTrue(items("Kotlin course lesson 1, 45 minutes").single() is VoiceItem.LessonItem)
     }
+
+    // ------------------------------------------------------------------ edge cases
+    @Test fun arabicIndicDigitsAndHalves() {
+        anchor("بنام من ١٢ ل ٨").let { assertEquals(0 to 480, it.start to it.end) }
+        anchor("بشتغل من 9 ونص ل 5").let { assertEquals(570 to 1020, it.start to it.end) }
+    }
+
+    @Test fun betweenAndOvernight() {
+        anchor("Lunch between 1 and 2 pm").let { assertEquals(13 * 60 to 14 * 60, it.start to it.end) }
+        anchor("Night shift from 10 pm to 2 am").let { assertEquals(22 * 60 to 2 * 60, it.start to it.end) }
+    }
+
+    @Test fun workWithSettingWordsStaysATask() {
+        assertTrue(items("Implement dark mode 3 hours by Thursday").single() is VoiceItem.TaskItem)
+        assertTrue(items("Translate the app to Arabic 2 hours tomorrow").single() is VoiceItem.TaskItem)
+        assertTrue(items("Prayer room cleaning 30 minutes tomorrow").single() is VoiceItem.TaskItem)
+        assertTrue(items("Ramadan campaign post 1 hour by Sunday").single() is VoiceItem.TaskItem)
+    }
+
+    @Test fun lessonWithoutMinutesIsUnsure() {
+        val l = items("Kotlin course lesson 4").single() as VoiceItem.LessonItem
+        assertTrue(VoiceField.DURATION in l.unsure)
+    }
+
+    @Test fun noiseGivesNothing() {
+        assertTrue(items("").isEmpty())
+        assertTrue(items("  ،  . ").isEmpty())
+        assertTrue(items("و و and").isEmpty())
+    }
+
+    @Test fun manyThingsInOneHold() {
+        val list = items("بنام من 12 ل 8 كل يوم وبعدين dark mode وكمان البيرول موديول ساعتين لحد الأحد وكمان Kotlin course lesson 2, 30 minutes")
+        assertEquals(
+            listOf(VoiceItem.AnchorItem::class, VoiceItem.SettingItem::class, VoiceItem.TaskItem::class, VoiceItem.LessonItem::class),
+            list.map { it::class },
+        )
+    }
+
+    @Test fun datedAnchorTodayAndSingleWeekday() {
+        assertEquals(today, anchor("Doctor today from 5 to 6 pm").date)
+        assertEquals(LocalDate.of(2026, 12, 8), anchor("Workshop Tuesday from 10 am to 1 pm").date)
+    }
 }
