@@ -96,12 +96,11 @@ class GuideViewModel @Inject constructor(
 private data class GuideStep(val title: Int, val body: Int, val examples: List<Int>)
 
 private val STEPS = listOf(
-    GuideStep(R.string.guide_0_title, R.string.guide_0_body, listOf(R.string.guide_0_ex)),
-    GuideStep(R.string.guide_1_title, R.string.guide_1_body, listOf(R.string.guide_1_ex1, R.string.guide_1_ex2, R.string.guide_1_ex3)),
-    GuideStep(R.string.guide_2_title, R.string.guide_2_body, listOf(R.string.guide_2_ex1, R.string.guide_2_ex2)),
-    GuideStep(R.string.guide_3_title, R.string.guide_3_body, listOf(R.string.guide_3_ex1, R.string.guide_3_ex2)),
-    GuideStep(R.string.guide_4_title, R.string.guide_4_body, listOf(R.string.guide_4_ex1, R.string.guide_4_ex2, R.string.guide_4_ex3)),
-    GuideStep(R.string.guide_5_title, R.string.guide_5_body, listOf(R.string.guide_5_ex1, R.string.guide_5_ex2, R.string.guide_5_ex3, R.string.guide_5_ex4)),
+    GuideStep(R.string.guide_0_title, R.string.guide_0_body, emptyList()),
+    GuideStep(R.string.guide_1_title, R.string.guide_1_body, listOf(R.string.guide_1_ex1, R.string.guide_1_ex2)),
+    GuideStep(R.string.guide_2_title, R.string.guide_2_body, listOf(R.string.guide_2_ex1)),
+    GuideStep(R.string.guide_3_title, R.string.guide_3_body, listOf(R.string.guide_3_ex1)),
+    GuideStep(R.string.guide_4_title, R.string.guide_4_body, listOf(R.string.guide_4_ex1)),
 )
 
 /**
@@ -128,7 +127,7 @@ fun SetupGuide(onFinish: () -> Unit, viewModel: GuideViewModel = hiltViewModel()
                     Text(stringResource(R.string.guide_step, index + 1, STEPS.size), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     Text(stringResource(step.title), style = MaterialTheme.typography.headlineSmall)
                     Text(stringResource(step.body), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                    if (step.examples.isNotEmpty()) Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(stringResource(R.string.guide_say), style = MaterialTheme.typography.titleSmall)
                             step.examples.forEach { ex ->
