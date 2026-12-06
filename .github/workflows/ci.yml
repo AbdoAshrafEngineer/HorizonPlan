@@ -53,7 +53,7 @@ jobs:
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest || { grep -rh -A8 '<failure' app/build/test-results/ | head -150; exit 1; }
       - name: Lint
-        run: ./gradlew :app:lintDebug
+        run: ./gradlew :app:lintDebug || { cat app/build/reports/lint-results-debug.txt 2>/dev/null || find app/build -name 'lint-results*.txt' -exec cat {} +; exit 1; }
       - name: Release build (R8 minified, verifies keep rules)
         run: ./gradlew :app:assembleRelease --stacktrace
       - name: Upload test reports
@@ -108,7 +108,7 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: chmod +x gradlew && ./gradlew :app:connectedDebugAndroidTest || { grep -rh -A8 '<failure' app/build/outputs/androidTest-results/ | head -150; exit 1; }
+          script: chmod +x gradlew && ./gradlew :app:connectedDebugAndroidTest || { find app/build/outputs/androidTest-results -name '*.xml' -exec grep -h -B2 -A12 -E '<failure|<error' {} + | head -200; find app/build/outputs/androidTest-results -name '*.txt' -exec tail -40 {} +; exit 1; }
       - name: Upload device test reports
         if: always()
         uses: actions/upload-artifact@v4

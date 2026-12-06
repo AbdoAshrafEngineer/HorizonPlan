@@ -47,9 +47,10 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // Built once, outside composition (re-creating flow operators on recomposition leaks work).
+        val themeModeFlow = settingsRepository.settings.map { it.themeMode }.distinctUntilChanged()
         setContent {
-            val themeMode by settingsRepository.settings
-                .map { it.themeMode }.distinctUntilChanged()
+            val themeMode by themeModeFlow
                 .collectAsState(initial = com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode.SYSTEM)
             val dark = when (themeMode) {
                 com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode.LIGHT -> false
