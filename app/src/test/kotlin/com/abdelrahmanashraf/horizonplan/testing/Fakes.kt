@@ -41,9 +41,12 @@ import kotlinx.coroutines.flow.update
 class GreedyFakeEngine : SchedulerEngine {
     var weekCalls = 0
     var dayCalls = 0
+    var lastWeekConfig: com.abdelrahmanashraf.horizonplan.domain.engine.EngineConfig? = null
+    var lastDayConfig: com.abdelrahmanashraf.horizonplan.domain.engine.EngineConfig? = null
 
     override fun solveWeek(request: WeekSolveRequest): WeekSolveResult {
         weekCalls++
+        lastWeekConfig = request.config
         val days = request.capacity.size
         val used = IntArray(days)
         val high = IntArray(days)
@@ -84,6 +87,7 @@ class GreedyFakeEngine : SchedulerEngine {
 
     override fun solveDay(request: DaySolveRequest): DaySolveResult {
         dayCalls++
+        lastDayConfig = request.config
         val busy = BooleanArray(1440)
         request.blocked.forEach { r -> for (m in r.start until r.end) busy[m] = true }
         request.items.filter { it.pinnedStart >= 0 }.forEach { p ->

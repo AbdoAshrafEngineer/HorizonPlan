@@ -13,7 +13,11 @@
 #include <utility>
 #include <vector>
 
+// HiGHS headers have unused parameters; keep our own code at -Werror without touching theirs.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-parameter"
 #include "Highs.h"
+#pragma GCC diagnostic pop
 #include "cpsat_solver.h"
 
 namespace horizon {

@@ -110,4 +110,45 @@ class PlanningCoordinatorTest {
         assertTrue(options.all { it.minutes <= 30 })
         assertEquals(2L, options.first().taskId) // 30-minute piece of the P5 task
     }
+
+    // ------------------------------------------------------------------ edge cases
+    @Test
+    fun `empty backlog plans nothing and is feasible`() {
+        val outcome = coordinator.planWeek(snapshot(emptyList()))
+        assertTrue(outcome.diagnostics.isFeasible)
+        assertTrue(outcome.blocks.none { it.type == BlockType.TASK })
+    }
+
+    @Test
+    fun `completed and finished tasks are never scheduled`() {
+        val done = task(1, 60, 2).copy(isCompleted = true)
+        val finished = task(2, 60, 2).copy(remainingMinutes = 0)
+        val outcome = coordinator.planWeek(snapshot(listOf(done, finished)))
+        assertTrue(outcome.blocks.none { it.taskId == 1L || it.taskId == 2L })
+    }
+
+    @Test
+    fun `a day fully covered by anchors gets no work`() {
+        val allDay = Anchor(2, "Travel", AnchorKind.OTHER, 0, 24 * 60 - 1)
+        val outcome = coordinator.planWeek(snapshot(listOf(task(1, 60, 0)), anchors = listOf(allDay)))
+        assertTrue(outcome.blocks.none { it.type == BlockType.TASK && it.epochDay == t })
+        assertFalse(outcome.diagnostics.isFeasible)
+    }
+
+    @Test
+    fun `best plan mode passes exact time limits and fast mode does not`() {
+        coordinator.planWeek(snapshot(listOf(task(1, 60, 3))))
+        assertEquals(0, engine.lastWeekConfig!!.exactWeekMillis)
+        assertEquals(0, engine.lastDayConfig!!.exactDayMillis)
+        val best = snapshot(listOf(task(1, 60, 3))).let { it.copy(settings = it.settings.copy(planMode = com.abdelrahmanashraf.horizonplan.domain.model.PlanMode.BEST)) }
+        coordinator.planWeek(best)
+        assertTrue(engine.lastWeekConfig!!.exactWeekMillis > 0)
+        assertTrue(engine.lastDayConfig!!.exactDayMillis > 0)
+    }
+
+    @Test
+    fun `task due in the past is still planned as overdue`() {
+        val outcome = coordinator.planWeek(snapshot(listOf(task(1, 60, -3))))
+        assertTrue(outcome.blocks.any { it.taskId == 1L })
+    }
 }
