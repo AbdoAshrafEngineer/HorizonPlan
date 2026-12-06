@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.abdelrahmanashraf.horizonplan.domain.insights.Insights
 import com.abdelrahmanashraf.horizonplan.domain.insights.InsightsCalculator
 import com.abdelrahmanashraf.horizonplan.domain.insights.InsightsPeriod
+import com.abdelrahmanashraf.horizonplan.domain.insights.InsightsRange
+import kotlinx.coroutines.flow.flatMapLatest
 import com.abdelrahmanashraf.horizonplan.domain.repository.ScheduleRepository
 import com.abdelrahmanashraf.horizonplan.domain.repository.TimeProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,10 +28,11 @@ data class PhoneInsightsUi(
 )
 
 data class InsightsUiState(
-    val period: InsightsPeriod = InsightsPeriod.WEEK,
+    val range: InsightsRange? = null,
     val insights: Insights? = null,
     /** Null when phone tracking is off or not allowed. */
     val phone: PhoneInsightsUi? = null,
+    val today: java.time.LocalDate? = null,
 )
 
 @HiltViewModel
@@ -41,27 +44,36 @@ class InsightsViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val today = time.today()
-    private val period = MutableStateFlow(InsightsPeriod.WEEK)
+    private val range = MutableStateFlow(InsightsRange.of(InsightsPeriod.WEEK, today))
 
-    val uiState: StateFlow<InsightsUiState> = combine(
-        schedule.observeRange(today.minusDays(InsightsCalculator.HISTORY_DAYS - 1L), today),
-        period,
-        phoneUsage.observeSessions(today.minusDays(InsightsPeriod.QUARTER.days - 1L), today),
-        settings.settings,
-    ) { blocks, p, sessions, s ->
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val blocks = range.flatMapLatest { r ->
+        // The range itself plus the same span before it (for the trend), and back far enough for the streak.
+        val from = minOf(r.from.minusDays(r.days.toLong()), today.minusDays(InsightsCalculator.HISTORY_DAYS - 1L))
+        schedule.observeRange(from, maxOf(r.to, today))
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val sessions = range.flatMapLatest { r -> phoneUsage.observeSessions(r.from, r.to) }
+
+    val uiState: StateFlow<InsightsUiState> = combine(blocks, range, sessions, settings.settings) { blockList, r, sessionList, s ->
         val phone = if (s.phone.enabled && phoneUsage.hasAccess()) {
             val stats = com.abdelrahmanashraf.horizonplan.domain.phone.PhoneUsageCalculator
-                .period(sessions, blocks, today, p.days, s.phone.dailyGoalMinutes)
+                .period(sessionList, blockList, r.from, r.to, s.phone.dailyGoalMinutes)
             PhoneInsightsUi(stats, stats.apps.map { NamedAppUsage(phoneUsage.appName(it.packageName), it.minutes, it.opens) })
         } else {
             null
         }
-        InsightsUiState(p, InsightsCalculator.compute(blocks, today, p), phone)
+        InsightsUiState(r, InsightsCalculator.compute(blockList, r, today), phone, today)
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InsightsUiState())
 
     fun selectPeriod(p: InsightsPeriod) {
-        period.value = p
+        range.value = InsightsRange.of(p, today)
+    }
+
+    fun selectCustom(from: java.time.LocalDate, to: java.time.LocalDate) {
+        range.value = InsightsRange.custom(from, to, today)
     }
 }

@@ -6,7 +6,28 @@ import com.abdelrahmanashraf.horizonplan.domain.model.Category
 import com.abdelrahmanashraf.horizonplan.domain.model.ScheduledBlock
 import java.time.LocalDate
 
-enum class InsightsPeriod(val days: Int) { WEEK(7), MONTH(30), QUARTER(90) }
+enum class InsightsPeriod(val days: Int) { DAY(1), WEEK(7), MONTH(30), QUARTER(90) }
+
+/** The days an Insights view covers, inclusive. [preset] is null for a custom range. */
+data class InsightsRange(val from: LocalDate, val to: LocalDate, val preset: InsightsPeriod?) {
+    val days: Int get() = (to.toEpochDay() - from.toEpochDay() + 1).toInt()
+
+    companion object {
+        /** Longest custom range, to keep charts readable and queries cheap. */
+        const val MAX_DAYS = 366
+
+        fun of(preset: InsightsPeriod, today: LocalDate) = InsightsRange(today.minusDays(preset.days - 1L), today, preset)
+
+        /** A user-picked range: ordered, never in the future, at most [MAX_DAYS] long. */
+        fun custom(start: LocalDate, end: LocalDate, today: LocalDate): InsightsRange {
+            var from = minOf(start, end)
+            val to = minOf(maxOf(start, end), today)
+            if (from > to) from = to
+            if (to.toEpochDay() - from.toEpochDay() + 1 > MAX_DAYS) from = to.minusDays(MAX_DAYS - 1L)
+            return InsightsRange(from, to, null)
+        }
+    }
+}
 
 data class DayStats(
     val date: LocalDate,
@@ -20,7 +41,7 @@ data class DayStats(
 }
 
 data class Insights(
-    val period: InsightsPeriod,
+    val range: InsightsRange,
     val days: List<DayStats>,          // oldest -> newest, one entry per day of the period
     val doneMinutes: Int,
     val missedMinutes: Int,
@@ -32,6 +53,7 @@ data class Insights(
     val dailyAverageMinutes: Int,      // over active days
     val byCategory: List<Pair<Category, Int>>,  // done minutes, largest first
     val byHour: List<Int>,             // done minutes per start hour (24)
+    val missedByHour: List<Int>,       // missed minutes per start hour (24)
     val learningMinutes: Int,
     /** Change in done minutes vs the previous period of the same length, in percent; null if no data. */
     val trendPercent: Int?,
@@ -48,11 +70,19 @@ object InsightsCalculator {
 
     const val HISTORY_DAYS = 2 * 90
 
-    fun compute(blocks: List<ScheduledBlock>, today: LocalDate, period: InsightsPeriod): Insights {
+    fun compute(blocks: List<ScheduledBlock>, today: LocalDate, period: InsightsPeriod): Insights =
+        compute(blocks, InsightsRange.of(period, today), today)
+
+    /**
+     * Statistics for [range]. The streak always counts back from [today]; the trend compares with
+     * the same number of days just before the range.
+     */
+    fun compute(blocks: List<ScheduledBlock>, range: InsightsRange, today: LocalDate): Insights {
         val work = blocks.filter { it.type != BlockType.BREAK }
         val byDay = work.groupBy { it.epochDay }
-        val start = today.minusDays(period.days - 1L)
-        val days = (0 until period.days).map { offset ->
+        val start = range.from
+        val length = range.days
+        val days = (0 until length).map { offset ->
             val date = start.plusDays(offset.toLong())
             val list = byDay[date.toEpochDay()].orEmpty()
             val done = list.filter { it.status == BlockStatus.DONE }
@@ -72,14 +102,16 @@ object InsightsCalculator {
         val active = days.count { it.doneMinutes > 0 }
         val hours = IntArray(24)
         doneBlocks.forEach { hours[(it.startMinute / 60).coerceIn(0, 23)] += it.durationMinutes }
+        val missedHours = IntArray(24)
+        days.flatMap { it.missedBlocks }.forEach { missedHours[(it.startMinute / 60).coerceIn(0, 23)] += it.durationMinutes }
 
         val previousDone = work.filter {
             it.status == BlockStatus.DONE &&
-                it.epochDay in start.minusDays(period.days.toLong()).toEpochDay() until start.toEpochDay()
+                it.epochDay in start.minusDays(length.toLong()).toEpochDay() until start.toEpochDay()
         }.sumOf { it.durationMinutes }
 
         return Insights(
-            period = period,
+            range = range,
             days = days,
             doneMinutes = done,
             missedMinutes = missed,
@@ -92,6 +124,7 @@ object InsightsCalculator {
                 .map { (c, l) -> c to l.sumOf { it.durationMinutes } }
                 .sortedWith(compareByDescending<Pair<Category, Int>> { it.second }.thenBy { it.first.ordinal }),
             byHour = hours.toList(),
+            missedByHour = missedHours.toList(),
             learningMinutes = doneBlocks.filter { it.type == BlockType.LEARNING }.sumOf { it.durationMinutes },
             trendPercent = if (previousDone == 0) null else Math.round(100.0 * (done - previousDone) / previousDone).toInt(),
         )

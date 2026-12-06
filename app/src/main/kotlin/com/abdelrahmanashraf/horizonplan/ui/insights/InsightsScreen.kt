@@ -35,6 +35,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -75,12 +77,34 @@ import com.abdelrahmanashraf.horizonplan.ui.theme.LocalHorizonPalette
 @Composable
 fun InsightsRoute(viewModel: InsightsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    InsightsScreen(state, viewModel::selectPeriod)
+    InsightsScreen(state, viewModel::selectPeriod, viewModel::selectCustom)
+}
+
+/** Choices in the range selector: the presets plus a custom from-to range. */
+private enum class RangeChoice(val preset: InsightsPeriod?) {
+    DAY(InsightsPeriod.DAY), WEEK(InsightsPeriod.WEEK), MONTH(InsightsPeriod.MONTH), QUARTER(InsightsPeriod.QUARTER), CUSTOM(null)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InsightsScreen(state: InsightsUiState, onPeriod: (InsightsPeriod) -> Unit) {
+fun InsightsScreen(
+    state: InsightsUiState,
+    onPeriod: (InsightsPeriod) -> Unit,
+    onCustom: (java.time.LocalDate, java.time.LocalDate) -> Unit = { _, _ -> },
+) {
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val range = state.range
+    if (picking && range != null && state.today != null) {
+        RangePickerDialog(
+            initial = range,
+            today = state.today,
+            onDismiss = { picking = false },
+            onConfirm = { from, to ->
+                picking = false
+                onCustom(from, to)
+            },
+        )
+    }
     Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.insights_title)) }) }) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
@@ -89,12 +113,19 @@ fun InsightsScreen(state: InsightsUiState, onPeriod: (InsightsPeriod) -> Unit) {
         ) {
             item {
                 SegmentedChoice(
-                    options = InsightsPeriod.entries.toList(),
-                    selected = state.period,
-                    label = { stringResource(R.string.insights_last_days, it.days) },
-                    onSelect = onPeriod,
+                    options = RangeChoice.entries.toList(),
+                    selected = RangeChoice.entries.firstOrNull { it.preset != null && it.preset == range?.preset } ?: RangeChoice.CUSTOM,
+                    label = {
+                        when (it) {
+                            RangeChoice.DAY -> stringResource(R.string.insights_today)
+                            RangeChoice.CUSTOM -> stringResource(R.string.insights_custom)
+                            else -> stringResource(R.string.insights_last_days, it.preset!!.days)
+                        }
+                    },
+                    onSelect = { choice -> choice.preset?.let(onPeriod) ?: run { picking = true } },
                 )
             }
+            if (range != null) item { RangeLabel(range, onEdit = { picking = true }) }
             val insights = state.insights ?: return@LazyColumn
             val phone = state.phone
             if (insights.isEmpty) {
@@ -148,7 +179,7 @@ private fun SummaryGrid(i: Insights) {
             StatTile(
                 label = stringResource(R.string.stat_daily_average),
                 value = durationText(i.dailyAverageMinutes),
-                note = stringResource(R.string.stat_active_days, i.activeDays, i.period.days),
+                note = stringResource(R.string.stat_active_days, i.activeDays, i.range.days),
                 modifier = Modifier.weight(1f),
             )
         }
@@ -197,20 +228,27 @@ private fun DailyChartCard(i: Insights) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val missedColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f)
     val trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-    val max = i.days.maxOf { it.doneMinutes + it.missedMinutes }.coerceAtLeast(60)
+    val singleDay = i.days.size == 1
+    // One day: a bar per hour. Longer ranges: a bar per day.
+    val bars: List<Pair<Int, Int>> = if (singleDay) {
+        (0 until 24).map { i.byHour[it] to i.missedByHour[it] }
+    } else {
+        i.days.map { it.doneMinutes to it.missedMinutes }
+    }
+    val max = bars.maxOf { it.first + it.second }.coerceAtLeast(if (singleDay) 30 else 60)
     val summary = stringResource(R.string.chart_daily_cd, durationText(i.doneMinutes), durationText(i.missedMinutes))
-    ChartCard(stringResource(R.string.chart_daily_title)) {
+    ChartCard(stringResource(if (singleDay) R.string.chart_hourly_title else R.string.chart_daily_title)) {
         Canvas(Modifier.fillMaxWidth().height(140.dp).semantics { contentDescription = summary }) {
-            val n = i.days.size
+            val n = bars.size
             val slot = size.width / n
             val barWidth = (slot * if (n <= 7) 0.5f else 0.7f).coerceAtLeast(2f)
             val radius = CornerRadius(barWidth / 2, barWidth / 2)
             drawLine(trackColor, Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = 1.dp.toPx())
-            i.days.forEachIndexed { index, d ->
+            bars.forEachIndexed { index, (done, missed) ->
                 val pos = if (rtl) n - 1 - index else index
                 val x = pos * slot + (slot - barWidth) / 2
-                val doneH = size.height * d.doneMinutes / max
-                val missedH = size.height * d.missedMinutes / max
+                val doneH = size.height * done / max
+                val missedH = size.height * missed / max
                 if (missedH > 0) {
                     drawRoundRect(missedColor, Offset(x, size.height - doneH - missedH), Size(barWidth, missedH), radius)
                 }
@@ -225,20 +263,26 @@ private fun DailyChartCard(i: Insights) {
             }
         }
         Row(Modifier.fillMaxWidth()) {
-            if (i.days.size <= 7) {
-                i.days.forEach { d ->
+            val labelStyle = MaterialTheme.typography.labelSmall
+            val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+            when {
+                singleDay -> listOf(0, 6, 12, 18).forEach { h ->
+                    Text(clock(h * 60), style = labelStyle, color = labelColor, modifier = Modifier.weight(1f))
+                }
+                i.days.size <= 7 -> i.days.forEach { d ->
                     Text(
                         dayShortName(d.date.dayOfWeek, locale),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = labelStyle,
+                        color = labelColor,
                         modifier = Modifier.weight(1f),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
                 }
-            } else {
-                Text(formatDate(i.days.first().date, locale, "d MMM"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.weight(1f))
-                Text(formatDate(i.days.last().date, locale, "d MMM"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else -> {
+                    Text(formatDate(i.days.first().date, locale, "d MMM"), style = labelStyle, color = labelColor)
+                    Spacer(Modifier.weight(1f))
+                    Text(formatDate(i.days.last().date, locale, "d MMM"), style = labelStyle, color = labelColor)
+                }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -471,5 +515,69 @@ private fun PhoneAppsCard(phone: PhoneInsightsUi) {
                 )
             }
         }
+    }
+}
+
+// ---------------------------------------------------------------------------- range
+@Composable
+private fun RangeLabel(range: com.abdelrahmanashraf.horizonplan.domain.insights.InsightsRange, onEdit: () -> Unit) {
+    val locale = currentLocale()
+    val text = if (range.days == 1) {
+        formatDate(range.from, locale, "EEEE d MMM yyyy")
+    } else {
+        stringResource(R.string.insights_range, formatDate(range.from, locale, "d MMM yyyy"), formatDate(range.to, locale, "d MMM yyyy"))
+    }
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClick = onEdit).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.DateRange, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.insights_change), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RangePickerDialog(
+    initial: com.abdelrahmanashraf.horizonplan.domain.insights.InsightsRange,
+    today: java.time.LocalDate,
+    onDismiss: () -> Unit,
+    onConfirm: (java.time.LocalDate, java.time.LocalDate) -> Unit,
+) {
+    fun millis(d: java.time.LocalDate) = d.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+    fun date(m: Long) = java.time.Instant.ofEpochMilli(m).atZone(java.time.ZoneOffset.UTC).toLocalDate()
+    val todayMillis = millis(today)
+    val state = androidx.compose.material3.rememberDateRangePickerState(
+        initialSelectedStartDateMillis = millis(initial.from),
+        initialSelectedEndDateMillis = millis(initial.to),
+        yearRange = (today.year - 5)..today.year,
+        selectableDates = object : androidx.compose.material3.SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= todayMillis
+            override fun isSelectableYear(year: Int) = year <= today.year
+        },
+    )
+    val start = state.selectedStartDateMillis
+    androidx.compose.material3.DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            androidx.compose.material3.TextButton(
+                enabled = start != null,
+                onClick = { start?.let { onConfirm(date(it), date(state.selectedEndDateMillis ?: it)) } },
+            ) { com.abdelrahmanashraf.horizonplan.ui.common.FitText(stringResource(R.string.insights_apply)) }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) {
+                com.abdelrahmanashraf.horizonplan.ui.common.FitText(stringResource(R.string.cancel))
+            }
+        },
+    ) {
+        androidx.compose.material3.DateRangePicker(
+            state = state,
+            title = { Text(stringResource(R.string.insights_pick_range), modifier = Modifier.padding(start = 24.dp, top = 16.dp)) },
+            showModeToggle = true,
+            modifier = Modifier.weight(1f),
+        )
     }
 }

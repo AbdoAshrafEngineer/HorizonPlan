@@ -143,9 +143,17 @@ object PhoneUsageCalculator {
         today: LocalDate,
         days: Int,
         goalMinutes: Int,
+    ): PhonePeriod = period(sessions, blocks, today.minusDays(days - 1L), today, goalMinutes)
+
+    fun period(
+        sessions: List<PhoneSession>,
+        blocks: List<ScheduledBlock>,
+        fromDate: LocalDate,
+        toDate: LocalDate,
+        goalMinutes: Int,
     ): PhonePeriod {
-        val from = today.minusDays(days - 1L).toEpochDay()
-        val inPeriod = sessions.filter { it.epochDay in from..today.toEpochDay() }
+        val from = fromDate.toEpochDay()
+        val inPeriod = sessions.filter { it.epochDay in from..toDate.toEpochDay() }
         val byDay = inPeriod.groupBy { it.epochDay }.mapValues { (_, l) -> merged(l).sumOf { it.second - it.first } }
         val hours = IntArray(24)
         inPeriod.groupBy { it.epochDay }.values.forEach { l ->
@@ -158,7 +166,7 @@ object PhoneUsageCalculator {
                 }
             }
         }
-        val work = blocks.filter { it.type != BlockType.BREAK && it.status != BlockStatus.PLANNED && it.epochDay >= from }
+        val work = blocks.filter { it.type != BlockType.BREAK && it.status != BlockStatus.PLANNED && it.epochDay in from..toDate.toEpochDay() }
         val total = byDay.values.sum()
         return PhonePeriod(
             totalMinutes = total,

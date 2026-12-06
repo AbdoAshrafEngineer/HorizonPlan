@@ -103,4 +103,44 @@ class InsightsCalculatorTest {
         assertEquals(45, i.learningMinutes)
         assertEquals(90, InsightsCalculator.compute(blocks, today, InsightsPeriod.QUARTER).days.size)
     }
+
+    @Test
+    fun `one day shows hours, and the trend compares with yesterday`() {
+        val blocks = listOf(
+            block(0, 60, BlockStatus.DONE, start = 9 * 60),
+            block(0, 30, BlockStatus.MISSED, start = 14 * 60),
+            block(1, 30, BlockStatus.DONE),
+        )
+        val i = InsightsCalculator.compute(blocks, today, InsightsPeriod.DAY)
+        assertEquals(1, i.days.size)
+        assertEquals(60, i.byHour[9])
+        assertEquals(30, i.missedByHour[14])
+        assertEquals(100, i.trendPercent)
+        assertEquals(2, i.currentStreak)
+    }
+
+    @Test
+    fun `custom range covers exactly the picked days and keeps today's streak`() {
+        val blocks = (0..20).map { block(it, 30, BlockStatus.DONE) }
+        val range = InsightsRange.custom(today.minusDays(14), today.minusDays(10), today)
+        val i = InsightsCalculator.compute(blocks, range, today)
+        assertEquals(5, i.days.size)
+        assertEquals(today.minusDays(14), i.days.first().date)
+        assertEquals(150, i.doneMinutes)
+        assertEquals(21, i.currentStreak)
+        assertEquals(0, i.trendPercent)   // the 5 days before had the same work
+    }
+
+    @Test
+    fun `custom ranges are ordered, never in the future and capped`() {
+        val swapped = InsightsRange.custom(today, today.minusDays(3), today)
+        assertEquals(today.minusDays(3), swapped.from)
+        assertEquals(today, swapped.to)
+        val future = InsightsRange.custom(today.plusDays(2), today.plusDays(9), today)
+        assertEquals(today, future.to)
+        assertEquals(1, future.days)
+        val huge = InsightsRange.custom(today.minusYears(3), today, today)
+        assertEquals(InsightsRange.MAX_DAYS, huge.days)
+        assertEquals(1, InsightsRange.of(InsightsPeriod.DAY, today).days)
+    }
 }

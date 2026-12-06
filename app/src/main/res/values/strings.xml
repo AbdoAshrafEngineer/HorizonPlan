@@ -337,4 +337,11 @@
     <string name="phone_show_all">Show all %1$d apps</string>
     <string name="phone_show_less">Show less</string>
     <string name="history_phone">phone %1$s</string>
+    <string name="insights_today">Today</string>
+    <string name="insights_custom">Custom</string>
+    <string name="insights_range">%1$s – %2$s</string>
+    <string name="insights_change">Change</string>
+    <string name="insights_apply">Apply</string>
+    <string name="insights_pick_range">Pick dates</string>
+    <string name="chart_hourly_title">Focus by hour</string>
 </resources>

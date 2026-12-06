@@ -328,4 +328,11 @@
     <string name="phone_show_all">عرض كل الـ %1$d تطبيق</string>
     <string name="phone_show_less">عرض أقل</string>
     <string name="history_phone">موبايل %1$s</string>
+    <string name="insights_today">اليوم</string>
+    <string name="insights_custom">مخصص</string>
+    <string name="insights_range">%1$s – %2$s</string>
+    <string name="insights_change">تغيير</string>
+    <string name="insights_apply">تطبيق</string>
+    <string name="insights_pick_range">اختار التواريخ</string>
+    <string name="chart_hourly_title">التركيز بالساعة</string>
 </resources>
