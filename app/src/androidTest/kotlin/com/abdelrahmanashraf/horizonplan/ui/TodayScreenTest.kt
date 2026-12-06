@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.abdelrahmanashraf.horizonplan.domain.model.BlockType
 import com.abdelrahmanashraf.horizonplan.domain.model.Category
@@ -42,7 +43,8 @@ class TodayScreenTest {
             }
         }
         compose.onNodeWithTag("focus_card").assertIsDisplayed()
-        compose.onNodeWithTag("block_42").performClick()
+        // The timeline scrolls; on small screens the block can start below the fold.
+        compose.onNodeWithTag("block_42").performScrollTo().performClick()
         assertEquals(42L, clicked?.id)
         compose.onNodeWithTag("reoptimize").performClick()
         assertTrue(reoptimized)

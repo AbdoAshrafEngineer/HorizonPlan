@@ -72,6 +72,13 @@ android {
         generateLocaleConfig = true
     }
 
+    lint {
+        // Print every issue in the CI log; errors fail the build.
+        textReport = true
+        textOutput = file("stdout")
+        abortOnError = true
+    }
+
     testOptions {
         unitTests.isReturnDefaultValues = true
     }

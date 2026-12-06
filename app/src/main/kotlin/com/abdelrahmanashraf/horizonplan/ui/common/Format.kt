@@ -36,7 +36,7 @@ import java.util.Locale
 /** Current UI locale (follows the per-app language). */
 @Composable
 @ReadOnlyComposable
-fun currentLocale(): Locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+fun currentLocale(): Locale = LocalConfiguration.current.locales[0] ?: Locale.ROOT
 
 /** Localised short time, with native digits (e.g. Arabic-Indic for ar). */
 fun formatClock(minuteOfDay: Int, locale: Locale): String {
