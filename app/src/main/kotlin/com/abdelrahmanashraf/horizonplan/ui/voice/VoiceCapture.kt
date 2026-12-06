@@ -222,9 +222,10 @@ fun VoiceMicButton(viewModel: VoiceViewModel = hiltViewModel()) {
 @Composable
 private fun SpokenLanguage(arabic: Boolean, content: @Composable () -> Unit) {
     val base = LocalContext.current
+    val current = LocalConfiguration.current  // configuration-aware (dark mode, rotation, font size)
     val locale = if (arabic) Locale.forLanguageTag("ar") else Locale.ENGLISH
-    val config = remember(arabic) { Configuration(base.resources.configuration).apply { setLocale(locale) } }
-    val localized = remember(arabic) { base.createConfigurationContext(config) }
+    val config = remember(arabic, current) { Configuration(current).apply { setLocale(locale) } }
+    val localized = remember(config) { base.createConfigurationContext(config) }
     CompositionLocalProvider(
         LocalContext provides localized,
         LocalResources provides localized.resources,
