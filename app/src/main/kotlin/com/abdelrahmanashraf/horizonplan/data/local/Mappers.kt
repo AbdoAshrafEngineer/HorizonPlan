@@ -14,14 +14,14 @@ fun TaskEntity.toDomain() = Task(
     id = id, title = title, durationMinutes = durationMinutes, remainingMinutes = remainingMinutes,
     deadlineEpochDay = deadlineEpochDay, priority = priority, cognitiveLoad = cognitiveLoad, category = category,
     isCompleted = isCompleted, isPinned = isPinned, pinnedStartMinute = pinnedStartMinute,
-    pinnedEpochDay = pinnedEpochDay, createdAtMillis = createdAtMillis, allowSplit = allowSplit,
+    pinnedEpochDay = pinnedEpochDay, createdAtMillis = createdAtMillis, allowSplit = allowSplit, voiceNote = voiceNote,
 )
 
 fun Task.toEntity() = TaskEntity(
     id = id, title = title, durationMinutes = durationMinutes, remainingMinutes = remainingMinutes,
     deadlineEpochDay = deadlineEpochDay, priority = priority, cognitiveLoad = cognitiveLoad, category = category,
     isCompleted = isCompleted, isPinned = isPinned, pinnedStartMinute = pinnedStartMinute,
-    pinnedEpochDay = pinnedEpochDay, createdAtMillis = createdAtMillis, allowSplit = allowSplit,
+    pinnedEpochDay = pinnedEpochDay, createdAtMillis = createdAtMillis, allowSplit = allowSplit, voiceNote = voiceNote,
 )
 
 fun AnchorEntity.toDomain() = Anchor(id, title, kind, startMinute, endMinute, dayMask, specificEpochDay, isActive)

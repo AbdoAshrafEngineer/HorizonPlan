@@ -98,6 +98,14 @@ fun TaskEditorSheet(
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth().testTag("task_title"),
             )
+            draft.voiceNote?.takeIf { it.isNotBlank() }?.let { said ->
+                Text(
+                    stringResource(R.string.voice_you_said, said),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp).testTag("task_voice_note"),
+                )
+            }
 
             FieldLabel(stringResource(R.string.task_duration))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -114,6 +114,7 @@ fun TodayRoute(onOpenInsights: () -> Unit = {}, viewModel: TodayViewModel = hilt
             onOpenInsights = onOpenInsights,
             onAllowUsageAccess = { com.abdelrahmanashraf.horizonplan.ui.common.openUsageAccessSettings(context) },
         ),
+        voiceButton = { com.abdelrahmanashraf.horizonplan.ui.voice.VoiceMicButton() },
     )
 }
 
@@ -157,7 +158,12 @@ private fun focusOf(state: TodayUiState): DayFocus {
 }
 
 @Composable
-fun TodayScreen(state: TodayUiState, actions: TodayActions) {
+fun TodayScreen(
+    state: TodayUiState,
+    actions: TodayActions,
+    /** Hold-to-talk mic (kept as a slot so the screen stays testable without Hilt). */
+    voiceButton: @Composable () -> Unit = {},
+) {
     val snackbar = remember { SnackbarHostState() }
     val resources = androidx.compose.ui.platform.LocalResources.current
     LaunchedEffect(state.message) {
@@ -194,8 +200,9 @@ fun TodayScreen(state: TodayUiState, actions: TodayActions) {
             )
         },
         floatingActionButton = {
-            if (hasWork) {
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                voiceButton()
+                if (hasWork) {
                     SmallFloatingActionButton(onClick = actions.onQuickWindow, modifier = Modifier.testTag("quick_window")) {
                         Icon(Icons.Outlined.Bolt, contentDescription = stringResource(R.string.quick_window_cd))
                     }

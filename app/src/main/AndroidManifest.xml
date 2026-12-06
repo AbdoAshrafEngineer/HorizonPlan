@@ -10,8 +10,15 @@
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
 
+    <!-- Add tasks by voice (hold-to-talk). Audio is never stored. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
     <!-- Lets usage stats show real app names for apps that have a launcher icon (no QUERY_ALL_PACKAGES). -->
     <queries>
+        <!-- Required on Android 11+ to find the phone's speech recognizer. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

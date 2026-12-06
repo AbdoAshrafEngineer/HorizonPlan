@@ -45,6 +45,13 @@ interface PhoneUsageDao {
     }
 }
 
+/** v3 -> v4: transcript of tasks added by voice. */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `tasks` ADD COLUMN `voiceNote` TEXT")
+    }
+}
+
 /** v2 -> v3: per-task "can be split" flag (existing tasks may be split). */
 val MIGRATION_2_3 = object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {

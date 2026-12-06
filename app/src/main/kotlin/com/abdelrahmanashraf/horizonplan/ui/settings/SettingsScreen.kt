@@ -222,6 +222,8 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            item { SectionTitle(stringResource(R.string.voice_section)) }
+            item { com.abdelrahmanashraf.horizonplan.ui.voice.VoiceSettingsSection() }
             item { SectionTitle(stringResource(R.string.phone_section_title)) }
             item {
                 val access by viewModel.phoneAccess.collectAsStateWithLifecycle()

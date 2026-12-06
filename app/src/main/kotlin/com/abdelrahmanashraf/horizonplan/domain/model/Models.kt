@@ -35,6 +35,8 @@ data class Task(
     val createdAtMillis: Long = 0,
     /** The planner may split this task into pieces to use free gaps (e.g. 40 min now + 50 min later). */
     val allowSplit: Boolean = true,
+    /** What you said when this task was added by voice ("You said" in the editor). */
+    val voiceNote: String? = null,
 )
 
 enum class AnchorKind { WORK, SLEEP, MEAL, MEETING, COMMUTE, OTHER, PRAYER }

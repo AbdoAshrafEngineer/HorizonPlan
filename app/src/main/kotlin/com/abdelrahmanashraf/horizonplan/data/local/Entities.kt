@@ -28,6 +28,8 @@ data class TaskEntity(
     val createdAtMillis: Long,
     /** v3: may the planner split this task to fill free gaps. */
     @androidx.room.ColumnInfo(defaultValue = "1") val allowSplit: Boolean = true,
+    /** v4: transcript when the task was added by voice. */
+    val voiceNote: String? = null,
 )
 
 @Entity(tableName = "anchors")
