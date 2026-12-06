@@ -78,7 +78,7 @@ class WeekViewModel @Inject constructor(
 
     private val data = combine(
         schedule.observeRange(today, today.plusDays(HORIZON_DAYS - 1L)),
-        anchors.observeAnchors(),
+        anchors.observePlanningAnchors(),
         learning.observeGoals(),
         settings.settings,
     ) { blocks, anchorList, goals, userSettings -> buildState(blocks, anchorList, goals, userSettings) }

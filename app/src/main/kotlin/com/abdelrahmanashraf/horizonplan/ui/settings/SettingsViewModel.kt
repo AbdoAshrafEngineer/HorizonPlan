@@ -67,6 +67,8 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun setUseCalendar(on: Boolean) = persistAndReplan { settingsRepository.setUseCalendar(on) }
+
     fun setPhone(phone: com.abdelrahmanashraf.horizonplan.domain.phone.PhoneSettings) = viewModelScope.launch {
         settingsRepository.setPhone(phone)
         phoneAccess.value = phoneUsage.hasAccess()

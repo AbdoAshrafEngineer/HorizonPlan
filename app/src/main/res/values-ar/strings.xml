@@ -465,4 +465,28 @@
     <string name="voice_bar_hint">مهام، أوقات ثابتة، دروس أو إعدادات</string>
     <string name="voice_offline_how">نزّله مرة واحدة والصوت هيشتغل من غير نت. في الموبايلات القديمة: تطبيق Google ← الإعدادات ← الصوت ← التعرّف على الكلام بلا إنترنت.</string>
     <string name="voice_offline_download">نزّل الصوت بدون نت</string>
+    <string name="calendar_section">التقويم والتنبيهات</string>
+    <string name="calendar_use">استخدم تقويم الموبايل</string>
+    <string name="calendar_use_hint">المواعيد بتبقى أوقات ثابتة والخطة بتشتغل حواليها. قراءة بس. مواعيد اليوم الكامل و\"المتاح\" مش بتتحسب.</string>
+    <string name="alerts_title">التنبيهات</string>
+    <string name="alerts_hint">هننبهك لو ميعاد تسليم في خطر، ولو شغل فاتك اتنقل.</string>
+    <string name="alerts_allow">اسمح بالتنبيهات</string>
+    <string name="alert_channel">تنبيهات الخطة</string>
+    <string name="alert_risk_title">ميعاد تسليم في خطر</string>
+    <string name="alert_risk_body">مفيش وقت فاضي كفاية قبل الميعاد: %1$s. افتح الخطة وفضّي وقت أو أجّل الميعاد.</string>
+    <string name="alert_replanned_title">خطة النهارده اتعدلت</string>
+    <string name="alert_clash_body">ميعاد في التقويم اتعارض مع خطتك، فرتبنا النهارده من جديد.</string>
+    <string name="alert_next">اللي بعده: %1$s الساعة %2$s</string>
+    <string name="widget_today">النهارده</string>
+    <string name="widget_empty">خلصت النهارده 🎉</string>
+    <string name="widget_now">دلوقتي</string>
+    <string name="widget_description">الباقي من النهارده</string>
+    <plurals name="alert_missed_body">
+        <item quantity="zero">مفيش شغل فاتك.</item>
+        <item quantity="one">فاتتك مهمة واحدة واتنقلت لوقت فاضي.</item>
+        <item quantity="two">فاتتك مهمتين واتنقلوا لوقت فاضي.</item>
+        <item quantity="few">فاتتك %d مهام واتنقلت لوقت فاضي.</item>
+        <item quantity="many">فاتتك %d مهمة واتنقلت لوقت فاضي.</item>
+        <item quantity="other">فاتتك %d مهمة واتنقلت لوقت فاضي.</item>
+    </plurals>
 </resources>

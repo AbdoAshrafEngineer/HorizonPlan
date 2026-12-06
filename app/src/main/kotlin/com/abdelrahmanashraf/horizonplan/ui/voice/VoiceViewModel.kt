@@ -168,7 +168,7 @@ class VoiceViewModel @Inject constructor(
                 return@launch
             }
             val open = tasks.observeTasks().first()
-            val anchorList = anchors.observeAnchors().first()
+            val anchorList = anchors.observePlanningAnchors().first()
             val drafts = items.mapIndexed { i, item -> draftOf(i, item, open, anchorList, settings) }
             if (drafts.all { confident(it) }) save(drafts) else _ui.value = VoiceUi.Review(text, drafts)
         }

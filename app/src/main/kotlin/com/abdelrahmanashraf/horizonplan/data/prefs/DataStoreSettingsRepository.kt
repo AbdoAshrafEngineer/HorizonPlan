@@ -49,6 +49,7 @@ class DataStoreSettingsRepository @Inject constructor(
         val PHONE_CHECK = booleanPreferencesKey("phone_check_plan")
         val PHONE_RECLAIM = booleanPreferencesKey("phone_reclaim")
         val PRAYER = stringPreferencesKey("prayer_settings")
+        val USE_CALENDAR = booleanPreferencesKey("use_calendar")
     }
 
     override val settings: Flow<UserSettings> = dataStore.data
@@ -56,6 +57,10 @@ class DataStoreSettingsRepository @Inject constructor(
         .map(::toSettings)
 
     override suspend fun current(): UserSettings = settings.first()
+
+    override suspend fun setUseCalendar(on: Boolean) {
+        dataStore.edit { it[Keys.USE_CALENDAR] = on }
+    }
 
     override suspend fun setEnergyPreset(preset: EnergyPreset) {
         dataStore.edit { it[Keys.PRESET] = preset.name }
@@ -170,6 +175,7 @@ class DataStoreSettingsRepository @Inject constructor(
             isOnboarded = p[Keys.ONBOARDED] ?: false,
             isDemoRemoved = p[Keys.DEMO_REMOVED] ?: false,
             prayer = p[Keys.PRAYER]?.let(PrayerSettingsCodec::decode) ?: PrayerSettings(),
+            useCalendar = p[Keys.USE_CALENDAR] ?: false,
         )
     }
 }

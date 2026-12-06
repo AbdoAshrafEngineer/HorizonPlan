@@ -474,4 +474,24 @@
     <string name="voice_bar_hint">Tasks, fixed times, lessons or settings</string>
     <string name="voice_offline_how">Download it once and voice works with no internet. On older phones: Google app → Settings → Voice → Offline speech recognition.</string>
     <string name="voice_offline_download">Download offline voice</string>
+    <string name="calendar_section">Calendar &amp; alerts</string>
+    <string name="calendar_use">Use my phone calendar</string>
+    <string name="calendar_use_hint">Events become fixed blocks the plan works around. Read-only. All-day and \"free\" events are ignored.</string>
+    <string name="alerts_title">Alerts</string>
+    <string name="alerts_hint">We tell you when a deadline is at risk, and when missed work was moved.</string>
+    <string name="alerts_allow">Allow alerts</string>
+    <string name="alert_channel">Plan alerts</string>
+    <string name="alert_risk_title">Deadline at risk</string>
+    <string name="alert_risk_body">Not enough free time before the deadline: %1$s. Open the plan to free time or move the deadline.</string>
+    <string name="alert_replanned_title">Today was replanned</string>
+    <string name="alert_clash_body">A calendar event clashed with your plan, so today was rearranged.</string>
+    <string name="alert_next">Next: %1$s at %2$s</string>
+    <string name="widget_today">Today</string>
+    <string name="widget_empty">Nothing left today 🎉</string>
+    <string name="widget_now">Now</string>
+    <string name="widget_description">What\'s left of today</string>
+    <plurals name="alert_missed_body">
+        <item quantity="one">%d block was missed and moved to free time.</item>
+        <item quantity="other">%d blocks were missed and moved to free time.</item>
+    </plurals>
 </resources>

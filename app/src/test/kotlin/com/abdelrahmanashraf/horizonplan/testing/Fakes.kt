@@ -152,6 +152,7 @@ class FakeSettingsRepository(initial: UserSettings = UserSettings(isSeeded = tru
     override suspend fun restartOnboarding() = state.update { it.copy(isOnboarded = false) }
     override suspend fun markDemoRemoved() = state.update { it.copy(isDemoRemoved = true) }
     override suspend fun setPrayer(settings: com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerSettings) = state.update { it.copy(prayer = settings) }
+    override suspend fun setUseCalendar(on: Boolean) = state.update { it.copy(useCalendar = on) }
 }
 
 class FakeTaskRepository : TaskRepository {
@@ -181,6 +182,7 @@ class FakeLearningRepository : LearningRepository {
 class FakeAnchorRepository(initial: List<Anchor> = emptyList()) : AnchorRepository {
     val anchors = MutableStateFlow(initial)
     override fun observeAnchors(): Flow<List<Anchor>> = anchors
+    override fun observePlanningAnchors(): Flow<List<Anchor>> = anchors
     override suspend fun save(anchor: Anchor): Long {
         val id = if (anchor.id == 0L) (anchors.value.maxOfOrNull { it.id } ?: 0) + 1 else anchor.id
         anchors.update { list -> list.filterNot { it.id == id } + anchor.copy(id = id) }

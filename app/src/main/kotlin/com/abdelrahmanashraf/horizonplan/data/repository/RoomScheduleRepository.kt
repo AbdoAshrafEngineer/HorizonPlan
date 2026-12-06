@@ -50,6 +50,7 @@ class RoomScheduleRepository @Inject constructor(
     private val anchorDao: AnchorDao,
     private val settingsRepository: SettingsRepository,
     private val coordinator: PlanningCoordinator,
+    private val calendar: com.abdelrahmanashraf.horizonplan.data.calendar.CalendarAnchorSource,
     private val time: TimeProvider,
     @param:IoDispatcher private val io: CoroutineDispatcher,
     @param:DefaultDispatcher private val default: CoroutineDispatcher,
@@ -193,6 +194,7 @@ class RoomScheduleRepository @Inject constructor(
     }
 
     private suspend fun snapshot(): HorizonSnapshot = withContext(io) {
+        val events = calendar.current()
         val today = time.today()
         val from = today.toEpochDay()
         val settings = settingsRepository.current()
@@ -202,7 +204,7 @@ class RoomScheduleRepository @Inject constructor(
             tasks = taskDao.getAll().map { it.toDomain() },
             goals = learningDao.getGoals().map { it.toDomain() },
             anchors = anchorDao.getAll().map { it.toDomain() } +
-                PrayerAnchors.forRange(settings.prayer, today.minusDays(1), HORIZON_DAYS + 1),
+                PrayerAnchors.forRange(settings.prayer, today.minusDays(1), HORIZON_DAYS + 1) + events,
             blocks = scheduleDao.getRange(from, from + HORIZON_DAYS - 1).map { it.toDomain() },
             settings = settings,
         )

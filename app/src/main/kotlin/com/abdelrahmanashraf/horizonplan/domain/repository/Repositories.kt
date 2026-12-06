@@ -29,6 +29,8 @@ interface LearningRepository {
 
 interface AnchorRepository {
     fun observeAnchors(): Flow<List<Anchor>>
+    /** What planning must avoid: your anchors plus phone-calendar events when that is on. */
+    fun observePlanningAnchors(): Flow<List<Anchor>>
     suspend fun save(anchor: Anchor): Long
     suspend fun delete(anchorId: Long)
 }
@@ -58,6 +60,7 @@ interface SettingsRepository {
     suspend fun setThemeMode(mode: com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode)
     suspend fun setPhone(phone: com.abdelrahmanashraf.horizonplan.domain.phone.PhoneSettings)
     suspend fun setSplitMinPiece(minutes: Int)
+    suspend fun setUseCalendar(on: Boolean)
     suspend fun markSeeded()
     suspend fun markOnboarded()
     /** Shows the setup guide again (Settings → Setup guide). */

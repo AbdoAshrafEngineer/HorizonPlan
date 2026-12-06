@@ -71,4 +71,11 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         const val TAG = "HorizonPlan"
     }
+
+    override fun onStop() {
+        super.onStop()
+        // Whatever changed in the app shows on the home-screen widget right away.
+        com.abdelrahmanashraf.horizonplan.ui.widget.TodayWidget.refreshAsync(this)
+    }
+
 }

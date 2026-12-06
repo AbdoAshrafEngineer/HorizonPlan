@@ -105,7 +105,7 @@ class TodayViewModel @Inject constructor(
     val uiState: StateFlow<TodayUiState> = combine(
         clock,
         dayBlocks,
-        anchors.observeAnchors(),
+        anchors.observePlanningAnchors(),
         settingsWithPhone,
         local,
     ) { (date, now), blocks, anchorList, (userSettings, sessions), l ->

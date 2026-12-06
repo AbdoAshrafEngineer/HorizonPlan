@@ -113,10 +113,14 @@ class RoomLearningRepository @Inject constructor(
 @Singleton
 class RoomAnchorRepository @Inject constructor(
     private val anchorDao: AnchorDao,
+    private val calendar: com.abdelrahmanashraf.horizonplan.data.calendar.CalendarAnchorSource,
     @param:IoDispatcher private val io: CoroutineDispatcher,
 ) : AnchorRepository {
 
     override fun observeAnchors(): Flow<List<Anchor>> = anchorDao.observeAll().map { list -> list.map { it.toDomain() } }
+
+    override fun observePlanningAnchors(): Flow<List<Anchor>> =
+        kotlinx.coroutines.flow.combine(observeAnchors(), calendar.observe()) { mine, events -> mine + events }
 
     override suspend fun save(anchor: Anchor): Long = withContext(io) {
         val id = anchorDao.upsert(anchor.toEntity())

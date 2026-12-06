@@ -195,6 +195,8 @@ data class UserSettings(
     val isOnboarded: Boolean = false,
     val isDemoRemoved: Boolean = false,
     val prayer: com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerSettings = com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerSettings(),
+    /** Read the phone's calendar events as fixed blocks (read-only, never written back). */
+    val useCalendar: Boolean = false,
 )
 
 enum class DeferStatus { DEFERRED, DEADLINE_CONFLICT }

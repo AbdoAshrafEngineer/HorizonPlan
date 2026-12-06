@@ -229,6 +229,8 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
                 }
             }
             item { com.abdelrahmanashraf.horizonplan.ui.voice.VoiceSettingsSection() }
+            item { SectionTitle(stringResource(R.string.calendar_section)) }
+            item { CalendarAlertsSection(settings.useCalendar, viewModel::setUseCalendar) }
             item { SectionTitle(stringResource(R.string.phone_section_title)) }
             item {
                 val access by viewModel.phoneAccess.collectAsStateWithLifecycle()

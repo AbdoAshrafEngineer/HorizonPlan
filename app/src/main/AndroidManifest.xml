@@ -12,6 +12,9 @@
 
     <!-- Add tasks by voice (hold-to-talk). Audio is never stored. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Read-only: calendar events become fixed blocks. Nothing is written back. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Lets usage stats show real app names for apps that have a launcher icon (no QUERY_ALL_PACKAGES). -->
     <queries>
@@ -51,6 +54,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".ui.widget.TodayWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_today">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/today_widget_info" />
+        </receiver>
 
         <!-- Persists the per-app language on API < 33 (AppCompatDelegate.setApplicationLocales). -->
         <service
