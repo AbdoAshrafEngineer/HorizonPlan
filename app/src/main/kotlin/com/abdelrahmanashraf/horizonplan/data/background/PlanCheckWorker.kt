@@ -105,6 +105,8 @@ class PlanCheckWorker(context: Context, params: WorkerParameters) : CoroutineWor
         notify(ctx, REPLAN_ID, ctx.getString(R.string.alert_replanned_title), body)
     }
 
+    // POST_NOTIFICATIONS is checked on the first lines below.
+    @android.annotation.SuppressLint("MissingPermission")
     private fun notify(ctx: Context, id: Int, title: String, body: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
