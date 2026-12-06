@@ -157,12 +157,14 @@ class PlanningCoordinatorTest {
     @Test
     fun `split setting and per-task flag decide which items may be split`() {
         coordinator.planWeek(snapshot(listOf(task(1, 60, 0), task(2, 60, 0).copy(allowSplit = false))))
-        val byTitle = engine.lastDayItems.filter { it.pinnedStart < 0 }
+        val byTitle = engine.allDayItems.filter { it.pinnedStart < 0 }
         assertTrue(byTitle.any { it.minPiece == 20 })
         assertTrue(byTitle.any { it.minPiece == 0 })
         val off = snapshot(listOf(task(1, 60, 0))).let { it.copy(settings = it.settings.copy(splitMinPiece = 0)) }
+        engine.allDayItems.clear()
         coordinator.planWeek(off)
-        assertTrue(engine.lastDayItems.all { it.minPiece == 0 })
+        assertTrue(engine.allDayItems.isNotEmpty())
+        assertTrue(engine.allDayItems.all { it.minPiece == 0 })
     }
 
     @Test

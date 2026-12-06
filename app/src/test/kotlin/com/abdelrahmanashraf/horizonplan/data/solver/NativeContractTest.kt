@@ -36,7 +36,7 @@ class NativeContractTest {
     @Test
     fun `decode week result`() {
         val raw = intArrayOf(
-            1, 2, 2, 90, 120, 0, 60, 30, 500, // header
+            NativeContract.VERSION, 2, 2, 90, 120, 0, 60, 30, 500, // header
             0, 0, 0, -1, 2, 1, // items
             60, 60, 0, 0, // days
         )

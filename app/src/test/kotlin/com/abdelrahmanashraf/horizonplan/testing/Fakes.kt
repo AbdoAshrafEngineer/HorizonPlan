@@ -44,6 +44,7 @@ class GreedyFakeEngine : SchedulerEngine {
     var lastWeekConfig: com.abdelrahmanashraf.horizonplan.domain.engine.EngineConfig? = null
     var lastDayConfig: com.abdelrahmanashraf.horizonplan.domain.engine.EngineConfig? = null
     var lastDayItems: List<com.abdelrahmanashraf.horizonplan.domain.engine.DaySolveItem> = emptyList()
+    val allDayItems = mutableListOf<com.abdelrahmanashraf.horizonplan.domain.engine.DaySolveItem>()
 
     override fun solveWeek(request: WeekSolveRequest): WeekSolveResult {
         weekCalls++
@@ -90,6 +91,7 @@ class GreedyFakeEngine : SchedulerEngine {
         dayCalls++
         lastDayConfig = request.config
         lastDayItems = request.items
+        allDayItems += request.items
         val busy = BooleanArray(1440)
         request.blocked.forEach { r -> for (m in r.start until r.end) busy[m] = true }
         request.items.filter { it.pinnedStart >= 0 }.forEach { p ->
