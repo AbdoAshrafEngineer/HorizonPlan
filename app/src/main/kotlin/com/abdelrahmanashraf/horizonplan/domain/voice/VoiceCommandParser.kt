@@ -87,6 +87,15 @@ class VoiceCommandParser(
                 out += it
                 continue
             }
+            // Said it's a task ("مهمه من 5 لـ 9"): the range is its start and length, not a fixed time.
+            if (TASK_WORD.anyIn(n)) {
+                ranges(n).firstOrNull()?.let { r ->
+                    rangedTask(chunk, r, recognizerConfidence)?.let {
+                        out += it
+                        continue
+                    }
+                }
+            }
             val anchors = anchors(chunk)
             if (anchors.isNotEmpty()) {
                 out += anchors
@@ -99,6 +108,32 @@ class VoiceCommandParser(
             out += tasks.parse(chunk, recognizerConfidence).map { VoiceItem.TaskItem(it) }
         }
         return out
+    }
+
+    /** One task for the whole sentence, word for word, starting at the range start and lasting the range. */
+    private fun rangedTask(chunk: String, r: Range, confidence: Float): VoiceItem.TaskItem? {
+        val parsed = tasks.parse(chunk, confidence)
+        val first = parsed.firstOrNull() ?: return null
+        val length = Math.floorMod(r.end - r.start, 24 * 60)
+        if (length == 0) return null
+        val said = parsed.firstOrNull { it.deadlineSaid }
+        val day = said?.deadline ?: if (r.start > tasks.nowMinute) today else today.plusDays(1)
+        val heard = chunk.trim(' ', ',', '،', '.')
+        return VoiceItem.TaskItem(
+            first.copy(
+                title = heard,
+                spoken = heard,
+                core = parsed.joinToString(" ") { it.core }.trim(),
+                durationMinutes = length,
+                durationSaid = true,
+                fixedStartMinute = r.start,
+                deadline = day,
+                deadlineSaid = true,
+                priority = parsed.maxOf { it.priority },
+                prioritySaid = parsed.any { it.prioritySaid },
+                unsure = if (r.explicit) emptySet() else setOf(VoiceField.TIME),
+            ),
+        )
     }
 
     // ------------------------------------------------------------------ text helpers
@@ -199,7 +234,8 @@ class VoiceCommandParser(
 
     private fun ranges(n: String): List<Range> {
         val t = "(\\d{1,2})(?::(\\d{2}))?(?:\\s*و?\\s*(نص|ربع)|\\s+and a half)?(?:\\s+(am|pm|الصبح|صباحا|بالليل|بليل|مساء|مساءا|العصر|الضهر|المغرب|ص|م))?"
-        val re = Regex("(?:from|من|between|بين)\\s+(?:the\\s+)?(?:الساعه\\s+)?$t\\s*(?:to|till|until|and|-|–|ل|لل|الي|لحد|لغايه|و)\\s*(?:الساعه\\s+)?$t")
+        // "الساعه" or "ساعه" (as in "للساعه" = "لل" + "ساعه") may come before each time.
+        val re = Regex("(?:from|من|between|بين)\\s+(?:the\\s+)?(?:(?:ال)?ساعه\\s+)?$t\\s*(?:to|till|until|and|-|–|ل|لل|الي|لحد|لغايه|و)\\s*(?:(?:ال)?ساعه\\s+)?$t")
         return re.findAll(n).mapNotNull { m ->
             val g = m.groupValues
             fun part(h: String, mm: String, frac: String) =
@@ -438,6 +474,7 @@ class VoiceCommandParser(
 
     companion object {
         /** Strong breaks between separate requests ("... وكمان ...", "... and then ..."). */
+        private val TASK_WORD = Regex("(?<=\\s)(مهمه|المهمه|تاسك|التاسك|task|todo)(?=\\s)")
         private val CHUNK_SPLIT = Regex("\\s+(?:و\\s*)?بعدين\\s+|\\s+(?:و\\s*)?كمان\\s+|\\s+and then\\s+|\\s+and also\\s+|\\s+then\\s+|[.!?؟]\\s+|\\n", RegexOption.IGNORE_CASE)
 
         private val COURSE_WORDS = setOf("course", "كورس", "الكورس", "دوره", "الدوره", "class", "كلاس")

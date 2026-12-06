@@ -14,6 +14,7 @@ enum class PrayerWord { FAJR, DHUHR, ASR, MAGHRIB, ISHA }
 enum class VoiceCategory { CODE, STUDY, WRITING, ADMIN, ERRAND }
 
 data class ParsedVoiceTask(
+    /** Exactly what was said for this task, word for word (the user's wish: no rewriting). */
     val title: String,
     /** The words this task came from (kept on the task as "You said"). */
     val spoken: String,
@@ -32,10 +33,12 @@ data class ParsedVoiceTask(
     /** 1 low, 2 medium, 3 high (CognitiveLoad). */
     val load: Int = 2,
     val unsure: Set<VoiceField> = emptySet(),
+    /** The words left after time/date/priority words: only for understanding (category, similar tasks, hints). */
+    val core: String = title,
 ) {
     /** Safe to save without a confirmation tap. */
     val isConfident: Boolean
-        get() = unsure.isEmpty() && durationSaid && deadlineSaid && title.isNotBlank()
+        get() = unsure.isEmpty() && durationSaid && deadlineSaid && core.isNotBlank()
 }
 
 /** What the app has learned from your corrections (all on this phone). */
@@ -58,7 +61,7 @@ data class VoiceMemory(
  */
 class VoiceTaskParser(
     private val today: LocalDate,
-    private val nowMinute: Int,
+    internal val nowMinute: Int,
     private val weekStart: DayOfWeek = DayOfWeek.SATURDAY,
     /** Minute of day of a prayer on a date (works even when prayer blocks are off). */
     private val prayerMinute: (LocalDate, PrayerWord) -> Int? = { _, _ -> null },
@@ -481,13 +484,15 @@ class VoiceTaskParser(
         if (time?.inferred == true) unsure += VoiceField.TIME
         if (prayer != null && prayerMinute(day ?: today, prayer) == null) unsure += VoiceField.DEADLINE
 
-        val hint = memory.titleHints[normalize(title)]
+        val heard = joinHeard(r.map { t[it] }).replace(" ,", ",").trim(' ', ',', '،', '.')
+        val hint = memory.titleHints[normalize(heard)] ?: memory.titleHints[normalize(title)]
         val guessed = guessCategory(title)
         val category = hint?.category ?: guessed ?: memory.usualCategory
         val finalMinutes = minutes ?: hint?.minutes ?: DEFAULT_MINUTES
         return ParsedVoiceTask(
-            title = title,
-            spoken = joinHeard(r.map { t[it] }).replace(" ,", ",").trim(' ', ','),
+            title = heard.ifBlank { title },
+            core = title,
+            spoken = heard,
             durationMinutes = finalMinutes,
             durationSaid = minutes != null || hint?.minutes != null,
             deadline = day ?: today.plusDays(DEFAULT_DEADLINE_DAYS),

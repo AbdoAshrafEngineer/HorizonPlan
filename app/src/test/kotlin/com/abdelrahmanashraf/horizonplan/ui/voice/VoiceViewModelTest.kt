@@ -74,7 +74,7 @@ class VoiceViewModelTest {
         advanceUntilIdle()
         val done = vm.ui.value as VoiceUi.Done
         val task = tasks.tasks.value.single()
-        assertEquals("عايز اخلص البيرول موديول", task.title)
+        assertEquals("عايز اخلص البيرول موديول ساعتين لحد يوم الأحد ومهم", task.title)   // word for word
         assertEquals(120, task.durationMinutes)
         assertEquals(today.plusDays(7).toEpochDay(), task.deadlineEpochDay)
         assertEquals(4, task.priority)
@@ -170,7 +170,7 @@ class VoiceViewModelTest {
         vm.onFinal("Report 2 hours Thursday, and call the bank 15 minutes tomorrow", 1f)
         advanceUntilIdle()
         assertEquals(2, (vm.ui.value as VoiceUi.Done).placements.size)
-        assertEquals(setOf("Report", "call the bank"), tasks.tasks.value.map { it.title }.toSet())
+        assertEquals(setOf("Report 2 hours Thursday", "call the bank 15 minutes tomorrow"), tasks.tasks.value.map { it.title }.toSet())
     }
 
     @Test

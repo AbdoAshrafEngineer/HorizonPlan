@@ -41,7 +41,7 @@ class VoiceTaskParserTest {
         start: Int? = null,
     ) {
         val t = one(text)
-        assertEquals("title: $text", title, t.title)
+        assertEquals("title: $text", title, t.core)
         assertEquals("minutes: $text", minutes, t.durationMinutes)
         assertEquals("deadline: $text", deadline, t.deadline)
         assertEquals("category: $text", category, t.category)
@@ -68,7 +68,7 @@ class VoiceTaskParserTest {
 
     @Test fun s13_beforeMaghrib() {
         val t = one("Deploy the HR module to production before Maghrib")
-        assertEquals("Deploy the HR module to production", t.title)
+        assertEquals("Deploy the HR module to production", t.core)
         assertEquals(PrayerWord.MAGHRIB, t.beforePrayer)
         assertEquals(day(6), t.deadline)
         assertFalse("no duration said", t.isConfident)
@@ -77,7 +77,7 @@ class VoiceTaskParserTest {
 
     @Test fun s14_twoTasksEnglish() {
         val tasks = parser().parse("Report 2 hours Thursday, and call the bank 15 minutes tomorrow")
-        assertEquals(listOf("Report", "call the bank"), tasks.map { it.title })
+        assertEquals(listOf("Report", "call the bank"), tasks.map { it.core })
         assertEquals(listOf(120, 15), tasks.map { it.durationMinutes })
         assertEquals(listOf(day(10), day(7)), tasks.map { it.deadline })
         assertTrue(tasks.all { it.isConfident })
@@ -85,7 +85,7 @@ class VoiceTaskParserTest {
 
     @Test fun s15_twoTasksArabic() {
         val tasks = parser().parse("خلّص الـ ZATCA integration ساعتين لحد الأربع وكمان أكلم العميل نص ساعة بكرة")
-        assertEquals(listOf("خلّص الـ ZATCA integration", "أكلم العميل"), tasks.map { it.title })
+        assertEquals(listOf("خلّص الـ ZATCA integration", "أكلم العميل"), tasks.map { it.core })
         assertEquals(listOf(120, 30), tasks.map { it.durationMinutes })
         assertEquals(listOf(day(9), day(7)), tasks.map { it.deadline })
         assertEquals(VoiceCategory.ADMIN, tasks[1].category)
@@ -93,7 +93,7 @@ class VoiceTaskParserTest {
 
     @Test fun s16_onlyTitle() {
         val t = one("Buy groceries")
-        assertEquals("Buy groceries", t.title)
+        assertEquals("Buy groceries", t.core)
         assertEquals(30, t.durationMinutes)
         assertEquals(day(8), t.deadline)
         assertFalse(t.durationSaid)
@@ -106,7 +106,7 @@ class VoiceTaskParserTest {
 
     @Test fun s18_deepFocusEndOfWeek() {
         val t = one("Prepare the demo for the client meeting, three hours, end of the week, deep focus")
-        assertEquals("Prepare the demo for the client meeting", t.title)
+        assertEquals("Prepare the demo for the client meeting", t.core)
         assertEquals(180, t.durationMinutes)
         assertEquals(day(11), t.deadline)
         assertEquals(3, t.load)
@@ -122,7 +122,7 @@ class VoiceTaskParserTest {
 
     @Test fun s24_noDeadline() {
         val t = one("Fix bugs in the payroll module 2.5 hours")
-        assertEquals("Fix bugs in the payroll module", t.title)
+        assertEquals("Fix bugs in the payroll module", t.core)
         assertEquals(150, t.durationMinutes)
         assertFalse(t.deadlineSaid)
         assertFalse(t.isConfident)
@@ -135,7 +135,7 @@ class VoiceTaskParserTest {
 
     @Test fun s29_fixedTimeNoDuration() {
         val t = one("Dentist appointment at 5:30 pm Thursday")
-        assertEquals("Dentist appointment", t.title)
+        assertEquals("Dentist appointment", t.core)
         assertEquals(17 * 60 + 30, t.fixedStartMinute)
         assertEquals(day(10), t.deadline)
         assertFalse(t.isConfident)
@@ -143,7 +143,7 @@ class VoiceTaskParserTest {
 
     @Test fun s30_afterAsr() {
         val t = one("صيدلية بعد العصر ربع ساعة")
-        assertEquals("صيدلية", t.title)
+        assertEquals("صيدلية", t.core)
         assertEquals(15 * 60 + 15, t.fixedStartMinute)  // Asr 14:42 + 30 min, on the 5-min grid
         assertEquals(day(6), t.deadline)
         assertEquals(VoiceCategory.ERRAND, t.category)
@@ -154,7 +154,7 @@ class VoiceTaskParserTest {
 
     @Test fun s32_beforeFiveIsADeadline() {
         val t = one("خلص الريبورت قبل الساعة 5 ساعتين")
-        assertEquals("خلص الريبورت", t.title)
+        assertEquals("خلص الريبورت", t.core)
         assertEquals(120, t.durationMinutes)
         assertEquals(day(6), t.deadline)
         assertNull("'before 5' is a deadline, not a pinned start", t.fixedStartMinute)
@@ -164,7 +164,7 @@ class VoiceTaskParserTest {
 
     @Test fun s34_easyTask() {
         val t = one("ترتيب الملفات ربع ساعة بكرة سهلة")
-        assertEquals("ترتيب الملفات", t.title)
+        assertEquals("ترتيب الملفات", t.core)
         assertEquals(15, t.durationMinutes)
         assertEquals(1, t.load)
     }
@@ -188,16 +188,32 @@ class VoiceTaskParserTest {
     }
 
     // ------------------------------------------------------------------ exact words
+    @Test fun titleIsTheWholeSentenceAsHeard() {
+        val s = "عايز اخلص البيرول موديول ساعتين لحد يوم الأحد ومهم"
+        val t = one(s)
+        assertEquals(s, t.title)
+        assertEquals("عايز اخلص البيرول موديول", t.core)
+        assertEquals(120, t.durationMinutes)
+        assertEquals(4, t.priority)
+        assertEquals("Call Ahmed at 8 today", one("Call Ahmed at 8 today").title)
+    }
+
+    @Test fun onlyFieldWordsIsNotConfident() {
+        val t = one("ساعة بكرة")
+        assertEquals("ساعة بكرة", t.title)
+        assertFalse(t.isConfident)
+    }
+
     @Test fun titleKeepsGluedPiecesAndSpelling() {
-        assertEquals("upgrade Python3 scripts", one("upgrade Python3 scripts 2 hours").title)
-        assertEquals("راجع التقرير", one("راجع التقرير ساعة ومهم").title)       // "ومهم" moves to priority, nothing left behind
-        assertEquals("ذاكر الإحصاء", one("ذاكر الإحصاء ساعتين بكرة").title)     // hamza and taa marbuta untouched
-        assertEquals("call the bank", one("call the bank 15 min").title)          // no capitalising
+        assertEquals("upgrade Python3 scripts", one("upgrade Python3 scripts 2 hours").core)
+        assertEquals("راجع التقرير", one("راجع التقرير ساعة ومهم").core)       // "ومهم" moves to priority, nothing left behind
+        assertEquals("ذاكر الإحصاء", one("ذاكر الإحصاء ساعتين بكرة").core)     // hamza and taa marbuta untouched
+        assertEquals("call the bank", one("call the bank 15 min").core)          // no capitalising
     }
 
     @Test fun learnedMultiWordFixDoesNotAddWords() {
         val memory = VoiceMemory(wordFixes = mapOf("اودو" to "odoo erp"))
-        assertEquals("حدث اودو", one("حدث اودو ساعة", memory).title)
+        assertEquals("حدث اودو", one("حدث اودو ساعة", memory).core)
     }
 
     // ------------------------------------------------------------------ learning and edges
@@ -207,7 +223,7 @@ class VoiceTaskParserTest {
             titleHints = mapOf("gym" to VoiceMemory.TitleHint(VoiceCategory.ERRAND, 45)),
         )
         // A learned fix helps understanding only; the title is still exactly what was heard.
-        assertEquals("خلص الزكاة report", one("خلص الزكاة report ساعة بكرة", memory).title)
+        assertEquals("خلص الزكاة report", one("خلص الزكاة report ساعة بكرة", memory).core)
         val gym = one("Gym tomorrow", memory)
         assertEquals(45, gym.durationMinutes)
         assertTrue("learned duration counts as said", gym.isConfident)

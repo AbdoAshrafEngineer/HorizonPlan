@@ -22,6 +22,8 @@ object VoiceLearning {
         savedTitle: String,
         category: VoiceCategory,
         minutes: Int,
+        /** What the hint is remembered by; defaults to the saved title. */
+        hintKey: String = savedTitle,
     ): VoiceMemory {
         val fixes = LinkedHashMap(memory.wordFixes)
         val heard = heardTitle.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
@@ -36,7 +38,7 @@ object VoiceLearning {
             }
         }
         val hints = LinkedHashMap(memory.titleHints)
-        val titleKey = VoiceTaskParser.normalize(savedTitle)
+        val titleKey = VoiceTaskParser.normalize(hintKey)
         if (titleKey.isNotBlank()) {
             hints.remove(titleKey)
             hints[titleKey] = VoiceMemory.TitleHint(category, minutes)

@@ -124,17 +124,34 @@ class VoiceCommandParserTest {
     // ------------------------------------------------------------------ tasks still work, mixed requests
     @Test fun tasksAreUnchanged() {
         val t = (items("عايز اخلص البيرول موديول ساعتين لحد يوم الأحد ومهم").single() as VoiceItem.TaskItem).task
-        assertEquals("عايز اخلص البيرول موديول", t.title)
+        assertEquals("عايز اخلص البيرول موديول ساعتين لحد يوم الأحد ومهم", t.title)
+        assertEquals("عايز اخلص البيرول موديول", t.core)
         assertTrue(items("اذاكر الكورس ساعة ونص بكرة").single() is VoiceItem.TaskItem)
         assertTrue(items("Payroll module 2 hours").single() is VoiceItem.TaskItem)
         assertTrue("'Arabic' in a title is not a language change", items("Prepare Arabic invoice template 3 hours tomorrow").single() is VoiceItem.TaskItem)
         assertTrue("'deep focus' on a task is effort, not a style", items("Prepare the demo, three hours, tomorrow, deep focus").single() is VoiceItem.TaskItem)
     }
 
+    @Test fun taskWithRangeKeepsSentenceAndUsesRange() {
+        val s = "مهمه من الساعه 5:00 مساء للساعه 9:00 مساء"
+        val t = (items(s).single() as VoiceItem.TaskItem).task
+        assertEquals(s, t.title)
+        assertEquals(17 * 60, t.fixedStartMinute)
+        assertEquals(240, t.durationMinutes)
+        assertEquals(today, t.deadline)                      // 5 PM is still ahead at 3 PM
+        assertTrue(t.isConfident)
+        val en = (items("task from 6 pm to 7:30 pm review PRs").single() as VoiceItem.TaskItem).task
+        assertEquals(18 * 60, en.fixedStartMinute); assertEquals(90, en.durationMinutes)
+        val early = (items("مهمه من 9 الصبح ل 11 الصبح").single() as VoiceItem.TaskItem).task
+        assertEquals(today.plusDays(1), early.deadline)      // 9 AM already passed: tomorrow
+        // Without a task word, a range is still a fixed time.
+        assertTrue(items("جيم من الساعه 5 مساء للساعه 7 مساء").single() is VoiceItem.AnchorItem)
+    }
+
     @Test fun anchorAndTaskTogether() {
         val list = items("بنام من 12 ل 8 وكمان البيرول موديول ساعتين لحد الأحد")
         assertTrue(list[0] is VoiceItem.AnchorItem)
-        assertEquals("البيرول موديول", (list[1] as VoiceItem.TaskItem).task.title)
+        assertEquals("البيرول موديول", (list[1] as VoiceItem.TaskItem).task.core)
     }
 
     @Test fun exactMinutesAreKept() =

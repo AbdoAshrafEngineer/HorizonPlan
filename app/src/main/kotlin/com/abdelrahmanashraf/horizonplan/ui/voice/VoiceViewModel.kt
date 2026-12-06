@@ -179,7 +179,7 @@ class VoiceViewModel @Inject constructor(
         return when (item) {
             is VoiceItem.TaskItem -> {
                 val p = item.task
-                var draft = VoiceDraft(key = i, parsed = p, similar = VoiceCapturePlanner.similarTask(p.title, open))
+                var draft = VoiceDraft(key = i, parsed = p, similar = VoiceCapturePlanner.similarTask(p.core, open))
                 p.fixedStartMinute?.let { start ->
                     val (moved, avoided) = VoiceCapturePlanner.avoidClash(start, p.durationMinutes, blockedOn(p.deadline, anchorList, settings))
                     if (avoided != null) draft = draft.copy(start = moved, movedFrom = start, avoided = avoided)
@@ -344,7 +344,9 @@ class VoiceViewModel @Inject constructor(
             undo += { tasks.delete(newId) }
             newId
         }
-        memory = VoiceLearning.learn(memory, d.parsed.title, d.title, d.category, d.minutes)
+        // Hints are remembered by the meaningful words, so "gym tomorrow 45 min" teaches "gym".
+        val hintKey = if (d.title.trim() == d.parsed.title.trim()) d.parsed.core.ifBlank { d.title } else d.title
+        memory = VoiceLearning.learn(memory, d.parsed.title, d.title, d.category, d.minutes, hintKey)
         return id
     }
 
