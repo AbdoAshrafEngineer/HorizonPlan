@@ -114,7 +114,6 @@ fun TodayRoute(onOpenInsights: () -> Unit = {}, viewModel: TodayViewModel = hilt
             onOpenInsights = onOpenInsights,
             onAllowUsageAccess = { com.abdelrahmanashraf.horizonplan.ui.common.openUsageAccessSettings(context) },
         ),
-        voiceButton = { com.abdelrahmanashraf.horizonplan.ui.voice.VoiceMicButton() },
     )
 }
 

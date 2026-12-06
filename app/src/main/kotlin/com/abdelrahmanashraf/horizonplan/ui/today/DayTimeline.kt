@@ -101,6 +101,8 @@ fun DayTimeline(
         modifier
             .fillMaxWidth()
             .verticalScroll(scroll)
+            // Room at the end so the last blocks can scroll above the floating buttons.
+            .padding(bottom = 128.dp)
             .height(MinuteHeight * (windowEnd - windowStart))
             .testTag("timeline"),
     ) {

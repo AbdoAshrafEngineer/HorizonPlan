@@ -58,6 +58,7 @@ private enum class TopLevel(
 fun HorizonNavHost(welcomeViewModel: WelcomeViewModel = hiltViewModel()) {
     val showWelcome by welcomeViewModel.showWelcome.collectAsStateWithLifecycle()
     if (showWelcome == true) com.abdelrahmanashraf.horizonplan.ui.voice.SetupGuide(onFinish = welcomeViewModel::dismiss)
+    com.abdelrahmanashraf.horizonplan.ui.voice.VoiceSheetHost()
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val current = backStack?.destination
@@ -80,6 +81,9 @@ fun HorizonNavHost(welcomeViewModel: WelcomeViewModel = hiltViewModel()) {
             }
         },
     ) {
+        // The mic lives in its own bar above the navigation: always visible, never on top of content.
+        androidx.compose.foundation.layout.Column {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
         NavHost(navController = navController, startDestination = TodayDestination) {
             composable<TodayDestination> {
                 TodayRoute(onOpenInsights = {
@@ -94,6 +98,9 @@ fun HorizonNavHost(welcomeViewModel: WelcomeViewModel = hiltViewModel()) {
             composable<BacklogDestination> { BacklogRoute() }
             composable<InsightsDestination> { InsightsRoute() }
             composable<SettingsDestination> { SettingsRoute() }
+        }
+        }
+        com.abdelrahmanashraf.horizonplan.ui.voice.VoiceBar()
         }
     }
 }

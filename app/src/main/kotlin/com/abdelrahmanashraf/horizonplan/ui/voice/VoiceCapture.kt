@@ -119,9 +119,7 @@ import kotlinx.coroutines.delay
 fun VoiceMicButton(viewModel: VoiceViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
-    val ui by viewModel.ui.collectAsStateWithLifecycle()
     val settings by viewModel.voiceSettings.collectAsStateWithLifecycle()
-    var askOnline by rememberSaveable { mutableStateOf(false) }
     var holding by remember { mutableStateOf(false) }
     val currentSettings by rememberUpdatedState(settings)
 
@@ -134,7 +132,7 @@ fun VoiceMicButton(viewModel: VoiceViewModel = hiltViewModel()) {
                 SpeechEvent.OfflineUnavailable -> {
                     if (currentSettings.onlineAllowed == null) {
                         viewModel.dismiss()
-                        askOnline = true
+                        viewModel.askOnline.value = true
                     } else {
                         viewModel.onProblem(VoiceUi.Problem.Kind.OFFLINE_UNAVAILABLE)
                     }
@@ -209,27 +207,50 @@ fun VoiceMicButton(viewModel: VoiceViewModel = hiltViewModel()) {
         Icon(Icons.Outlined.Mic, contentDescription = null, tint = Color.White)
     }
 
+}
+
+/** The one place that shows the voice sheet and the online question, whichever mic was used. */
+@Composable
+fun VoiceSheetHost(viewModel: VoiceViewModel = hiltViewModel()) {
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val askOnline by viewModel.askOnline.collectAsStateWithLifecycle()
     if (askOnline) {
         AlertDialog(
-            onDismissRequest = { askOnline = false },
+            onDismissRequest = { viewModel.askOnline.value = false },
             title = { Text(stringResource(R.string.voice_online_title)) },
             text = { Text(stringResource(R.string.voice_online_text)) },
             confirmButton = {
-                TextButton(onClick = { viewModel.setOnlineAllowed(true); askOnline = false }) { FitText(stringResource(R.string.voice_online_allow)) }
+                TextButton(onClick = { viewModel.setOnlineAllowed(true); viewModel.askOnline.value = false }) { FitText(stringResource(R.string.voice_online_allow)) }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.setOnlineAllowed(false); askOnline = false }) { FitText(stringResource(R.string.voice_online_deny)) }
+                TextButton(onClick = { viewModel.setOnlineAllowed(false); viewModel.askOnline.value = false }) { FitText(stringResource(R.string.voice_online_deny)) }
             },
         )
     }
-
     if (ui != VoiceUi.Idle) {
         val arabic by viewModel.arabic.collectAsStateWithLifecycle()
         SpokenLanguage(arabic) { VoiceSheet(ui, viewModel) }
     }
 }
 
-private const val TAP_MILLIS = 450L
+/** Always-visible bar with the hold-to-talk mic, shown above the bottom navigation on every tab. */
+@Composable
+fun VoiceBar() {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth().testTag("voice_bar")) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            VoiceMicButton()
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f, fill = false)) {
+                Text(stringResource(R.string.voice_bar_title), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.voice_bar_hint), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
 
 /** Shows the sheet in the language you spoke (Arabic speech -> Arabic texts, right-to-left). */
 @Composable

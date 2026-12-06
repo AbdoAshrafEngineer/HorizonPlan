@@ -132,6 +132,9 @@ class VoiceViewModel @Inject constructor(
     val voiceSettings: StateFlow<VoiceSettings> = voice.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, VoiceSettings())
 
+    /** "Use online recognition?" question, asked once. */
+    val askOnline = MutableStateFlow(false)
+
     private var memory = VoiceMemory()
     private var lastTranscript = ""
     private val undo = mutableListOf<suspend () -> Unit>()

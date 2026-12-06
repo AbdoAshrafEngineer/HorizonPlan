@@ -461,4 +461,6 @@
     <string name="guide_5_ex3">break every 90 minutes</string>
     <string name="guide_5_ex4">وضع رمضان شغال</string>
     <string name="voice_hold_hint">خلي صباعك على الميكروفون وانت بتتكلم، وسيبه لما تخلص. وممكن تكتب تحت كمان.</string>
+    <string name="voice_bar_title">اضغط مطولًا على الميكروفون واتكلم</string>
+    <string name="voice_bar_hint">مهام، أوقات ثابتة، دروس أو إعدادات</string>
 </resources>

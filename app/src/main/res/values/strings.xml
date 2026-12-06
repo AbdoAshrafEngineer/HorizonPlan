@@ -470,4 +470,6 @@
     <string name="guide_5_ex3">break every 90 minutes</string>
     <string name="guide_5_ex4">وضع رمضان شغال</string>
     <string name="voice_hold_hint">Keep holding the mic while you talk, then release. You can also type below.</string>
+    <string name="voice_bar_title">Hold the mic and talk</string>
+    <string name="voice_bar_hint">Tasks, fixed times, lessons or settings</string>
 </resources>
