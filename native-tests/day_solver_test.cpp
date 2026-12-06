@@ -3,11 +3,18 @@
 #include <algorithm>
 #include <chrono>
 
+#include "cpsat_solver.h"
 #include "solver.h"
 
 using namespace horizon;
 
 namespace {
+
+#if defined(__SANITIZE_ADDRESS__)
+constexpr long long kSpeedBudgetMicros = 400000;  // ASan/UBSan builds run ~10-20x slower
+#else
+constexpr long long kSpeedBudgetMicros = 20000;
+#endif
 
 DayItem block(int id, int duration, int load, int category = 0, int priority = 3) {
     DayItem it;
@@ -177,9 +184,40 @@ TEST(DaySolver, DeterministicAndFast) {
     const auto t0 = std::chrono::steady_clock::now();
     const DayResult a = solveDay(in, SolverConfig{});
     const auto us = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0).count();
-    const DayResult b = solveDay(in, SolverConfig{});
     expectHardConstraints(in, a);
-    EXPECT_EQ(a.start, b.start);
     std::printf("[ info ] day: 14 items, %d iterations in %lld us\n", a.iterations, static_cast<long long>(us));
-    EXPECT_LT(us, 20000);
+    EXPECT_LT(us, kSpeedBudgetMicros);
+    // Determinism is checked with the time cap out of the way: the 15 ms cap is only a safety
+    // net, and slow (sanitizer) builds can hit it at different iterations.
+    SolverConfig reproducible;
+    reproducible.timeBudgetMicros = 60 * 1000 * 1000;
+    EXPECT_EQ(solveDay(in, reproducible).start, solveDay(in, reproducible).start);
+}
+
+// Regression (user report): with free time now, re-optimizing today must not leave a normal task
+// hours later just because it was planned there earlier or energy is a bit better later.
+TEST(DaySolver, TodayUsesFreeTimeNowInsteadOfLater) {
+    DayInput in;
+    in.energy.assign(24, 5);
+    for (int h = 14; h < 17; ++h) in.energy[h] = 3;  // afternoon dip
+    in.nowMinute = 15 * 60 + 25;
+    in.blocked = {{16 * 60 + 50, 17 * 60 + 25}};    // prayer anchor
+    DayItem workout{1, 30, 3, 2, 3, -1, 17 * 60 + 30};  // planned this morning for 17:30
+    in.items = {workout};
+    for (bool exact : {false, true}) {
+        const DayResult r = exact ? solveDayBest(in, SolverConfig{}, 500, nullptr) : solveDay(in, SolverConfig{});
+        ASSERT_GE(r.start[0], 0);
+        EXPECT_LT(r.start[0], 16 * 60 + 50) << (exact ? "best" : "fast") << " plan left the free time unused";
+    }
+}
+
+TEST(DaySolver, FutureDaysKeepEnergyAlignment) {
+    DayInput in;
+    in.energy.assign(24, 3);
+    for (int h = 9; h < 12; ++h) in.energy[h] = 9;
+    in.nowMinute = 0;  // not today
+    in.items = {DayItem{1, 60, 3, 3, 0, -1, -1}};
+    const DayResult r = solveDay(in, SolverConfig{});
+    EXPECT_GE(r.start[0], 9 * 60);
+    EXPECT_LE(r.start[0] + 60, 12 * 60);
 }

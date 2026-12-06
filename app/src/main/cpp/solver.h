@@ -44,6 +44,23 @@ constexpr int kHighLoad = 3;
 // Week balance: only days with at least this much free time count, with a small scale so
 // that spreading work never outweighs doing it.
 constexpr int kMinBalanceCapacity = 120;
+// Today only: cost per hour of leaving free time unused before a block, relative to the urgency
+// weight. Idle time now is lost for good, so "later today" must earn its place (better energy).
+constexpr double kTodayDelayFactor = 1.5;
+// Today only: moving a block EARLIER into free time is cheap; moving it later keeps full cost.
+constexpr double kEarlierMoveStability = 0.25;
+
+/** Shared day-tier placement terms (fast solver, exact check and HiGHS use the same numbers). */
+inline double todayDelayCost(int urgencyWeight, int priorityW, int duration, int start, int nowMinute) {
+    if (nowMinute <= 0 || start <= nowMinute) return 0.0;
+    return urgencyWeight * kTodayDelayFactor * priorityW * duration / 60.0 * (start - nowMinute) / 60.0;
+}
+inline double moveCost(int stabilityWeight, int start, int prevStart, int nowMinute) {
+    if (prevStart < 0) return 0.0;
+    const double moved = (start > prevStart ? start - prevStart : prevStart - start) / 15.0;
+    const bool earlierToday = nowMinute > 0 && start < prevStart;
+    return stabilityWeight * moved * (earlierToday ? kEarlierMoveStability : 1.0);
+}
 constexpr double kVarianceScale = 2.0;
 
 // ---------------------------------------------------------------- tunables

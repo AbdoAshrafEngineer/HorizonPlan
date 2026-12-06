@@ -341,7 +341,8 @@ DayResult solveDayBest(const DayInput& in, const SolverConfig& config, int timeL
             const int e = std::min(kMinutesPerDay, s + it.duration);
             double score = w.priority * pw * it.duration / 30.0 + w.energy * it.load * (prefix[e] - prefix[s]) / 60.0 -
                            w.urgency * pw * it.duration / 60.0 * (static_cast<double>(s) / kMinutesPerDay);
-            if (it.prevStart >= 0) score -= w.stability * std::abs(s - it.prevStart) / 15.0;
+            score -= todayDelayCost(w.urgency, pw, it.duration, s, in.nowMinute);
+            score -= moveCost(w.stability, s, it.prevStart, in.nowMinute);
             const int v = mip.addBinary(score + unplacedCost);
             slotsOf[i].emplace_back(k, v);
             one.emplace_back(v, 1.0);

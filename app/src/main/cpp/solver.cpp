@@ -768,8 +768,10 @@ public:
             const double energyHours = (energyPrefix_[e] - energyPrefix_[s]) / 60.0;
             score += w_.energy * it.load * energyHours;
             score -= w_.urgency * pw * it.duration / 60.0 * (static_cast<double>(s) / kMinutesPerDay);
-            if (!pinned(i) && it.prevStart >= 0)
-                score -= w_.stability * std::abs(s - it.prevStart) / 15.0;
+            if (!pinned(i)) {
+                score -= todayDelayCost(w_.urgency, pw, it.duration, s, in_.nowMinute);
+                score -= moveCost(w_.stability, s, it.prevStart, in_.nowMinute);
+            }
         }
         for (size_t k = 1; k < buffer_.size(); ++k) {
             if (buffer_[k].category != buffer_[k - 1].category) score -= w_.context;

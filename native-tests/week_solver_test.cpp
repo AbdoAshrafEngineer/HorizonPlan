@@ -9,6 +9,12 @@ using namespace horizon;
 
 namespace {
 
+#if defined(__SANITIZE_ADDRESS__)
+constexpr long long kSpeedBudgetMicros = 400000;  // ASan/UBSan builds run ~10-20x slower
+#else
+constexpr long long kSpeedBudgetMicros = 20000;
+#endif
+
 WeekItem task(int id, int duration, int priority, int load, int deadline, int earliest = 0) {
     WeekItem it;
     it.id = id;
@@ -193,8 +199,10 @@ TEST(WeekSolver, DeterministicForSameSeed) {
         if (i % 7 == 3) it.prereq = i - 1;
         in.items.push_back(it);
     }
-    const WeekResult a = solveWeek(in, SolverConfig{});
-    const WeekResult b = solveWeek(in, SolverConfig{});
+    SolverConfig reproducible;  // see DaySolver.DeterministicAndFast
+    reproducible.timeBudgetMicros = 60 * 1000 * 1000;
+    const WeekResult a = solveWeek(in, reproducible);
+    const WeekResult b = solveWeek(in, reproducible);
     expectHardConstraints(in, a);
     EXPECT_EQ(a.day, b.day);
     EXPECT_EQ(a.status, b.status);
@@ -208,7 +216,7 @@ TEST(WeekSolver, FinishesWithinBudgetForRealisticWeek) {
     const auto us = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0).count();
     expectHardConstraints(in, r);
     std::printf("[ info ] week: 80 items, %d iterations in %lld us\n", r.iterations, static_cast<long long>(us));
-    EXPECT_LT(us, 20000);
+    EXPECT_LT(us, kSpeedBudgetMicros);
 }
 
 TEST(WeekSolver, PullsWholePrerequisiteChainForward) {
