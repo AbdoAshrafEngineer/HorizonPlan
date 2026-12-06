@@ -489,4 +489,8 @@
         <item quantity="many">فاتتك %d مهمة واتنقلت لوقت فاضي.</item>
         <item quantity="other">فاتتك %d مهمة واتنقلت لوقت فاضي.</item>
     </plurals>
+    <string name="voice_flip_ampm_short">ص ⇄ م</string>
+    <string name="voice_lesson_duration">مدة الدرس</string>
+    <string name="voice_weekly_goal">الهدف الأسبوعي</string>
+    <string name="duration_label">المدة</string>
 </resources>

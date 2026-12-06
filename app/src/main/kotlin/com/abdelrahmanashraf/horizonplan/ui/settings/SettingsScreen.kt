@@ -389,6 +389,14 @@ private fun AnchorEditorDialog(
                     AssistChip(onClick = { pickStart = true }, label = { Text(stringResource(R.string.anchor_start) + " " + clock(draft.startMinute)) })
                     AssistChip(onClick = { pickEnd = true }, label = { Text(stringResource(R.string.anchor_end) + " " + clock(draft.endMinute)) })
                 }
+                // Change the length directly; the end time follows.
+                val span = com.abdelrahmanashraf.horizonplan.domain.planning.DurationSteps.span(draft.startMinute, draft.endMinute)
+                com.abdelrahmanashraf.horizonplan.ui.common.DurationStepper(
+                    label = stringResource(R.string.duration_label),
+                    minutes = span,
+                    onChange = { m -> onChange { it.copy(endMinute = com.abdelrahmanashraf.horizonplan.domain.planning.DurationSteps.endFor(it.startMinute, m)) } },
+                    max = 23 * 60 + 45,
+                )
                 if (draft.endMinute <= draft.startMinute) {
                     Text(stringResource(R.string.anchor_overnight), style = MaterialTheme.typography.bodySmall)
                 }

@@ -315,7 +315,7 @@ class VoiceCommandParser(
             if (k in wanted) {
                 wanted.remove(k); true
             } else false
-        }.joinToString(" ").replaceFirstChar { it.uppercase() }
+        }.joinToString(" ")
     }
 
     private fun kindName(kind: AnchorKind, arabic: Boolean) = if (arabic) {
@@ -410,12 +410,15 @@ class VoiceCommandParser(
         // Course name: words after "كورس/course" up to the lesson word, else the words just before "course".
         val after = (c + 1 until n.size).takeWhile { !stop(it) }.map { o[it] }
         val before = (c - 1 downTo 0).takeWhile { !stop(it) && n[it] !in LESSON_FILLER }.reversed().map { o[it] }
-        val course = after.ifEmpty { before }.joinToString(" ").trim().replaceFirstChar { it.uppercase() }
+        // Loose mode only has normalized words: bring back the user's own spelling.
+        val loose = o === n
+        val picked = after.ifEmpty { before }
+        val course = (if (loose) originalWords(orig, picked).ifBlank { null } else null) ?: picked.joinToString(" ").trim()
         if (course.isBlank()) return null
         // Lesson name: the lesson word and its number/ordinal ("Lesson 3", "الدرس التالت").
         val lessonWords = mutableListOf(o[l])
         if (l + 1 < n.size && (n[l + 1].toIntOrNull() != null || n[l + 1] in ORDINALS || n[l + 1].startsWith("ال") && n[l + 1].removePrefix("ال") in ORDINALS)) lessonWords += o[l + 1]
-        val lesson = lessonWords.joinToString(" ").replaceFirstChar { it.uppercase() }
+        val lesson = (if (loose) originalWords(orig, lessonWords).ifBlank { null } else null) ?: lessonWords.joinToString(" ")
         val parsed = tasks.parse(orig, confidence).firstOrNull { it.durationSaid }
         val weekly = Regex("per week|a week|weekly|every week|في الاسبوع|اسبوعيا|كل اسبوع").containsMatchIn(n.joinToString(" "))
         val minutes = parsed?.durationMinutes

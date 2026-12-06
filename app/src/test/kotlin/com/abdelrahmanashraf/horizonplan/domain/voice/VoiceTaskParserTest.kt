@@ -187,13 +187,27 @@ class VoiceTaskParserTest {
         assertTrue("PM was assumed, so it is flagged", VoiceField.TIME in t.unsure)
     }
 
+    // ------------------------------------------------------------------ exact words
+    @Test fun titleKeepsGluedPiecesAndSpelling() {
+        assertEquals("upgrade Python3 scripts", one("upgrade Python3 scripts 2 hours").title)
+        assertEquals("راجع التقرير", one("راجع التقرير ساعة ومهم").title)       // "ومهم" moves to priority, nothing left behind
+        assertEquals("ذاكر الإحصاء", one("ذاكر الإحصاء ساعتين بكرة").title)     // hamza and taa marbuta untouched
+        assertEquals("call the bank", one("call the bank 15 min").title)          // no capitalising
+    }
+
+    @Test fun learnedMultiWordFixDoesNotAddWords() {
+        val memory = VoiceMemory(wordFixes = mapOf("اودو" to "odoo erp"))
+        assertEquals("حدث اودو", one("حدث اودو ساعة", memory).title)
+    }
+
     // ------------------------------------------------------------------ learning and edges
     @Test fun learnedWordFixAndTitleHint() {
         val memory = VoiceMemory(
             wordFixes = mapOf("زكاه" to "ZATCA"),
             titleHints = mapOf("gym" to VoiceMemory.TitleHint(VoiceCategory.ERRAND, 45)),
         )
-        assertEquals("خلص ZATCA report", one("خلص الزكاة report ساعة بكرة", memory).title)
+        // A learned fix helps understanding only; the title is still exactly what was heard.
+        assertEquals("خلص الزكاة report", one("خلص الزكاة report ساعة بكرة", memory).title)
         val gym = one("Gym tomorrow", memory)
         assertEquals(45, gym.durationMinutes)
         assertTrue("learned duration counts as said", gym.isConfident)

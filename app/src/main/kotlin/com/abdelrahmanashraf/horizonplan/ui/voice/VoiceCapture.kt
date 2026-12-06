@@ -102,6 +102,9 @@ import com.abdelrahmanashraf.horizonplan.ui.common.categoryLabel
 import com.abdelrahmanashraf.horizonplan.ui.common.clock
 import com.abdelrahmanashraf.horizonplan.ui.common.currentLocale
 import com.abdelrahmanashraf.horizonplan.ui.common.durationText
+import com.abdelrahmanashraf.horizonplan.domain.planning.DurationSteps
+import com.abdelrahmanashraf.horizonplan.ui.common.TimePickerDialog
+import com.abdelrahmanashraf.horizonplan.ui.common.DurationStepper
 import com.abdelrahmanashraf.horizonplan.ui.common.formatDate
 import com.abdelrahmanashraf.horizonplan.ui.common.priorityName
 import com.abdelrahmanashraf.horizonplan.ui.theme.BrandGradient
@@ -485,8 +488,12 @@ private fun TitleRow(value: String, label: Int, error: Boolean, onChange: (Strin
 @Composable
 private fun TaskDraftBody(d: VoiceDraft, unsure: Set<VoiceField>, viewModel: VoiceViewModel, pickDate: () -> Unit) {
     TitleRow(d.title, R.string.voice_title_label, VoiceField.TITLE in unsure, { v -> viewModel.updateDraft(d.key) { it.copy(title = v) } }) { viewModel.removeDraft(d.key) }
+    DurationStepper(
+        label = stringResource(R.string.duration_label), minutes = d.minutes,
+        onChange = { m -> viewModel.updateDraft(d.key) { it.copy(minutes = m, extraUnsure = it.extraUnsure - VoiceField.DURATION) } },
+        modifier = Modifier.testTag("voice_duration"),
+    )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        FieldChip(durationText(d.minutes), VoiceField.DURATION in unsure) { viewModel.updateDraft(d.key) { it.copy(minutes = nextDuration(it.minutes)) } }
         FieldChip(formatDate(d.deadline, currentLocale()), VoiceField.DEADLINE in unsure, pickDate)
         d.start?.let { s -> FieldChip(clock(s), VoiceField.TIME in unsure) { viewModel.updateDraft(d.key) { it.copy(start = null) } } }
         FieldChip(priorityName(d.priority), false) { viewModel.updateDraft(d.key) { it.copy(priority = if (it.priority >= 5) 1 else it.priority + 1) } }
@@ -508,14 +515,37 @@ private fun TaskDraftBody(d: VoiceDraft, unsure: Set<VoiceField>, viewModel: Voi
 @Composable
 private fun AnchorDraftBody(d: VoiceDraft, unsure: Set<VoiceField>, viewModel: VoiceViewModel) {
     TitleRow(d.title, R.string.voice_anchor_label, false, { v -> viewModel.updateDraft(d.key) { it.copy(title = v) } }) { viewModel.removeDraft(d.key) }
+    var pickStart by rememberSaveable { mutableStateOf(false) }
+    var pickEnd by rememberSaveable { mutableStateOf(false) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        // Tap the time to flip AM/PM when it was guessed wrong.
-        FieldChip("${clock(d.anchorStart)} – ${clock(d.anchorEnd)}", VoiceField.TIME in unsure) {
+        FieldChip(stringResource(R.string.anchor_start) + " " + clock(d.anchorStart), VoiceField.TIME in unsure) { pickStart = true }
+        FieldChip(stringResource(R.string.anchor_end) + " " + clock(d.anchorEnd), VoiceField.TIME in unsure) { pickEnd = true }
+        // AM/PM was guessed: one tap flips both times.
+        if (VoiceField.TIME in unsure) FieldChip(stringResource(R.string.voice_flip_ampm_short), true) {
             viewModel.updateDraft(d.key) { it.copy(anchorStart = (it.anchorStart + 720) % 1440, anchorEnd = (it.anchorEnd + 720) % 1440, extraUnsure = emptySet()) }
         }
         FieldChip(daysText(d.dayMask, d.anchorDate), false) {}
     }
-    if (VoiceField.TIME in unsure) Text(stringResource(R.string.voice_flip_ampm), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    DurationStepper(
+        label = stringResource(R.string.duration_label),
+        minutes = DurationSteps.span(d.anchorStart, d.anchorEnd),
+        onChange = { m -> viewModel.updateDraft(d.key) { it.copy(anchorEnd = DurationSteps.endFor(it.anchorStart, m), extraUnsure = emptySet()) } },
+        max = 23 * 60 + 45,
+        modifier = Modifier.testTag("voice_anchor_duration"),
+    )
+    if (pickStart) {
+        TimePickerDialog(d.anchorStart, onDismiss = { pickStart = false }) { m ->
+            pickStart = false
+            // Moving the start keeps the length the same.
+            viewModel.updateDraft(d.key) { it.copy(anchorStart = m, anchorEnd = DurationSteps.endFor(m, DurationSteps.span(it.anchorStart, it.anchorEnd)), extraUnsure = emptySet()) }
+        }
+    }
+    if (pickEnd) {
+        TimePickerDialog(d.anchorEnd, onDismiss = { pickEnd = false }) { m ->
+            pickEnd = false
+            viewModel.updateDraft(d.key) { it.copy(anchorEnd = m, extraUnsure = emptySet()) }
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -529,11 +559,20 @@ private fun LessonDraftBody(d: VoiceDraft, unsure: Set<VoiceField>, viewModel: V
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        FieldChip(durationText(d.minutes), VoiceField.DURATION in unsure) {
-            viewModel.updateDraft(d.key) { it.copy(minutes = nextDuration(it.minutes), extraUnsure = it.extraUnsure - VoiceField.DURATION) }
-        }
-        d.weeklyMinutes?.let { FieldChip(stringResource(R.string.voice_weekly, durationText(it)), false) {} }
+    DurationStepper(
+        label = stringResource(R.string.voice_lesson_duration),
+        minutes = d.minutes,
+        onChange = { m -> viewModel.updateDraft(d.key) { it.copy(minutes = m, extraUnsure = it.extraUnsure - VoiceField.DURATION) } },
+        modifier = Modifier.testTag("voice_lesson_duration"),
+    )
+    d.weeklyMinutes?.let { weekly ->
+        DurationStepper(
+            label = stringResource(R.string.voice_weekly_goal),
+            minutes = weekly,
+            onChange = { m -> viewModel.updateDraft(d.key) { it.copy(weeklyMinutes = m) } },
+            min = 15,
+            max = 40 * 60,
+        )
     }
 }
 
@@ -575,7 +614,6 @@ fun settingText(c: SettingChange): String = when (c) {
     is SettingChange.Energy -> stringResource(if (c.preset == com.abdelrahmanashraf.horizonplan.domain.model.EnergyPreset.NIGHT_OWL) R.string.voice_set_night else R.string.voice_set_morning)
 }
 
-private fun nextDuration(m: Int): Int = listOf(15, 30, 45, 60, 90, 120, 180, 240).firstOrNull { it > m } ?: 15
 
 @Composable
 private fun FieldChip(text: String, highlight: Boolean, onClick: () -> Unit) {

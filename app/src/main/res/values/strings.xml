@@ -494,4 +494,8 @@
         <item quantity="one">%d block was missed and moved to free time.</item>
         <item quantity="other">%d blocks were missed and moved to free time.</item>
     </plurals>
+    <string name="voice_flip_ampm_short">AM ⇄ PM</string>
+    <string name="voice_lesson_duration">Lesson length</string>
+    <string name="voice_weekly_goal">Weekly goal</string>
+    <string name="duration_label">Duration</string>
 </resources>

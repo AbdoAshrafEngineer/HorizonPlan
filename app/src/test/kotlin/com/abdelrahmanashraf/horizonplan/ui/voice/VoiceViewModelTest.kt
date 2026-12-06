@@ -221,7 +221,7 @@ class VoiceViewModelTest {
         val goals = learning.observeGoals().first()
         assertEquals(1, goals.size)
         assertEquals("Kotlin", goals.single().skillName)
-        assertEquals(listOf("Lesson 1" to 45, "Lesson 2" to 30), goals.single().modules.map { it.title to it.totalMinutes })
+        assertEquals(listOf("lesson 1" to 45, "lesson 2" to 30), goals.single().modules.map { it.title to it.totalMinutes })
         vm.undoAll()
         advanceUntilIdle()
         assertEquals(1, learning.observeGoals().first().single().modules.size)

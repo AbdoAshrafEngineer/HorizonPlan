@@ -75,35 +75,59 @@ class VoiceTaskParser(
 
     // ------------------------------------------------------------------ tokens
 
-    private class Tok(val orig: String, val n: String)
+    /**
+     * [orig] is exactly what was heard (shown in titles); [n] is only for understanding.
+     * [gluedTo] is set when this piece was cut from the same spoken word as that token,
+     * so titles put them back together without a space ("ومهم", "Python3").
+     */
+    private class Tok(val orig: String, val n: String, val gluedTo: Tok? = null)
 
     private fun tokenize(text: String): List<Tok> {
-        val spaced = text
-            .replace(Regex("[،,;؛]|(?<!\\d):|:(?!\\d)"), " , ")
-            .replace(Regex("[.!?؟]+(\\s|$)"), " , ")
-            .replace(Regex("(\\d)([a-zA-Z؀-ۿ])"), "$1 $2")   // "2h", "45min", "٣ساعات"
-            .replace(Regex("([a-zA-Z؀-ۿ])(\\d)"), "$1 $2")
         val out = mutableListOf<Tok>()
-        for (raw in spaced.split(Regex("\\s+"))) {
-            if (raw.isBlank()) continue
-            val orig = raw.trim('"', '\'', '(', ')', '«', '»', '-', '_')
-            if (orig.isEmpty()) continue
-            var n = normalize(orig)
-            val fixed = memory.wordFixes[n] ?: if (n.startsWith("ال")) memory.wordFixes[n.substring(2)] else null
-            if (fixed != null) {
-                fixed.split(" ").filter { it.isNotBlank() }.forEach { out += Tok(it, normalize(it)) }
-                continue
+        for (word in text.split(Regex("\\s+"))) {
+            if (word.isBlank()) continue
+            val pieces = word
+                .replace(Regex("[،,;؛]|(?<!\\d):|:(?!\\d)"), " , ")
+                .replace(Regex("[.!?؟]+$"), " , ")
+                .replace(Regex("(\\d)([a-zA-Z؀-ۿ])"), "$1 $2")   // "2h", "45min", "٣ساعات"
+                .replace(Regex("([a-zA-Z؀-ۿ])(\\d)"), "$1 $2")
+                .split(Regex("\\s+"))
+            var prev: Tok? = null
+            for (raw in pieces) {
+                if (raw.isBlank()) continue
+                val core = raw.trim('"', '\'', '(', ')', '«', '»', '-', '_')
+                if (core.isEmpty()) continue
+                fun add(t: Tok) { out += t; prev = t }
+                val n = normalize(core)
+                // A learned fix only changes how the word is understood, never how it is written.
+                val fixed = memory.wordFixes[n] ?: if (n.startsWith("ال")) memory.wordFixes[n.substring(2)] else null
+                if (fixed != null) {
+                    fixed.split(" ").filter { it.isNotBlank() }.forEachIndexed { i, f ->
+                        add(if (i == 0) Tok(core, normalize(f), prev) else Tok("", normalize(f), prev))
+                    }
+                    continue
+                }
+                // Split attached Arabic "و" (and) when the rest is a word we know: "ومهم", "ونص", "وبعدين".
+                if (n.length > 2 && n[0] == 'و' && n !in NUMBER_WORDS && known(n.substring(1))) {
+                    add(Tok(core.substring(0, 1), "و", prev))
+                    add(Tok(core.substring(1), n.substring(1), prev))
+                    continue
+                }
+                add(Tok(core, n, prev))
             }
-            // Split attached Arabic "و" (and) when the rest is a word we know: "ومهم", "ونص", "وبعدين".
-            if (n.length > 2 && n[0] == 'و' && n !in NUMBER_WORDS && known(n.substring(1))) {
-                out += Tok("و", "و")
-                n = n.substring(1)
-                out += Tok(orig.substring(1), n)
-                continue
-            }
-            out += Tok(orig, n)
         }
         return out
+    }
+
+    /** Joins heard words exactly: pieces of one spoken word stay together, the rest get one space. */
+    private fun joinHeard(words: List<Tok>): String = buildString {
+        var last: Tok? = null
+        for (t in words) {
+            if (t.orig.isEmpty()) { if (t.gluedTo != null && t.gluedTo === last) last = t; continue }
+            if (isNotEmpty() && !(t.gluedTo != null && t.gluedTo === last)) append(' ')
+            append(t.orig)
+            last = t
+        }
     }
 
     private fun known(w: String) = w in NUMBER_WORDS || w in SEPARATORS || w in PRIORITY_WORDS ||
@@ -463,7 +487,7 @@ class VoiceTaskParser(
         val finalMinutes = minutes ?: hint?.minutes ?: DEFAULT_MINUTES
         return ParsedVoiceTask(
             title = title,
-            spoken = r.joinToString(" ") { t[it].orig }.replace(" , ", ", ").trim(' ', ','),
+            spoken = joinHeard(r.map { t[it] }).replace(" ,", ",").trim(' ', ','),
             durationMinutes = finalMinutes,
             durationSaid = minutes != null || hint?.minutes != null,
             deadline = day ?: today.plusDays(DEFAULT_DEADLINE_DAYS),
@@ -481,7 +505,7 @@ class VoiceTaskParser(
 
     /** The words exactly as heard (only time/date/priority words were taken out). */
     private fun cleanTitle(words: List<Tok>): String =
-        words.joinToString(" ") { it.orig }.replace(Regex("\\s+"), " ").trim(' ', ',', '،', '.', '-')
+        joinHeard(words).replace(Regex("\\s+"), " ").trim(' ', ',', '،', '.', '-')
 
     private fun guessCategory(title: String): VoiceCategory? {
         val n = normalize(title)

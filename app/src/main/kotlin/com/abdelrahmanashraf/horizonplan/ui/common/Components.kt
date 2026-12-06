@@ -102,6 +102,28 @@ fun <T> SegmentedChoice(
     }
 }
 
+/** Label + − duration + stepper; snaps to quarter hours. */
+@Composable
+fun DurationStepper(
+    label: String,
+    minutes: Int,
+    onChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    min: Int = 5,
+    max: Int = 16 * 60,
+) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+        Stepper(
+            valueText = durationText(minutes),
+            onDecrease = { onChange(com.abdelrahmanashraf.horizonplan.domain.planning.DurationSteps.down(minutes, min)) },
+            onIncrease = { onChange(com.abdelrahmanashraf.horizonplan.domain.planning.DurationSteps.up(minutes, max)) },
+            canDecrease = minutes > min,
+            canIncrease = minutes < max,
+        )
+    }
+}
+
 /** − value + stepper with 48dp touch targets. */
 @Composable
 fun Stepper(

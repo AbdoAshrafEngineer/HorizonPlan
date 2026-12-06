@@ -86,7 +86,7 @@ class VoiceCommandParserTest {
     @Test fun lessonEnglish() {
         val l = items("Kotlin course lesson 3, 45 minutes").single() as VoiceItem.LessonItem
         assertEquals("Kotlin", l.course)
-        assertEquals("Lesson 3", l.lesson)
+        assertEquals("lesson 3", l.lesson)
         assertEquals(45, l.minutes)
         assertTrue(l.unsure.isEmpty())
     }
