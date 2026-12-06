@@ -81,7 +81,15 @@ fun HorizonNavHost(welcomeViewModel: WelcomeViewModel = hiltViewModel()) {
         },
     ) {
         NavHost(navController = navController, startDestination = TodayDestination) {
-            composable<TodayDestination> { TodayRoute() }
+            composable<TodayDestination> {
+                TodayRoute(onOpenInsights = {
+                    navController.navigate(InsightsDestination) {
+                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                })
+            }
             composable<WeekDestination> { WeekRoute() }
             composable<BacklogDestination> { BacklogRoute() }
             composable<InsightsDestination> { InsightsRoute() }

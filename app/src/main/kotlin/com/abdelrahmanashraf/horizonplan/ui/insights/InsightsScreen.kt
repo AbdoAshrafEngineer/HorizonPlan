@@ -96,17 +96,25 @@ fun InsightsScreen(state: InsightsUiState, onPeriod: (InsightsPeriod) -> Unit) {
                 )
             }
             val insights = state.insights ?: return@LazyColumn
+            val phone = state.phone
             if (insights.isEmpty) {
                 item { EmptyInsights() }
-                return@LazyColumn
+            } else {
+                item { SummaryGrid(insights) }
+                item { DailyChartCard(insights) }
+                if (insights.byCategory.isNotEmpty()) item { CategoryCard(insights) }
+                insights.bestHour?.let { hour -> item { BestTimeCard(insights, hour) } }
             }
-            item { SummaryGrid(insights) }
-            item { DailyChartCard(insights) }
-            if (insights.byCategory.isNotEmpty()) item { CategoryCard(insights) }
-            insights.bestHour?.let { hour -> item { BestTimeCard(insights, hour) } }
-            item { SectionTitle(stringResource(R.string.history_title)) }
-            val history = insights.days.filter { it.hasActivity }.asReversed()
-            items(history, key = { it.date.toEpochDay() }) { HistoryDay(it) }
+            if (phone != null) {
+                item { SectionTitle(stringResource(R.string.phone_section_title)) }
+                item { PhoneSummary(phone) }
+                if (phone.apps.isNotEmpty()) item { PhoneAppsCard(phone) }
+            }
+            val history = insights.days.filter { it.hasActivity || (phone?.stats?.minutesByDay?.get(it.date.toEpochDay()) ?: 0) > 0 }.asReversed()
+            if (history.isNotEmpty()) {
+                item { SectionTitle(stringResource(R.string.history_title)) }
+                items(history, key = { it.date.toEpochDay() }) { HistoryDay(it, phone?.stats?.minutesByDay?.get(it.date.toEpochDay())) }
+            }
         }
     }
 }
@@ -317,7 +325,7 @@ private fun BestTimeCard(i: Insights, bestHour: Int) {
 
 // ---------------------------------------------------------------------------- history
 @Composable
-private fun HistoryDay(day: DayStats) {
+private fun HistoryDay(day: DayStats, phoneMinutes: Int? = null) {
     val locale = currentLocale()
     var open by rememberSaveable(day.date.toEpochDay()) { mutableStateOf(false) }
     val total = day.doneMinutes + day.missedMinutes
@@ -331,7 +339,8 @@ private fun HistoryDay(day: DayStats) {
                 Column(Modifier.weight(1f)) {
                     Text(formatDate(day.date, locale, "EEEE d MMM"), style = MaterialTheme.typography.titleSmall)
                     Text(
-                        stringResource(R.string.history_day_summary, durationText(day.doneMinutes), day.doneBlocks.size + day.missedBlocks.size),
+                        stringResource(R.string.history_day_summary, durationText(day.doneMinutes), day.doneBlocks.size + day.missedBlocks.size) +
+                            (phoneMinutes?.takeIf { it > 0 }?.let { " · " + stringResource(R.string.history_phone, durationText(it)) } ?: ""),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -384,5 +393,83 @@ private fun EmptyInsights() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
+    }
+}
+
+// ---------------------------------------------------------------------------- phone time
+@Composable
+private fun PhoneSummary(phone: PhoneInsightsUi) {
+    val s = phone.stats
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StatTile(
+                label = stringResource(R.string.phone_total),
+                value = durationText(s.totalMinutes),
+                note = stringResource(R.string.phone_tracked_days, s.trackedDays),
+                modifier = Modifier.weight(1f),
+            )
+            StatTile(
+                label = stringResource(R.string.stat_daily_average),
+                value = durationText(s.dailyAverageMinutes),
+                note = if (s.goalMinutes > 0) stringResource(R.string.phone_within_goal, s.daysWithinGoal, s.trackedDays) else null,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (s.duringPlannedWork > 0) {
+            Text(
+                stringResource(R.string.phone_during_work, durationText(s.duringPlannedWork)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.tertiary,
+            )
+        }
+        s.byHour.indices.maxByOrNull { s.byHour[it] }?.takeIf { s.byHour[it] > 0 }?.let { peak ->
+            Text(
+                stringResource(R.string.phone_peak_hour, clock(peak * 60)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PhoneAppsCard(phone: PhoneInsightsUi) {
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    val top = phone.apps.first().minutes.toFloat().coerceAtLeast(1f)
+    val shown = if (showAll) phone.apps else phone.apps.take(8)
+    val accent = MaterialTheme.colorScheme.tertiary
+    ChartCard(stringResource(R.string.phone_apps_title, phone.apps.size)) {
+        shown.forEach { app ->
+            Column(Modifier.semantics(mergeDescendants = true) {}) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(app.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(durationText(app.minutes), style = MaterialTheme.typography.labelLarge)
+                }
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LinearProgressIndicator(
+                        progress = { app.minutes / top },
+                        color = accent,
+                        trackColor = accent.copy(alpha = 0.15f),
+                        strokeCap = StrokeCap.Round,
+                        drawStopIndicator = {},
+                        modifier = Modifier.weight(1f).height(6.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        stringResource(R.string.phone_opens, app.opens),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        if (phone.apps.size > 8) {
+            androidx.compose.material3.TextButton(onClick = { showAll = !showAll }) {
+                com.abdelrahmanashraf.horizonplan.ui.common.FitText(
+                    if (showAll) stringResource(R.string.phone_show_less) else stringResource(R.string.phone_show_all, phone.apps.size),
+                )
+            }
+        }
     }
 }

@@ -33,6 +33,17 @@ interface AnchorRepository {
     suspend fun delete(anchorId: Long)
 }
 
+/** Phone screen time, read offline from Android's usage statistics. */
+interface PhoneUsageRepository {
+    /** True when the user allowed "usage access" for this app. */
+    fun hasAccess(): Boolean
+    fun observeSessions(from: LocalDate, toInclusive: LocalDate): Flow<List<com.abdelrahmanashraf.horizonplan.domain.phone.PhoneSession>>
+    /** Pulls new usage from the system; when [checkPlan] marks passed blocks lost to the phone as missed. */
+    suspend fun sync(checkPlan: Boolean)
+    /** Human-readable app name (falls back to the package name for removed apps). */
+    fun appName(packageName: String): String
+}
+
 interface SettingsRepository {
     val settings: Flow<UserSettings>
     suspend fun current(): UserSettings
@@ -45,6 +56,7 @@ interface SettingsRepository {
     suspend fun setLanguage(language: AppLanguage)
     suspend fun setPlanMode(mode: com.abdelrahmanashraf.horizonplan.domain.model.PlanMode)
     suspend fun setThemeMode(mode: com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode)
+    suspend fun setPhone(phone: com.abdelrahmanashraf.horizonplan.domain.phone.PhoneSettings)
     suspend fun markSeeded()
     suspend fun markOnboarded()
     suspend fun markDemoRemoved()

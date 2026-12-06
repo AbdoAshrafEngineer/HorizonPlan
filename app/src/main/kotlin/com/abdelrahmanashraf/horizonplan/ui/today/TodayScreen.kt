@@ -47,6 +47,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.foundation.background
@@ -82,8 +86,14 @@ import com.abdelrahmanashraf.horizonplan.ui.common.formatDate
 import com.abdelrahmanashraf.horizonplan.ui.theme.LocalHorizonPalette
 
 @Composable
-fun TodayRoute(viewModel: TodayViewModel = hiltViewModel()) {
+fun TodayRoute(onOpenInsights: () -> Unit = {}, viewModel: TodayViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // Re-read phone usage whenever Today comes back (e.g. after granting usage access).
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        viewModel.refreshPhone()
+        onPauseOrDispose { }
+    }
     TodayScreen(
         state = state,
         actions = TodayActions(
@@ -101,6 +111,8 @@ fun TodayRoute(viewModel: TodayViewModel = hiltViewModel()) {
             onApplyQuick = viewModel::applyQuick,
             onCloseQuick = viewModel::closeQuickWindow,
             onMessageShown = viewModel::messageShown,
+            onOpenInsights = onOpenInsights,
+            onAllowUsageAccess = { com.abdelrahmanashraf.horizonplan.ui.common.openUsageAccessSettings(context) },
         ),
     )
 }
@@ -121,6 +133,8 @@ data class TodayActions(
     val onApplyQuick: (QuickOption) -> Unit = {},
     val onCloseQuick: () -> Unit = {},
     val onMessageShown: () -> Unit = {},
+    val onOpenInsights: () -> Unit = {},
+    val onAllowUsageAccess: () -> Unit = {},
 )
 
 /** Derived, read-only view of today used by the header card. */
@@ -208,7 +222,9 @@ fun TodayScreen(state: TodayUiState, actions: TodayActions) {
                     onOpen = actions.onBlockClick,
                     onQuickWindow = actions.onQuickWindow,
                 )
+                state.phone?.let { phone -> PhoneTodayCard(phone, actions) }
                 DayTimeline(
+                    phoneLane = state.phone?.lane.orEmpty(),
                     blocks = state.blocks,
                     anchors = state.anchors,
                     energy = state.energy,
@@ -470,6 +486,94 @@ private fun QuickPresets(selected: Int, onSelect: (Int) -> Unit) {
                 onClick = { onSelect(minutes) },
                 label = { Text(durationText(minutes)) },
             )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------- phone time
+@Composable
+private fun PhoneTodayCard(phone: TodayPhone, actions: TodayActions) {
+    val shape = MaterialTheme.shapes.medium
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (!phone.hasAccess) {
+            Row(
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow, shape).padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(androidx.compose.material.icons.Icons.Outlined.PhoneAndroid, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Text(
+                    stringResource(R.string.phone_access_needed),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+                )
+                TextButton(onClick = actions.onAllowUsageAccess) { FitText(stringResource(R.string.phone_allow)) }
+            }
+            return@Column
+        }
+        val over = phone.goalMinutes > 0 && phone.minutes > phone.goalMinutes
+        val accent = if (over) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .clickable(onClick = actions.onOpenInsights)
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .testTag("phone_today"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(androidx.compose.material.icons.Icons.Outlined.PhoneAndroid, contentDescription = null, tint = accent)
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Text(
+                    if (phone.goalMinutes > 0) {
+                        stringResource(R.string.phone_today_goal, durationText(phone.minutes), durationText(phone.goalMinutes))
+                    } else {
+                        stringResource(R.string.phone_today, durationText(phone.minutes))
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (phone.goalMinutes > 0) {
+                    LinearProgressIndicator(
+                        progress = { (phone.minutes.toFloat() / phone.goalMinutes).coerceIn(0f, 1f) },
+                        color = accent,
+                        trackColor = accent.copy(alpha = 0.18f),
+                        strokeCap = androidx.compose.ui.graphics.StrokeCap.Round,
+                        drawStopIndicator = {},
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(5.dp),
+                    )
+                }
+            }
+            if (over) {
+                Text(
+                    stringResource(R.string.phone_over_goal, durationText(phone.minutes - phone.goalMinutes)),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = accent,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+        }
+        phone.reclaimMinutes?.let { usual ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.secondaryContainer, shape)
+                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
+                    .testTag("phone_reclaim"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.phone_reclaim, durationText(usual)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = actions.onQuickWindow) { FitText(stringResource(R.string.phone_reclaim_action)) }
+            }
         }
     }
 }

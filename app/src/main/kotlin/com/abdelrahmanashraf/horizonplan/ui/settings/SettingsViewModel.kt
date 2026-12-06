@@ -53,7 +53,25 @@ class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val anchorRepository: AnchorRepository,
     private val schedule: ScheduleRepository,
+    private val phoneUsage: com.abdelrahmanashraf.horizonplan.domain.repository.PhoneUsageRepository,
 ) : ViewModel() {
+
+    /** Re-checked when Settings resumes (the user may come back from the usage-access page). */
+    val phoneAccess = MutableStateFlow(phoneUsage.hasAccess())
+
+    fun refreshPhoneAccess() {
+        phoneAccess.value = phoneUsage.hasAccess()
+        viewModelScope.launch {
+            val phone = settingsRepository.current().phone
+            if (phone.enabled) runCatching { phoneUsage.sync(phone.checkPlan) }
+        }
+    }
+
+    fun setPhone(phone: com.abdelrahmanashraf.horizonplan.domain.phone.PhoneSettings) = viewModelScope.launch {
+        settingsRepository.setPhone(phone)
+        phoneAccess.value = phoneUsage.hasAccess()
+        if (phone.enabled) runCatching { phoneUsage.sync(phone.checkPlan) }
+    }
 
     private val local = MutableStateFlow(SettingsLocal())
 

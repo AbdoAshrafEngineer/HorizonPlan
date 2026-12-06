@@ -13,10 +13,14 @@ import javax.inject.Singleton
 class AppInitializer @Inject constructor(
     private val seed: SeedDataInstaller,
     private val schedule: ScheduleRepository,
+    private val phone: com.abdelrahmanashraf.horizonplan.domain.repository.PhoneUsageRepository,
+    private val settings: com.abdelrahmanashraf.horizonplan.domain.repository.SettingsRepository,
 ) {
     suspend fun onAppStart() {
         seed.installDefaultsIfNeeded()
         val demoRemoved = seed.removeLegacyDemoData()
         if (demoRemoved) schedule.planWeek() else schedule.rollOverIfNeeded()
+        val phoneSettings = settings.current().phone
+        if (phoneSettings.enabled) phone.sync(checkPlan = phoneSettings.checkPlan)
     }
 }

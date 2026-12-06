@@ -44,6 +44,17 @@ sealed interface TodayMessage {
     data class Failure(val detail: String) : TodayMessage
 }
 
+/** Phone time for Today (null when tracking is off). */
+data class TodayPhone(
+    val hasAccess: Boolean,
+    val minutes: Int = 0,
+    val goalMinutes: Int = 0,
+    /** Merged phone-use ranges (minute of day) for the timeline lane. */
+    val lane: List<Pair<Int, Int>> = emptyList(),
+    /** Usual phone minutes in the current hour, when it is worth reclaiming. */
+    val reclaimMinutes: Int? = null,
+)
+
 data class TodayUiState(
     val date: LocalDate,
     val nowMinute: Int,
@@ -54,6 +65,7 @@ data class TodayUiState(
     val selectedBlock: ScheduledBlock? = null,
     val quick: QuickWindowState? = null,
     val message: TodayMessage? = null,
+    val phone: TodayPhone? = null,
 )
 
 private data class LocalState(
@@ -67,8 +79,9 @@ private data class LocalState(
 class TodayViewModel @Inject constructor(
     private val schedule: ScheduleRepository,
     anchors: AnchorRepository,
-    settings: SettingsRepository,
+    private val settingsRepository: SettingsRepository,
     private val time: TimeProvider,
+    private val phoneUsage: com.abdelrahmanashraf.horizonplan.domain.repository.PhoneUsageRepository,
 ) : ViewModel() {
 
     private val local = MutableStateFlow(LocalState())
@@ -83,13 +96,19 @@ class TodayViewModel @Inject constructor(
 
     private val dayBlocks = clock.map { it.first }.distinctUntilChanged().flatMapLatest { schedule.observeDay(it) }
 
+    private val phoneSessions = clock.map { it.first }.distinctUntilChanged().flatMapLatest { day ->
+        phoneUsage.observeSessions(day.minusDays(com.abdelrahmanashraf.horizonplan.domain.phone.PhoneUsageCalculator.RECLAIM_LOOKBACK_DAYS.toLong()), day)
+    }
+
+    private val settingsWithPhone = combine(settingsRepository.settings, phoneSessions) { s, p -> s to p }
+
     val uiState: StateFlow<TodayUiState> = combine(
         clock,
         dayBlocks,
         anchors.observeAnchors(),
-        settings.settings,
+        settingsWithPhone,
         local,
-    ) { (date, now), blocks, anchorList, userSettings, l ->
+    ) { (date, now), blocks, anchorList, (userSettings, sessions), l ->
         TodayUiState(
             date = date,
             nowMinute = now,
@@ -102,6 +121,7 @@ class TodayViewModel @Inject constructor(
             selectedBlock = blocks.firstOrNull { it.id == l.selectedBlockId },
             quick = l.quick,
             message = l.message,
+            phone = phoneState(userSettings.phone, sessions, date, now, blocks),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -197,4 +217,35 @@ class TodayViewModel @Inject constructor(
         const val DEFAULT_QUICK_MINUTES = 30
         val QUICK_PRESETS = listOf(15, 30, 45, 60, 90)
     }
+
+    private fun phoneState(
+        settings: com.abdelrahmanashraf.horizonplan.domain.phone.PhoneSettings,
+        sessions: List<com.abdelrahmanashraf.horizonplan.domain.phone.PhoneSession>,
+        date: LocalDate,
+        now: Int,
+        blocks: List<ScheduledBlock>,
+    ): TodayPhone? {
+        if (!settings.enabled) return null
+        if (!phoneUsage.hasAccess()) return TodayPhone(hasAccess = false)
+        val calc = com.abdelrahmanashraf.horizonplan.domain.phone.PhoneUsageCalculator
+        val today = sessions.filter { it.epochDay == date.toEpochDay() }
+        val busyNow = blocks.any { it.type != com.abdelrahmanashraf.horizonplan.domain.model.BlockType.BREAK && now in it.startMinute until it.endMinute }
+        return TodayPhone(
+            hasAccess = true,
+            minutes = calc.day(today, date).minutes,
+            goalMinutes = settings.dailyGoalMinutes,
+            lane = calc.merged(today, joinGap = 2),
+            reclaimMinutes = if (settings.reclaim && !busyNow) calc.reclaimHint(sessions, date, now) else null,
+        )
+    }
+
+    /** Called when the screen resumes (e.g. back from the usage-access settings page). */
+    fun refreshPhone() {
+        viewModelScope.launch {
+            val phone = settingsSnapshot()
+            if (phone.enabled) runCatching { phoneUsage.sync(phone.checkPlan) }
+        }
+    }
+
+    private suspend fun settingsSnapshot() = settingsRepository.current().phone
 }

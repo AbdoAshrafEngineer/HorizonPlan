@@ -141,6 +141,7 @@ class FakeSettingsRepository(initial: UserSettings = UserSettings(isSeeded = tru
     override suspend fun setLanguage(language: AppLanguage) = state.update { it.copy(language = language) }
     override suspend fun setPlanMode(mode: com.abdelrahmanashraf.horizonplan.domain.model.PlanMode) = state.update { it.copy(planMode = mode) }
     override suspend fun setThemeMode(mode: com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode) = state.update { it.copy(themeMode = mode) }
+    override suspend fun setPhone(phone: com.abdelrahmanashraf.horizonplan.domain.phone.PhoneSettings) = state.update { it.copy(phone = phone) }
     override suspend fun markSeeded() = state.update { it.copy(isSeeded = true) }
     override suspend fun markOnboarded() = state.update { it.copy(isOnboarded = true) }
     override suspend fun markDemoRemoved() = state.update { it.copy(isDemoRemoved = true) }
@@ -219,4 +220,19 @@ class FakeScheduleRepository : ScheduleRepository {
     override suspend fun rollOverIfNeeded() { calls += "rollover" }
 
     suspend fun awaitBlocks() = blocks.first()
+}
+
+class FakePhoneUsageRepository(
+    var access: Boolean = true,
+    initial: List<com.abdelrahmanashraf.horizonplan.domain.phone.PhoneSession> = emptyList(),
+) : com.abdelrahmanashraf.horizonplan.domain.repository.PhoneUsageRepository {
+    val sessions = kotlinx.coroutines.flow.MutableStateFlow(initial)
+    var syncs = 0
+    override fun hasAccess() = access
+    override fun observeSessions(from: java.time.LocalDate, toInclusive: java.time.LocalDate) =
+        sessions.map { list -> list.filter { it.epochDay in from.toEpochDay()..toInclusive.toEpochDay() } }
+    override suspend fun sync(checkPlan: Boolean) {
+        syncs++
+    }
+    override fun appName(packageName: String) = packageName.substringAfterLast('.')
 }

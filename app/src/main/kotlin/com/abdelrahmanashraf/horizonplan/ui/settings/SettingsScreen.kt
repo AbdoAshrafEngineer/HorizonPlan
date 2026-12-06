@@ -74,6 +74,10 @@ import kotlin.math.roundToInt
 
 @Composable
 fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        viewModel.refreshPhoneAccess()
+        onPauseOrDispose { }
+    }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val settings = state.settings
     var advancedOpen by rememberSaveable { mutableStateOf(false) }
@@ -201,6 +205,11 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
                     label = { dayShortName(it, currentLocale()) },
                     onSelect = viewModel::setWeekStart,
                 )
+            }
+            item { SectionTitle(stringResource(R.string.phone_section_title)) }
+            item {
+                val access by viewModel.phoneAccess.collectAsStateWithLifecycle()
+                PhoneSettingsSection(settings.phone, access, viewModel::setPhone)
             }
             item { SectionTitle(stringResource(R.string.theme_title)) }
             item {

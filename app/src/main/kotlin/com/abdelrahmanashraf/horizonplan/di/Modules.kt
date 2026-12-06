@@ -52,12 +52,15 @@ object DispatchersModule {
 object StorageModule {
     @Provides @Singleton
     fun database(@ApplicationContext context: Context): HorizonDatabase =
-        Room.databaseBuilder(context, HorizonDatabase::class.java, HorizonDatabase.NAME).build()
+        Room.databaseBuilder(context, HorizonDatabase::class.java, HorizonDatabase.NAME)
+            .addMigrations(com.abdelrahmanashraf.horizonplan.data.local.MIGRATION_1_2)
+            .build()
 
     @Provides fun taskDao(db: HorizonDatabase): TaskDao = db.taskDao()
     @Provides fun anchorDao(db: HorizonDatabase): AnchorDao = db.anchorDao()
     @Provides fun learningDao(db: HorizonDatabase): LearningDao = db.learningDao()
     @Provides fun scheduleDao(db: HorizonDatabase): ScheduleDao = db.scheduleDao()
+    @Provides fun phoneUsageDao(db: HorizonDatabase): com.abdelrahmanashraf.horizonplan.data.local.PhoneUsageDao = db.phoneUsageDao()
 
     @Provides @Singleton
     fun preferences(@ApplicationContext context: Context): DataStore<Preferences> =
@@ -82,4 +85,5 @@ abstract class BindingsModule {
     @Binds abstract fun learning(impl: RoomLearningRepository): LearningRepository
     @Binds abstract fun anchors(impl: RoomAnchorRepository): AnchorRepository
     @Binds abstract fun schedule(impl: RoomScheduleRepository): ScheduleRepository
+    @Binds abstract fun phone(impl: com.abdelrahmanashraf.horizonplan.data.phone.RoomPhoneUsageRepository): com.abdelrahmanashraf.horizonplan.domain.repository.PhoneUsageRepository
 }

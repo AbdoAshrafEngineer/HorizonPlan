@@ -72,6 +72,8 @@ fun DayTimeline(
     nowMinute: Int,
     onBlockClick: (ScheduledBlock) -> Unit,
     modifier: Modifier = Modifier,
+    /** Phone-use ranges (minute of day) drawn as a thin lane at the end edge. */
+    phoneLane: List<Pair<Int, Int>> = emptyList(),
 ) {
     val scroll = rememberScrollState()
     val density = LocalDensity.current
@@ -165,6 +167,28 @@ fun DayTimeline(
             }
         }
 
+        // Phone-use lane (thin bars at the end edge, behind nothing interactive).
+        if (phoneLane.isNotEmpty()) {
+            val phoneColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.7f)
+            val laneDescription = stringResource(R.string.phone_lane_cd)
+            phoneLane.forEach { (s, e) ->
+                val start = (s - windowStart).coerceAtLeast(0)
+                val end = (e - windowStart).coerceAtMost(windowEnd - windowStart)
+                if (end > start) {
+                    Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .offset { IntOffset(0, (start * minutePx).toInt()) }
+                            .padding(end = 4.dp)
+                            .width(4.dp)
+                            .height(MinuteHeight * (end - start).coerceAtLeast(2))
+                            .background(phoneColor, RoundedCornerShape(2.dp))
+                            .semantics { contentDescription = laneDescription },
+                    )
+                }
+            }
+        }
+
         // Now line.
         val nowLabel = stringResource(R.string.now_label)
         Box(
@@ -192,7 +216,7 @@ private fun TimelineSlot(
     Box(
         Modifier
             .offset { IntOffset(0, (start * minutePx).toInt()) }
-            .padding(start = contentStart, end = 12.dp)
+            .padding(start = contentStart, end = 14.dp)
             .fillMaxWidth()
             .height(MinuteHeight * (end - start).coerceAtLeast(10)),
     ) { content() }

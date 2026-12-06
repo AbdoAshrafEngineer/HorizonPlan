@@ -12,8 +12,9 @@ import androidx.room.TypeConverters
         LearningModuleEntity::class,
         ScheduledBlockEntity::class,
         PlanRunEntity::class,
+        PhoneSessionEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -22,6 +23,7 @@ abstract class HorizonDatabase : RoomDatabase() {
     abstract fun anchorDao(): AnchorDao
     abstract fun learningDao(): LearningDao
     abstract fun scheduleDao(): ScheduleDao
+    abstract fun phoneUsageDao(): PhoneUsageDao
 
     companion object {
         const val NAME = "horizonplan.db"

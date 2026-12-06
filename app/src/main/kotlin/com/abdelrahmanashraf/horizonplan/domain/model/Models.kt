@@ -175,6 +175,7 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 data class UserSettings(
     val planMode: PlanMode = PlanMode.FAST,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val phone: com.abdelrahmanashraf.horizonplan.domain.phone.PhoneSettings = com.abdelrahmanashraf.horizonplan.domain.phone.PhoneSettings(),
     val energy: EnergyProfile = EnergyProfile.MORNING_LARK,
     val customCurve: List<Int> = EnergyProfile.MORNING_LARK.hourly,
     val highLoadCapMinutes: Int = 240,

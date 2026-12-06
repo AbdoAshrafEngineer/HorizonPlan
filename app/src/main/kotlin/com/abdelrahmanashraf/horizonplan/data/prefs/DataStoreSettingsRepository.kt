@@ -43,6 +43,10 @@ class DataStoreSettingsRepository @Inject constructor(
         val DEMO_REMOVED = booleanPreferencesKey("demo_removed")
         val PLAN_MODE = stringPreferencesKey("plan_mode")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val PHONE_ENABLED = booleanPreferencesKey("phone_enabled")
+        val PHONE_GOAL = intPreferencesKey("phone_goal")
+        val PHONE_CHECK = booleanPreferencesKey("phone_check_plan")
+        val PHONE_RECLAIM = booleanPreferencesKey("phone_reclaim")
         val PRAYER = stringPreferencesKey("prayer_settings")
     }
 
@@ -94,6 +98,15 @@ class DataStoreSettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.THEME_MODE] = mode.name }
     }
 
+    override suspend fun setPhone(phone: com.abdelrahmanashraf.horizonplan.domain.phone.PhoneSettings) {
+        dataStore.edit {
+            it[Keys.PHONE_ENABLED] = phone.enabled
+            it[Keys.PHONE_GOAL] = phone.dailyGoalMinutes.coerceIn(0, 24 * 60)
+            it[Keys.PHONE_CHECK] = phone.checkPlan
+            it[Keys.PHONE_RECLAIM] = phone.reclaim
+        }
+    }
+
     override suspend fun setLanguage(language: AppLanguage) {
         dataStore.edit { it[Keys.LANGUAGE] = language.name }
     }
@@ -135,6 +148,14 @@ class DataStoreSettingsRepository @Inject constructor(
             language = p[Keys.LANGUAGE]?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() } ?: defaults.language,
             planMode = p[Keys.PLAN_MODE]?.let { runCatching { com.abdelrahmanashraf.horizonplan.domain.model.PlanMode.valueOf(it) }.getOrNull() } ?: com.abdelrahmanashraf.horizonplan.domain.model.PlanMode.FAST,
             themeMode = p[Keys.THEME_MODE]?.let { runCatching { com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode.valueOf(it) }.getOrNull() } ?: com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode.SYSTEM,
+            phone = com.abdelrahmanashraf.horizonplan.domain.phone.PhoneSettings().let { d ->
+                com.abdelrahmanashraf.horizonplan.domain.phone.PhoneSettings(
+                    enabled = p[Keys.PHONE_ENABLED] ?: d.enabled,
+                    dailyGoalMinutes = p[Keys.PHONE_GOAL] ?: d.dailyGoalMinutes,
+                    checkPlan = p[Keys.PHONE_CHECK] ?: d.checkPlan,
+                    reclaim = p[Keys.PHONE_RECLAIM] ?: d.reclaim,
+                )
+            },
             isSeeded = p[Keys.SEEDED] ?: false,
             isOnboarded = p[Keys.ONBOARDED] ?: false,
             isDemoRemoved = p[Keys.DEMO_REMOVED] ?: false,

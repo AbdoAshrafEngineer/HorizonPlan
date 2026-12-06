@@ -34,7 +34,9 @@ class TodayViewModelTest {
 
     private val time = FakeTimeProvider()
     private val schedule = FakeScheduleRepository()
-    private fun vm() = TodayViewModel(schedule, FakeAnchorRepository(), FakeSettingsRepository(), time)
+    private val settingsRepo = FakeSettingsRepository()
+    private val phoneRepo = FakePhoneUsageRepository()
+    private fun vm() = TodayViewModel(schedule, FakeAnchorRepository(), settingsRepo, time, phoneRepo)
 
     private val block = ScheduledBlock(
         id = 5, epochDay = time.date.toEpochDay(), startMinute = 600, durationMinutes = 45, type = BlockType.TASK,
@@ -50,6 +52,44 @@ class TodayViewModelTest {
             while (state.blocks.isEmpty()) state = awaitItem()
             assertEquals(listOf(5L), state.blocks.map { it.id })
             assertEquals(time.date, state.date)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `phone tracking off means no phone card`() = runTest(main.dispatcher) {
+        vm().uiState.test {
+            assertNull(awaitItem().phone)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `phone time today, lane and goal are exposed`() = runTest(main.dispatcher) {
+        settingsRepo.setPhone(com.abdelrahmanashraf.horizonplan.domain.phone.PhoneSettings(enabled = true, dailyGoalMinutes = 90))
+        val day = time.date.toEpochDay()
+        phoneRepo.sessions.value = listOf(
+            com.abdelrahmanashraf.horizonplan.domain.phone.PhoneSession(day, "a", 400, 430),
+            com.abdelrahmanashraf.horizonplan.domain.phone.PhoneSession(day, "b", 431, 440),
+            com.abdelrahmanashraf.horizonplan.domain.phone.PhoneSession(day - 1, "a", 0, 300),
+        )
+        vm().uiState.test {
+            var state = awaitItem()
+            while (state.phone?.minutes != 39) state = awaitItem()
+            assertEquals(90, state.phone!!.goalMinutes)
+            assertEquals(listOf(400 to 440), state.phone!!.lane)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `missing usage access is reported`() = runTest(main.dispatcher) {
+        settingsRepo.setPhone(com.abdelrahmanashraf.horizonplan.domain.phone.PhoneSettings(enabled = true))
+        phoneRepo.access = false
+        vm().uiState.test {
+            var state = awaitItem()
+            while (state.phone == null) state = awaitItem()
+            assertEquals(false, state.phone!!.hasAccess)
             cancelAndIgnoreRemainingEvents()
         }
     }
