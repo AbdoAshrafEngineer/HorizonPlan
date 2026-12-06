@@ -33,7 +33,8 @@ Download the `.aab` artifact when it finishes. Each run gets a higher version co
 2. Turn on **Play App Signing** (default) and upload the `.aab` to **Testing → Closed testing**.
 3. Store listing: text in `store/listing/en-US` and `store/listing/ar`, icon `store/graphics/icon-512.png`,
    feature graphic `store/graphics/feature-1024x500.png`, plus 2–8 phone screenshots.
-4. Privacy policy URL: https://abdoashrafengineer.github.io/HorizonPlan/privacy.html
+4. Turn on GitHub Pages once: repo Settings → Pages → Deploy from branch → `main` / `/docs`.
+   Privacy policy URL: https://abdoashrafengineer.github.io/HorizonPlan/privacy.html
 5. **Data safety**: "No data collected" and "No data shared". The app sends nothing; speech is
    handled by the phone's own speech service.
 6. If Play asks about usage access (`PACKAGE_USAGE_STATS`): explain it shows the user's
