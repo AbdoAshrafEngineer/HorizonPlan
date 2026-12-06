@@ -8,6 +8,7 @@ import com.abdelrahmanashraf.horizonplan.domain.planning.QuickOption
 import com.abdelrahmanashraf.horizonplan.testing.FakeAnchorRepository
 import com.abdelrahmanashraf.horizonplan.testing.FakeLearningRepository
 import com.abdelrahmanashraf.horizonplan.testing.FakeScheduleRepository
+import com.abdelrahmanashraf.horizonplan.testing.FakePhoneUsageRepository
 import com.abdelrahmanashraf.horizonplan.testing.FakeSettingsRepository
 import com.abdelrahmanashraf.horizonplan.testing.FakeTaskRepository
 import com.abdelrahmanashraf.horizonplan.testing.FakeTimeProvider
