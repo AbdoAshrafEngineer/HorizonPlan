@@ -1,0 +1,31 @@
+HorizonPlan builds your week for you, and keeps it realistic.
+
+Tell it what you need to do, how long it takes and when it's due. HorizonPlan finds the best time for each task around everything that's fixed in your life: sleep, work, classes, meetings and the five daily prayers. When your day changes, it replans in a second.
+
+PLAN SMARTER
+• A real optimisation engine (operations research) places every task where your energy fits it best
+• Splits long tasks into pieces to use every free gap, if you allow it
+• Breaks are added for you, so you don't burn out
+• Missed something? Today is replanned automatically and you get a short note
+
+PRAYER-AWARE
+• Prayer times for your city, calculated on the phone
+• Optional Ramadan mode
+
+PLAN BY VOICE, IN ARABIC OR ENGLISH
+• Hold the mic and talk: "Finish the payroll module, two hours, by Sunday, important"
+• Add tasks, fixed times and course lessons by voice
+• Works offline once the phone's offline voice is downloaded
+
+YOUR DAY AT A GLANCE
+• Today and Week views with clear, colourful blocks
+• Home-screen widget with what's left of today
+• Your phone calendar's events become fixed blocks (optional, read-only)
+• Insights: focus time, finished work and phone time, for a day, a week or any range
+• Alerts when a deadline is at risk
+
+PRIVATE BY DESIGN
+• Works fully offline. No account, no ads, no tracking
+• Your plans stay on your phone (and in your own Android backup)
+
+Light and dark themes. Arabic and English.

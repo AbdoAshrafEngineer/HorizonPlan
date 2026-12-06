@@ -1,0 +1,1 @@
+Offline planner that fits tasks around prayer, work and sleep. Plan by voice.

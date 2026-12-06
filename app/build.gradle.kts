@@ -21,8 +21,9 @@ android {
         applicationId = "com.abdelrahmanashraf.horizonplan"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        // CI passes a growing number for Play uploads; local builds stay at 1.
+        versionCode = System.getenv("HORIZON_VERSION_CODE")?.toIntOrNull() ?: 1
+        versionName = System.getenv("HORIZON_VERSION_NAME") ?: "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -45,6 +46,19 @@ android {
         }
     }
 
+    // Upload key comes only from the environment (GitHub secrets in CI). It is never in the repo.
+    val uploadStore = System.getenv("HORIZON_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
+    signingConfigs {
+        if (uploadStore != null) {
+            create("upload") {
+                storeFile = uploadStore
+                storePassword = System.getenv("HORIZON_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("HORIZON_KEY_ALIAS")
+                keyPassword = System.getenv("HORIZON_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -53,9 +67,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signed with the debug key so `assembleRelease` is installable locally.
-            // Replace with your upload key / Play App Signing before publishing.
-            signingConfig = signingConfigs.getByName("debug")
+            // Upload key when provided (Play builds); otherwise the debug key so it still installs locally.
+            signingConfig = if (uploadStore != null) signingConfigs.getByName("upload") else signingConfigs.getByName("debug")
         }
     }
 
