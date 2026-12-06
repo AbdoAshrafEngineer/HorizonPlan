@@ -233,6 +233,9 @@ fun VoiceSheetHost(viewModel: VoiceViewModel = hiltViewModel()) {
     }
 }
 
+/** Shorter than this is a tap, not a hold. */
+private const val TAP_MILLIS = 450L
+
 /** Always-visible bar with the hold-to-talk mic, shown above the bottom navigation on every tab. */
 @Composable
 fun VoiceBar() {
