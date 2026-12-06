@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -144,17 +145,24 @@ fun DayTimeline(
                     color = palette.anchor.container,
                     contentColor = palette.anchor.content,
                     shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth().height(MinuteHeight * (anchor.end - anchor.start)).alpha(0.9f),
+                    modifier = Modifier.fillMaxSize().padding(vertical = 1.dp).alpha(0.9f),
                 ) {
-                    Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.Top) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.Top) {
                         Icon(anchorIcon(anchor.kind), contentDescription = null, modifier = Modifier.size(16.dp))
                         Text(
                             anchorTitle(anchor.title),
                             style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.padding(start = 6.dp),
+                            modifier = Modifier.padding(start = 6.dp).weight(1f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        if (raw.end - raw.start >= 20) {
+                            Text(
+                                stringResource(R.string.time_range, clock(raw.start), clock(raw.end)),
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }
@@ -218,7 +226,8 @@ private fun TimelineSlot(
             .offset { IntOffset(0, (start * minutePx).toInt()) }
             .padding(start = contentStart, end = 14.dp)
             .fillMaxWidth()
-            .height(MinuteHeight * (end - start).coerceAtLeast(10)),
+            // Exactly start..end on the time axis, so blocks line up with the hour grid and never overlap.
+            .height(MinuteHeight * (end - start).coerceAtLeast(1)),
     ) { content() }
 }
 
@@ -233,47 +242,100 @@ private fun TimelineBlock(block: ScheduledBlock, onClick: () -> Unit) {
     val pinnedCd = stringResource(R.string.block_pinned_cd)
     val doneCd = stringResource(R.string.block_done_cd)
     val missedText = stringResource(R.string.block_missed)
+    val minutes = block.durationMinutes
+    val radius = if (minutes < 20) 6.dp else 12.dp
+    val status = if (missed) " · $missedText" else ""
+    val decoration = if (done) TextDecoration.LineThrough else null
     Surface(
         color = colors.container,
         contentColor = colors.content,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(radius),
         border = if (block.isPinned) BorderStroke(2.dp, colors.content.copy(alpha = 0.6f)) else null,
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 1.dp)
+            .fillMaxSize()
+            .padding(vertical = if (minutes < 15) 0.5.dp else 1.dp)  // hairline gap between back-to-back blocks
             .alpha(if (missed) 0.45f else if (done) 0.7f else 1f)
             .clickable(onClick = onClick)
             .testTag("block_${block.id}"),
     ) {
-        Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
-        Box(Modifier.width(4.dp).fillMaxHeight().background(colors.accent))
-        Row(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(
-                if (block.type == BlockType.BREAK) breakIcon else categoryIcon(block.category),
-                tint = colors.accent,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp).padding(top = 2.dp),
-            )
-            Column(Modifier.weight(1f)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = if (block.durationMinutes >= 45) 2 else 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textDecoration = if (done) TextDecoration.LineThrough else null,
-                )
-                if (block.durationMinutes >= 30) {
-                    Text(
-                        "$time · ${durationText(block.durationMinutes)}" + if (missed) " · $missedText" else "",
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1,
+        Row(Modifier.fillMaxSize()) {
+            Box(Modifier.width(4.dp).fillMaxHeight().background(colors.accent))
+            when {
+                // Tall: icon, title (2 lines for long blocks) and the from-to time with duration.
+                minutes >= 40 -> Row(
+                    Modifier.weight(1f).fillMaxHeight().padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        if (block.type == BlockType.BREAK) breakIcon else categoryIcon(block.category),
+                        tint = colors.accent,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp).padding(top = 2.dp),
                     )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = if (minutes >= 60) 2 else 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textDecoration = decoration,
+                        )
+                        Text(
+                            "$time · ${durationText(minutes)}$status",
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    BlockMarks(block.isPinned, done, pinnedCd, doneCd)
+                }
+                // Medium: one line, title then from-to time.
+                minutes >= 20 -> Row(
+                    Modifier.weight(1f).fillMaxHeight().padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        if (block.type == BlockType.BREAK) breakIcon else categoryIcon(block.category),
+                        tint = colors.accent,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textDecoration = decoration,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text("$time$status", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    BlockMarks(block.isPinned, done, pinnedCd, doneCd)
+                }
+                // Short (5-15 min): a thin bar with the title only; the time is in the accessibility label.
+                else -> Row(
+                    Modifier.weight(1f).fillMaxHeight().padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (minutes >= 10) {
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textDecoration = decoration,
+                            modifier = Modifier.weight(1f).semantics { contentDescription = "$title, $time" },
+                        )
+                    }
                 }
             }
-            if (block.isPinned) Icon(Icons.Outlined.PushPin, contentDescription = pinnedCd, modifier = Modifier.size(16.dp))
-            if (done) Icon(Icons.Outlined.CheckCircle, contentDescription = doneCd, modifier = Modifier.size(16.dp))
-        }
         }
     }
+}
+
+@Composable
+private fun BlockMarks(pinned: Boolean, done: Boolean, pinnedCd: String, doneCd: String) {
+    if (pinned) Icon(Icons.Outlined.PushPin, contentDescription = pinnedCd, modifier = Modifier.size(16.dp))
+    if (done) Icon(Icons.Outlined.CheckCircle, contentDescription = doneCd, modifier = Modifier.size(16.dp))
 }
 
