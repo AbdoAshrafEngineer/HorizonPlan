@@ -196,6 +196,8 @@ class FakeScheduleRepository : ScheduleRepository {
     var nextDiagnostics = PlanDiagnostics(1L, 0, 60, 600, 0, 60, emptyList(), 3)
     var failWith: Exception? = null
     var quick: List<QuickOption> = emptyList()
+    /** Lets a test lay out blocks when planning runs. */
+    var onPlanWeek: suspend () -> Unit = {}
 
     override fun observeDay(day: LocalDate): Flow<List<ScheduledBlock>> =
         blocks.map { list -> list.filter { it.epochDay == day.toEpochDay() } }
@@ -206,6 +208,7 @@ class FakeScheduleRepository : ScheduleRepository {
     override suspend fun planWeek(): PlanDiagnostics {
         calls += "planWeek"
         failWith?.let { throw it }
+        onPlanWeek()
         lastPlan.value = nextDiagnostics
         return nextDiagnostics
     }
