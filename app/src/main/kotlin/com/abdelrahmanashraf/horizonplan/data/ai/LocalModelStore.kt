@@ -1,0 +1,197 @@
+package com.abdelrahmanashraf.horizonplan.data.ai
+
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.withContext
+
+/** Where the optional on-device model lives and how it gets there. */
+sealed interface ModelState {
+    data object Missing : ModelState
+    data class Downloading(val percent: Int) : ModelState
+    data class Ready(val enabled: Boolean) : ModelState
+    data object Failed : ModelState
+}
+
+@Singleton
+class LocalModelStore @Inject constructor(@ApplicationContext private val context: Context) {
+
+    val file: File get() = File(File(context.filesDir, "models"), MODEL_FILE)
+    private val prefs = context.getSharedPreferences("ai", Context.MODE_PRIVATE)
+    private val enabled = MutableStateFlow(prefs.getBoolean(KEY_ENABLED, true))
+    private val changed = MutableStateFlow(0)
+    private val failed = MutableStateFlow(false)
+
+    fun installed(): Boolean = file.exists() && file.length() >= MIN_BYTES
+    fun isEnabled(): Boolean = enabled.value
+
+    val state: Flow<ModelState> = combine(
+        changed, enabled, failed, WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(WORK),
+    ) { _, on, bad, infos ->
+        val work = infos.firstOrNull()
+        when {
+            work?.state == WorkInfo.State.RUNNING || work?.state == WorkInfo.State.ENQUEUED ->
+                ModelState.Downloading(work.progress.getInt(KEY_PROGRESS, 0))
+            installed() -> ModelState.Ready(on)
+            bad || work?.state == WorkInfo.State.FAILED -> ModelState.Failed
+            else -> ModelState.Missing
+        }
+    }
+
+    fun setEnabled(on: Boolean) {
+        prefs.edit().putBoolean(KEY_ENABLED, on).apply()
+        enabled.value = on
+    }
+
+    fun download() {
+        failed.value = false
+        val request = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresStorageNotLow(true).build())
+            .setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.SECONDS)
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.KEEP, request)
+    }
+
+    fun cancel() {
+        WorkManager.getInstance(context).cancelUniqueWork(WORK)
+    }
+
+    fun delete() {
+        cancel()
+        file.delete()
+        partFile().delete()
+        changed.value++
+    }
+
+    /** Copies a .litertlm the user picked (e.g. downloaded on a PC). False when it is not a model file. */
+    suspend fun import(uri: Uri): Boolean = withContext(Dispatchers.IO) {
+        val resolver = context.contentResolver
+        val (name, size) = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0).orEmpty() to c.getLong(1) else "" to 0L
+        } ?: ("" to 0L)
+        if (!name.endsWith(".litertlm", ignoreCase = true) || (size in 1 until MIN_BYTES)) {
+            failed.value = true
+            return@withContext false
+        }
+        val part = partFile()
+        part.parentFile?.mkdirs()
+        val ok = runCatching {
+            resolver.openInputStream(uri)!!.use { input -> part.outputStream().use { input.copyTo(it, 1 shl 16) } }
+            part.length() >= MIN_BYTES && part.renameTo(file)
+        }.getOrDefault(false)
+        if (!ok) part.delete()
+        failed.value = !ok
+        changed.value++
+        ok
+    }
+
+    internal fun partFile() = File(file.parentFile, "$MODEL_FILE.part")
+    internal fun finished() { changed.value++ }
+
+    companion object {
+        const val MODEL_FILE = "gemma3-1b-it-int4.litertlm"
+        /** Published from Hugging Face by the "AI model" workflow (Gemma terms accepted by the repo owner). */
+        const val MODEL_URL = "https://github.com/AbdoAshrafEngineer/HorizonPlan/releases/download/ai-model/$MODEL_FILE"
+        const val MIN_BYTES = 300L * 1024 * 1024
+        const val WORK = "ai_model_download"
+        const val KEY_PROGRESS = "p"
+        private const val KEY_ENABLED = "enabled"
+    }
+}
+
+/** Resumable download: a stopped or failed run picks up where it left off (HTTP Range). */
+class ModelDownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val store = dagger.hilt.android.EntryPointAccessors.fromApplication(applicationContext, AiEntryPoint::class.java).store()
+        val part = store.partFile()
+        part.parentFile?.mkdirs()
+        try {
+            var have = if (part.exists()) part.length() else 0L
+            val conn = (URL(LocalModelStore.MODEL_URL).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 20_000
+                readTimeout = 60_000
+                instanceFollowRedirects = true
+                if (have > 0) setRequestProperty("Range", "bytes=$have-")
+            }
+            val code = conn.responseCode
+            if (code == HttpURLConnection.HTTP_OK) have = 0L // server ignored Range: start over
+            else if (code != HttpURLConnection.HTTP_PARTIAL) return@withContext if (code in 500..599) Result.retry() else Result.failure()
+            val total = have + conn.contentLengthLong.coerceAtLeast(0)
+            conn.inputStream.use { input ->
+                java.io.FileOutputStream(part, have > 0).use { out ->
+                    val buf = ByteArray(1 shl 16)
+                    var done = have
+                    var lastPct = -1
+                    while (true) {
+                        if (isStopped) return@withContext Result.retry()
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        done += n
+                        val pct = if (total > 0) (done * 100 / total).toInt() else 0
+                        if (pct != lastPct) { setProgress(workDataOf(LocalModelStore.KEY_PROGRESS to pct)); lastPct = pct }
+                    }
+                }
+            }
+            if (part.length() < LocalModelStore.MIN_BYTES || (total > 0 && part.length() != total)) {
+                part.delete()
+                return@withContext Result.failure()
+            }
+            if (!verify(part)) {
+                part.delete()
+                return@withContext Result.failure()
+            }
+            if (!part.renameTo(store.file)) return@withContext Result.failure()
+            store.finished()
+            Result.success()
+        } catch (e: java.io.IOException) {
+            if (runAttemptCount < 20) Result.retry() else Result.failure()
+        }
+    }
+
+    /** Checks the published SHA-256 when the release has one. */
+    private fun verify(f: File): Boolean {
+        val expected = runCatching {
+            URL(LocalModelStore.MODEL_URL + ".sha256").openStream().bufferedReader().use { it.readText() }.trim().split(Regex("\\s+")).first()
+        }.getOrNull()?.takeIf { it.length == 64 } ?: return true
+        val md = MessageDigest.getInstance("SHA-256")
+        f.inputStream().use { input ->
+            val buf = ByteArray(1 shl 16)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }.equals(expected, ignoreCase = true)
+    }
+}
+
+@dagger.hilt.EntryPoint
+@dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
+interface AiEntryPoint {
+    fun store(): LocalModelStore
+}

@@ -247,3 +247,14 @@ class FakePhoneUsageRepository(
     }
     override fun appName(packageName: String) = packageName.substringAfterLast('.')
 }
+
+/** On-device model stand-in: off by default; when on, returns [reading] and records what it was asked. */
+class FakeVoiceAi(var ready: Boolean = false, var reading: com.abdelrahmanashraf.horizonplan.domain.voice.AiReading? = null) :
+    com.abdelrahmanashraf.horizonplan.domain.voice.VoiceAi {
+    val asked = mutableListOf<String>()
+    override suspend fun isReady() = ready
+    override suspend fun read(sentence: String, today: java.time.LocalDate, nowMinute: Int): com.abdelrahmanashraf.horizonplan.domain.voice.AiReading? {
+        asked += sentence
+        return reading
+    }
+}

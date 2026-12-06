@@ -85,6 +85,7 @@ abstract class BindingsModule {
     @Binds abstract fun learning(impl: RoomLearningRepository): LearningRepository
     @Binds abstract fun anchors(impl: RoomAnchorRepository): AnchorRepository
     @Binds abstract fun schedule(impl: RoomScheduleRepository): ScheduleRepository
+    @Binds abstract fun voiceAi(impl: com.abdelrahmanashraf.horizonplan.data.ai.GemmaVoiceAi): com.abdelrahmanashraf.horizonplan.domain.voice.VoiceAi
     @Binds abstract fun voice(impl: com.abdelrahmanashraf.horizonplan.data.voice.DataStoreVoiceRepository): com.abdelrahmanashraf.horizonplan.domain.voice.VoiceRepository
     @Binds abstract fun phone(impl: com.abdelrahmanashraf.horizonplan.data.phone.RoomPhoneUsageRepository): com.abdelrahmanashraf.horizonplan.domain.repository.PhoneUsageRepository
 }

@@ -81,6 +81,8 @@ data class VoiceDraft(
     /** The fixed start moved out of an anchor/prayer: the range it avoided. */
     val movedFrom: Int? = null,
     val avoided: MinuteRange? = null,
+    /** The on-device model filled or changed something: always shown for a check, never auto-saved. */
+    val aiUsed: Boolean = false,
 )
 
 /** Where a saved item landed (tasks) or what was set up (anchors, lessons, settings). */
@@ -105,6 +107,8 @@ sealed interface VoiceUi {
     data class Listening(val text: String = "", val preview: List<VoiceItem> = emptyList()) : VoiceUi
     data class Review(val transcript: String, val drafts: List<VoiceDraft>) : VoiceUi
     data object Saving : VoiceUi
+    /** The on-device model is reading the sentence. */
+    data class Thinking(val transcript: String) : VoiceUi
     data class Done(val placements: List<VoicePlacement>, val canUndo: Boolean = true) : VoiceUi
     data class Problem(val transcript: String, val kind: Kind) : VoiceUi {
         enum class Kind { NO_MATCH, NO_TASKS, OFFLINE_UNAVAILABLE, MIC_DENIED, NOT_AVAILABLE, FAILED, HOLD_HINT }
@@ -120,6 +124,7 @@ class VoiceViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val voice: VoiceRepository,
     private val time: TimeProvider,
+    private val ai: com.abdelrahmanashraf.horizonplan.domain.voice.VoiceAi,
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow<VoiceUi>(VoiceUi.Idle)
@@ -169,7 +174,8 @@ class VoiceViewModel @Inject constructor(
             }
             val open = tasks.observeTasks().first()
             val anchorList = anchors.observePlanningAnchors().first()
-            val drafts = items.mapIndexed { i, item -> draftOf(i, item, open, anchorList, settings) }
+            var drafts = items.mapIndexed { i, item -> draftOf(i, item, open, anchorList, settings) }
+            if (!drafts.all { confident(it) }) drafts = withAi(text, drafts)
             if (drafts.all { confident(it) }) save(drafts) else _ui.value = VoiceUi.Review(text, drafts)
         }
     }
@@ -201,35 +207,32 @@ class VoiceViewModel @Inject constructor(
         }
     }
 
+    /** Rules first; only the cards they were unsure about go to the on-device model (if installed). */
+    private suspend fun withAi(text: String, drafts: List<VoiceDraft>): List<VoiceDraft> {
+        if (!runCatching { ai.isReady() }.getOrDefault(false)) return drafts
+        _ui.value = VoiceUi.Thinking(text)
+        val today = time.today()
+        val now = time.nowMinute()
+        return drafts.map { d ->
+            if (confident(d) || d.type == VoiceItemType.SETTING) return@map d
+            val sentence = d.parsed.spoken.ifBlank { text }
+            val reading = kotlinx.coroutines.withTimeoutOrNull(AI_TIMEOUT_MS) { runCatching { ai.read(sentence, today, now) }.getOrNull() }
+                ?: return@map d
+            AiMerge.apply(d, com.abdelrahmanashraf.horizonplan.domain.voice.AiPrompt.trusted(reading, sentence), today, now)
+        }
+    }
+
     private fun minutesBetween(start: Int, end: Int) = if (end > start) end - start else end + 24 * 60 - start
 
     /** Saved without a confirmation tap only when nothing is unsure. */
-    private fun confident(d: VoiceDraft): Boolean = when (d.type) {
-        VoiceItemType.TASK -> d.parsed.isConfident && d.similar == null
+    private fun confident(d: VoiceDraft): Boolean = !d.aiUsed && when (d.type) {
+        VoiceItemType.TASK -> d.parsed.isConfident && d.similar == null && d.extraUnsure.isEmpty()
         VoiceItemType.ANCHOR, VoiceItemType.LESSON -> d.extraUnsure.isEmpty()
         VoiceItemType.SETTING -> true
     }
 
     /** Change what an item is (task <-> anchor <-> lesson), keeping what was said. */
-    fun changeType(key: Int, type: VoiceItemType) = updateDraft(key) { d ->
-        when (type) {
-            VoiceItemType.ANCHOR -> d.copy(
-                type = type,
-                anchorStart = d.start ?: d.anchorStart,
-                anchorEnd = (d.start ?: d.anchorStart) + d.minutes,
-                anchorDate = if (d.type == VoiceItemType.TASK && d.parsed.deadlineSaid) d.deadline else d.anchorDate,
-                extraUnsure = emptySet(),
-            )
-            VoiceItemType.LESSON -> d.copy(type = type, course = d.course.ifBlank { d.title }, lesson = d.lesson.ifBlank { d.title }, extraUnsure = emptySet())
-            VoiceItemType.TASK -> d.copy(
-                type = type,
-                title = if (d.type == VoiceItemType.LESSON) "${d.course} – ${d.lesson}" else d.title,
-                minutes = if (d.type == VoiceItemType.ANCHOR) minutesBetween(d.anchorStart, d.anchorEnd) else d.minutes,
-                start = if (d.type == VoiceItemType.ANCHOR) d.anchorStart else d.start,
-            )
-            VoiceItemType.SETTING -> d
-        }
-    }
+    fun changeType(key: Int, type: VoiceItemType) = updateDraft(key) { d -> AiMerge.convert(d, type) }
 
     fun onProblem(kind: VoiceUi.Problem.Kind) {
         _ui.value = VoiceUi.Problem(lastTranscript, kind)
@@ -525,11 +528,14 @@ class VoiceViewModel @Inject constructor(
             addAll(d.parsed.unsure)
             if (!d.parsed.durationSaid) add(VoiceField.DURATION)
             if (!d.parsed.deadlineSaid) add(VoiceField.DEADLINE)
+            addAll(d.extraUnsure)
         }
         else -> d.extraUnsure
     }
 
     private companion object {
+        /** First use loads the model (can take ~10 s); later reads take a second or two. */
+        const val AI_TIMEOUT_MS = 30_000L
         val CAIRO = PrayerLocation("Cairo", 30.0444, 31.2357, "Africa/Cairo", "EG")
     }
 }

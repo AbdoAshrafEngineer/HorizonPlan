@@ -64,7 +64,61 @@ class VoiceViewModelTest {
         }
     }
 
-    private fun vm() = VoiceViewModel(tasks, schedule, anchors, learning, settings, voice, FakeTimeProvider(today, 8 * 60))
+    private val ai = com.abdelrahmanashraf.horizonplan.testing.FakeVoiceAi()
+    private fun vm() = VoiceViewModel(tasks, schedule, anchors, learning, settings, voice, FakeTimeProvider(today, 8 * 60), ai)
+
+    // ------------------------------------------------------------------ on-device AI
+    @Test
+    fun `clear sentences never wait for the AI`() = runTest(main.dispatcher) {
+        planEverything()
+        ai.ready = true
+        val vm = vm()
+        vm.onFinal("عايز اخلص البيرول موديول ساعتين لحد يوم الأحد ومهم", 0.9f)
+        advanceUntilIdle()
+        assertTrue(ai.asked.isEmpty())
+        assertTrue(vm.ui.value is VoiceUi.Done)
+    }
+
+    @Test
+    fun `AI can turn an unsure task into a fixed time, and it always asks first`() = runTest(main.dispatcher) {
+        ai.ready = true
+        ai.reading = com.abdelrahmanashraf.horizonplan.domain.voice.AiReading(
+            type = com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.ANCHOR, start = 18 * 60, end = 19 * 60, everyDay = true,
+        )
+        val vm = vm()
+        vm.onFinal("Gym 6 to 7 pm daily", 1f)
+        advanceUntilIdle()
+        val d = (vm.ui.value as VoiceUi.Review).drafts.single()
+        assertEquals(com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.ANCHOR, d.type)
+        assertEquals(18 * 60, d.anchorStart)
+        assertEquals(19 * 60, d.anchorEnd)
+        assertTrue(d.aiUsed)
+        assertEquals(listOf("Gym 6 to 7 pm daily"), ai.asked)
+    }
+
+    @Test
+    fun `numbers the AI invents are ignored`() = runTest(main.dispatcher) {
+        ai.ready = true
+        ai.reading = com.abdelrahmanashraf.horizonplan.domain.voice.AiReading(
+            type = com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.TASK, minutes = 45, start = 9 * 60,
+        )
+        val vm = vm()
+        vm.onFinal("call mom", 1f)
+        advanceUntilIdle()
+        val d = (vm.ui.value as VoiceUi.Review).drafts.single()
+        assertEquals("call mom", d.title)
+        assertTrue("45 was never said", d.minutes != 45)
+        assertEquals(null, d.start)
+    }
+
+    @Test
+    fun `AI off or missing changes nothing`() = runTest(main.dispatcher) {
+        val vm = vm()
+        vm.onFinal("call mom", 1f)
+        advanceUntilIdle()
+        assertTrue(ai.asked.isEmpty())
+        assertTrue(!(vm.ui.value as VoiceUi.Review).drafts.single().aiUsed)
+    }
 
     @Test
     fun `clear sentence is saved at once, planned, explained and can be undone`() = runTest(main.dispatcher) {

@@ -310,7 +310,7 @@ private fun SpokenLanguage(arabic: Boolean, content: @Composable () -> Unit) {
 private fun VoiceSheet(ui: VoiceUi, viewModel: VoiceViewModel) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
-        onDismissRequest = { if (ui !is VoiceUi.Listening && ui !is VoiceUi.Saving) viewModel.dismiss() },
+        onDismissRequest = { if (ui !is VoiceUi.Listening && ui !is VoiceUi.Saving && ui !is VoiceUi.Thinking) viewModel.dismiss() },
         sheetState = sheet,
     ) {
         Column(
@@ -330,6 +330,14 @@ private fun VoiceSheet(ui: VoiceUi, viewModel: VoiceViewModel) {
                     CircularProgressIndicator(Modifier.size(24.dp))
                     Spacer(Modifier.width(12.dp))
                     Text(stringResource(R.string.voice_saving))
+                }
+                is VoiceUi.Thinking -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("“${ui.transcript}”", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(24.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text(stringResource(R.string.voice_ai_thinking))
+                    }
                 }
                 is VoiceUi.Done -> DoneContent(ui, viewModel)
                 is VoiceUi.Problem -> ProblemContent(ui, viewModel)
@@ -416,6 +424,13 @@ private fun ReviewContent(ui: VoiceUi.Review, viewModel: VoiceViewModel) {
         ) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (d.type != VoiceItemType.SETTING) TypeChips(d.type) { viewModel.changeType(d.key, it) }
+                if (d.aiUsed) {
+                    Text(
+                        stringResource(R.string.voice_ai_note),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.tertiary,
+                    )
+                }
                 when (d.type) {
                     VoiceItemType.TASK -> TaskDraftBody(d, unsure, viewModel) { pickDateFor = d.key }
                     VoiceItemType.ANCHOR -> AnchorDraftBody(d, unsure, viewModel)

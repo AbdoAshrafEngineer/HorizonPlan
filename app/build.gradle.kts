@@ -138,6 +138,7 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.work.runtime)
+    implementation(libs.litertlm.android)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)
 

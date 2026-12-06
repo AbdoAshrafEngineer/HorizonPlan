@@ -493,4 +493,20 @@
     <string name="voice_lesson_duration">مدة الدرس</string>
     <string name="voice_weekly_goal">الهدف الأسبوعي</string>
     <string name="duration_label">المدة</string>
+    <string name="voice_ai_thinking">بفهم انت قلت إيه…</string>
+    <string name="voice_ai_note">✨ اتقرا بالذكاء الاصطناعي اللي على الموبايل. راجع الأجزاء الملوّنة.</string>
+    <string name="ai_section">فهم ذكي (ذكاء اصطناعي على الموبايل)</string>
+    <string name="ai_hint">Gemma 3 1B بيشتغل على موبايلك وبيساعد لما التطبيق ميبقاش متأكد انت قصدك مهمة ولا وقت ثابت ولا درس. كلامك برضه بيبقى العنوان زي ما قلته بالظبط.</string>
+    <string name="ai_download">تنزيل (584 ميجا)</string>
+    <string name="ai_import">استيراد ملف الموديل</string>
+    <string name="ai_delete">مسح الموديل</string>
+    <string name="ai_cancel">وقف التنزيل</string>
+    <string name="ai_use">استخدم الفهم الذكي</string>
+    <string name="ai_state_missing">مش متنزّل</string>
+    <string name="ai_state_ready">جاهز · بيشتغل من غير نت</string>
+    <string name="ai_state_downloading">بينزل… %1$d%%</string>
+    <string name="ai_state_failed">معرفناش ننزّل الموديل. اتأكد من النت وجرب تاني.</string>
+    <string name="ai_state_bad_file">الملف ده مش موديل Gemma ‏(.litertlm).</string>
+    <string name="ai_wifi">نصيحة: استخدم الواي فاي. التنزيل بيكمل في الخلفية.</string>
+    <string name="ai_license">Gemma مقدَّم بموجب شروط استخدام Gemma.</string>
 </resources>
