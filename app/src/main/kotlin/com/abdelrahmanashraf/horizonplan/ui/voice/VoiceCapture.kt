@@ -227,9 +227,36 @@ fun VoiceSheetHost(viewModel: VoiceViewModel = hiltViewModel()) {
             },
         )
     }
-    if (ui != VoiceUi.Idle) {
+    // While listening, the words show in a panel above the mic (never a sheet over your finger).
+    if (ui != VoiceUi.Idle && ui !is VoiceUi.Listening) {
         val arabic by viewModel.arabic.collectAsStateWithLifecycle()
         SpokenLanguage(arabic) { VoiceSheet(ui, viewModel) }
+    }
+}
+
+/**
+ * Live words while the mic is held, shown just above the mic. Long speech scrolls inside the
+ * panel (newest words stay in view) instead of growing over the button.
+ */
+@Composable
+fun ListeningPanel(viewModel: VoiceViewModel = hiltViewModel()) {
+    val ui by viewModel.ui.collectAsStateWithLifecycle()
+    val listening = ui as? VoiceUi.Listening ?: return
+    val arabic by viewModel.arabic.collectAsStateWithLifecycle()
+    val scroll = rememberScrollState()
+    LaunchedEffect(listening.text, listening.preview.size) { scroll.animateScrollTo(scroll.maxValue) }
+    SpokenLanguage(arabic) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = MaterialTheme.shapes.large,
+            tonalElevation = 2.dp,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).testTag("listening_panel"),
+        ) {
+            Column(
+                Modifier.heightIn(max = 220.dp).verticalScroll(scroll).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) { ListeningContent(listening) }
+        }
     }
 }
 
@@ -240,6 +267,8 @@ private const val TAP_MILLIS = 450L
 @Composable
 fun VoiceBar() {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth().testTag("voice_bar")) {
+        Column {
+        ListeningPanel()
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -251,6 +280,7 @@ fun VoiceBar() {
                 Text(stringResource(R.string.voice_bar_title), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(stringResource(R.string.voice_bar_hint), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+        }
         }
     }
 }

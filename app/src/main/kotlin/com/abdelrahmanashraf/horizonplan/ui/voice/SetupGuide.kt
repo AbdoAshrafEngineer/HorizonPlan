@@ -137,6 +137,8 @@ fun SetupGuide(onFinish: () -> Unit, viewModel: GuideViewModel = hiltViewModel()
                     }
                     StepStatus(index, state)
                 }
+                // Live words appear above the mic while you hold it.
+                ListeningPanel()
                 // The mic: hold, say it, release. Results appear on the card that opens.
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 12.dp),
