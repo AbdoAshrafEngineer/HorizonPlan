@@ -344,4 +344,10 @@
     <string name="insights_apply">Apply</string>
     <string name="insights_pick_range">Pick dates</string>
     <string name="chart_hourly_title">Focus by hour</string>
+    <string name="task_allow_split">Can be split</string>
+    <string name="task_allow_split_hint">Let the planner use smaller free gaps for this task (e.g. 40 min now + 50 min later).</string>
+    <string name="split_title">Use every free minute</string>
+    <string name="split_off">Off</string>
+    <string name="split_min">≥ %1$d min</string>
+    <string name="split_hint">The planner may split work into pieces of at least this length to fill free gaps. Each extra piece counts as a switch, so it only splits when it really helps. Turn it off for a task in its editor.</string>
 </resources>

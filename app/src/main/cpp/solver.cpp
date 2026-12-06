@@ -871,7 +871,7 @@ private:
 
 }  // namespace
 
-DayResult solveDay(const DayInput& input, const SolverConfig& config) {
+static DayResult solveDayWhole(const DayInput& input, const SolverConfig& config) {
     DayResult result;
     const int n = static_cast<int>(input.items.size());
     result.start.assign(n, -1);
@@ -1026,6 +1026,187 @@ DayResult solveDay(const DayInput& input, const SolverConfig& config) {
     result.breaks = m.breaks();
     result.objective = m.objective();
     return result;
+}
+
+DayResult solveDay(const DayInput& input, const SolverConfig& config) {
+    return splitToFillGaps(input, config, solveDayWhole(input, config));
+}
+
+namespace {
+
+struct Seg {
+    int item;
+    int start;
+    int duration;
+};
+
+struct SplitEval {
+    bool valid = false;
+    int violations = 0;
+    double score = -1e18;
+    DayResult detail;
+};
+
+/** Scores a segment layout with the regular day rules: each segment is evaluated as its own item. */
+SplitEval evaluateSegments(const DayInput& in, const SolverConfig& config, const std::vector<Seg>& segs) {
+    DayInput x = in;
+    x.items.clear();
+    std::vector<int> starts;
+    std::vector<int> seen(in.items.size(), 0);
+    for (const Seg& sg : segs) {
+        DayItem it = in.items[sg.item];
+        it.duration = sg.duration;
+        if (seen[sg.item]++ > 0) it.prevStart = -1;  // only the first piece carries the warm start
+        x.items.push_back(it);
+        starts.push_back(it.pinnedStart >= 0 ? it.pinnedStart : sg.start);
+    }
+    for (size_t i = 0; i < in.items.size(); ++i) {  // unplaced items still cost their warm-start penalty
+        if (seen[i]) continue;
+        x.items.push_back(in.items[i]);
+        starts.push_back(-1);
+    }
+    SplitEval e;
+    e.detail = evaluateDay(x, config, starts, &e.valid);
+    e.violations = e.detail.violations;
+    int extra = 0;
+    for (size_t i = 0; i < in.items.size(); ++i) extra += std::max(0, seen[i] - 1);
+    e.score = e.detail.objective - static_cast<double>(config.weights.context) * extra;
+    return e;
+}
+
+std::vector<Interval> freeGaps(const DayInput& in, const std::vector<Seg>& segs) {
+    std::vector<char> busy(kSlotsPerDay, 0);
+    for (const Interval& b : in.blocked)
+        for (int t = std::max(0, b.start / kSlotMinutes); t < std::min(kSlotsPerDay, (b.end + kSlotMinutes - 1) / kSlotMinutes); ++t) busy[t] = 1;
+    for (const Seg& sg : segs)
+        for (int t = sg.start / kSlotMinutes; t < std::min(kSlotsPerDay, (sg.start + sg.duration + kSlotMinutes - 1) / kSlotMinutes); ++t) busy[t] = 1;
+    std::vector<Interval> gaps;
+    const int from = std::clamp((in.nowMinute + kSlotMinutes - 1) / kSlotMinutes, 0, kSlotsPerDay);
+    for (int t = from; t < kSlotsPerDay;) {
+        if (busy[t]) {
+            ++t;
+            continue;
+        }
+        int e = t;
+        while (e < kSlotsPerDay && !busy[e]) ++e;
+        gaps.push_back({t * kSlotMinutes, e * kSlotMinutes});
+        t = e;
+    }
+    return gaps;
+}
+
+int floor5(int m) { return m / kSlotMinutes * kSlotMinutes; }
+
+}  // namespace
+
+DayResult splitToFillGaps(const DayInput& in, const SolverConfig& config, const DayResult& plan) {
+    const int n = static_cast<int>(in.items.size());
+    bool any = false;
+    for (const DayItem& it : in.items) any = any || (it.minPiece > 0 && it.pinnedStart < 0);
+    if (!any || static_cast<int>(plan.start.size()) != n) return plan;
+
+    std::vector<Seg> segs;
+    std::vector<char> split(n, 0);
+    for (const DayPiece& p : plan.pieces) {
+        segs.push_back({p.item, p.start, p.duration});
+        split[p.item] = 1;
+    }
+    for (int i = 0; i < n; ++i)
+        if (!split[i] && plan.start[i] >= 0) segs.push_back({i, plan.start[i], in.items[i].duration});
+
+    SplitEval current = evaluateSegments(in, config, segs);
+    if (!current.valid) return plan;
+    const int baseViolations = current.violations;
+
+    for (int round = 0; round < 4 * n + 8; ++round) {
+        const std::vector<Interval> gaps = freeGaps(in, segs);
+        if (gaps.empty()) break;
+        SplitEval best = current;
+        std::vector<Seg> bestSegs;
+        auto consider = [&](std::vector<Seg> candidate) {
+            const SplitEval e = evaluateSegments(in, config, candidate);
+            if (e.valid && e.violations <= baseViolations && e.score > best.score + 1e-6) {
+                best = e;
+                bestSegs = std::move(candidate);
+            }
+        };
+        for (int i = 0; i < n; ++i) {
+            const DayItem& it = in.items[i];
+            if (it.minPiece <= 0 || it.pinnedStart >= 0) continue;
+            const int m = std::max(kSlotMinutes, floor5(it.minPiece));
+            std::vector<int> mine;
+            for (int k = 0; k < static_cast<int>(segs.size()); ++k)
+                if (segs[k].item == i) mine.push_back(k);
+
+            if (mine.empty()) {
+                // Not placed: spread it over the earliest gaps (all of it, today, or nothing).
+                std::vector<Seg> candidate = segs;
+                int remaining = it.duration;
+                int pieces = 0;
+                for (const Interval& g : gaps) {
+                    if (remaining == 0 || pieces == kMaxPieces) break;
+                    int take = floor5(std::min(g.end - g.start, remaining));
+                    if (remaining - take > 0 && remaining - take < m) take = remaining - m;
+                    if (take < m && take != remaining) continue;
+                    if (take <= 0) continue;
+                    candidate.push_back({i, g.start, take});
+                    remaining -= take;
+                    ++pieces;
+                }
+                if (remaining == 0 && pieces > 1) consider(std::move(candidate));
+                continue;
+            }
+
+            // Placed: pull work from its earliest piece into an earlier gap.
+            int first = mine.front();
+            for (int k : mine)
+                if (segs[k].start < segs[first].start) first = k;
+            const Seg f = segs[first];
+            for (const Interval& g : gaps) {
+                if (g.start >= f.start) break;
+                const int room = floor5(g.end - g.start);
+                if (room >= f.duration) {  // the whole piece fits earlier: move it, no split needed
+                    std::vector<Seg> candidate = segs;
+                    candidate[first].start = g.start;
+                    consider(std::move(candidate));
+                    continue;
+                }
+                if (static_cast<int>(mine.size()) >= kMaxPieces) continue;
+                const int take = std::min(room, f.duration - m);
+                if (take < m) continue;
+                std::vector<Seg> candidate = segs;
+                candidate[first].duration = f.duration - take;  // the rest stays where it was
+                candidate.push_back({i, g.start, take});
+                consider(std::move(candidate));
+            }
+        }
+        if (bestSegs.empty()) break;
+        segs = std::move(bestSegs);
+        current = best;
+    }
+
+    // Build the result in item terms.
+    DayResult out = plan;
+    out.pieces.clear();
+    out.start.assign(n, -1);
+    out.status.assign(n, kDeferred);
+    out.reason = plan.reason;
+    std::vector<std::vector<Seg>> byItem(n);
+    for (const Seg& sg : segs) byItem[sg.item].push_back(sg);
+    for (int i = 0; i < n; ++i) {
+        auto& list = byItem[i];
+        if (list.empty()) continue;
+        std::sort(list.begin(), list.end(), [](const Seg& a, const Seg& b) { return a.start < b.start; });
+        out.start[i] = list.front().start;
+        out.status[i] = kScheduled;
+        out.reason[i] = kReasonNone;
+        if (list.size() > 1)
+            for (const Seg& sg : list) out.pieces.push_back({i, sg.start, sg.duration});
+    }
+    out.breaks = current.detail.breaks;
+    out.violations = current.detail.violations;
+    out.objective = current.score;
+    return out;
 }
 
 DayResult evaluateDay(const DayInput& input, const SolverConfig& config, const std::vector<int>& starts, bool* valid) {

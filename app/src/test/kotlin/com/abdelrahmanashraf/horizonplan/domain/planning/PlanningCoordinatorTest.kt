@@ -1,5 +1,6 @@
 package com.abdelrahmanashraf.horizonplan.domain.planning
 
+import com.abdelrahmanashraf.horizonplan.domain.engine.MinuteRange
 import com.abdelrahmanashraf.horizonplan.domain.model.Anchor
 import com.abdelrahmanashraf.horizonplan.domain.model.AnchorKind
 import com.abdelrahmanashraf.horizonplan.domain.model.BlockStatus
@@ -150,5 +151,41 @@ class PlanningCoordinatorTest {
     fun `task due in the past is still planned as overdue`() {
         val outcome = coordinator.planWeek(snapshot(listOf(task(1, 60, -3))))
         assertTrue(outcome.blocks.any { it.taskId == 1L })
+    }
+
+    // ------------------------------------------------------------------ splitting
+    @Test
+    fun `split setting and per-task flag decide which items may be split`() {
+        coordinator.planWeek(snapshot(listOf(task(1, 60, 0), task(2, 60, 0).copy(allowSplit = false))))
+        val byTitle = engine.lastDayItems.filter { it.pinnedStart < 0 }
+        assertTrue(byTitle.any { it.minPiece == 20 })
+        assertTrue(byTitle.any { it.minPiece == 0 })
+        val off = snapshot(listOf(task(1, 60, 0))).let { it.copy(settings = it.settings.copy(splitMinPiece = 0)) }
+        coordinator.planWeek(off)
+        assertTrue(engine.lastDayItems.all { it.minPiece == 0 })
+    }
+
+    @Test
+    fun `split pieces become separate blocks of the same task`() {
+        val splitting = object : com.abdelrahmanashraf.horizonplan.domain.engine.SchedulerEngine by engine {
+            override fun solveDay(request: com.abdelrahmanashraf.horizonplan.domain.engine.DaySolveRequest) =
+                engine.solveDay(request).let { r ->
+                    r.copy(
+                        outcomes = r.outcomes.mapIndexed { i, o ->
+                            val item = request.items[i]
+                            if (item.minPiece > 0 && o.status == com.abdelrahmanashraf.horizonplan.domain.engine.EngineStatus.SCHEDULED && item.durationMinutes == 90) {
+                                o.copy(start = 600, pieces = listOf(MinuteRange(600, 640), MinuteRange(700, 750)))
+                            } else {
+                                o
+                            }
+                        },
+                    )
+                }
+        }
+        val outcome = PlanningCoordinator(splitting) { 0L }.planWeek(snapshot(listOf(task(1, 90, 0))))
+        val pieces = outcome.blocks.filter { it.taskId == 1L && it.epochDay == t }.sortedBy { it.startMinute }
+        assertEquals(listOf(600 to 40, 700 to 50), pieces.map { it.startMinute to it.durationMinutes })
+        assertEquals(listOf("T1#0", "T1#0~1"), pieces.map { it.itemKey })
+        assertEquals(90, outcome.blocks.filter { it.taskId == 1L }.sumOf { it.durationMinutes })
     }
 }

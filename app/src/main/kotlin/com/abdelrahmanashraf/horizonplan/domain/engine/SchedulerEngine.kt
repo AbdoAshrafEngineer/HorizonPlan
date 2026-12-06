@@ -76,6 +76,8 @@ data class DaySolveItem(
     val categoryId: Int,
     val pinnedStart: Int = -1,
     val prevStart: Int = -1,
+    /** > 0 lets the solver split this item into pieces of at least this many minutes. */
+    val minPiece: Int = 0,
 )
 
 data class MinuteRange(val start: Int, val end: Int) {
@@ -92,7 +94,13 @@ data class DaySolveRequest(
     val breakLengthMinutes: Int,
 )
 
-data class DayItemOutcome(val start: Int, val status: Int, val reason: Int)
+data class DayItemOutcome(
+    val start: Int,
+    val status: Int,
+    val reason: Int,
+    /** When the item was split to fill gaps: its pieces in time order (empty = one block). */
+    val pieces: List<MinuteRange> = emptyList(),
+)
 
 data class DaySolveResult(
     val outcomes: List<DayItemOutcome>,

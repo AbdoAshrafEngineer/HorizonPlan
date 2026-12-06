@@ -206,6 +206,22 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
                     onSelect = viewModel::setWeekStart,
                 )
             }
+            item { SectionTitle(stringResource(R.string.split_title)) }
+            item {
+                SegmentedChoice(
+                    options = listOf(0, 15, 20, 30),
+                    selected = listOf(0, 15, 20, 30).minBy { kotlin.math.abs(it - settings.splitMinPiece) },
+                    label = { if (it == 0) stringResource(R.string.split_off) else stringResource(R.string.split_min, it) },
+                    onSelect = viewModel::setSplitMinPiece,
+                )
+            }
+            item {
+                Text(
+                    stringResource(R.string.split_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             item { SectionTitle(stringResource(R.string.phone_section_title)) }
             item {
                 val access by viewModel.phoneAccess.collectAsStateWithLifecycle()

@@ -48,7 +48,7 @@ if(HORIZON_WITH_HIGHS)
     target_link_libraries(horizon_core PRIVATE highs::highs)
 endif()
 
-add_executable(solver_tests week_solver_test.cpp day_solver_test.cpp codec_quick_test.cpp best_mode_edge_test.cpp)
+add_executable(solver_tests week_solver_test.cpp day_solver_test.cpp codec_quick_test.cpp best_mode_edge_test.cpp split_test.cpp)
 target_link_libraries(solver_tests PRIVATE horizon_core GTest::gtest_main)
 target_compile_options(solver_tests PRIVATE -Wall -Wextra)
 

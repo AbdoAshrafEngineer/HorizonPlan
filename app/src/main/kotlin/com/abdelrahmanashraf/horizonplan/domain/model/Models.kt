@@ -33,6 +33,8 @@ data class Task(
     val pinnedStartMinute: Int? = null,
     val pinnedEpochDay: Long? = null,
     val createdAtMillis: Long = 0,
+    /** The planner may split this task into pieces to use free gaps (e.g. 40 min now + 50 min later). */
+    val allowSplit: Boolean = true,
 )
 
 enum class AnchorKind { WORK, SLEEP, MEAL, MEETING, COMMUTE, OTHER, PRAYER }
@@ -175,6 +177,8 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 data class UserSettings(
     val planMode: PlanMode = PlanMode.FAST,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    /** Smallest piece when splitting work to fill gaps; 0 turns splitting off everywhere. */
+    val splitMinPiece: Int = 20,
     val phone: com.abdelrahmanashraf.horizonplan.domain.phone.PhoneSettings = com.abdelrahmanashraf.horizonplan.domain.phone.PhoneSettings(),
     val energy: EnergyProfile = EnergyProfile.MORNING_LARK,
     val customCurve: List<Int> = EnergyProfile.MORNING_LARK.hourly,

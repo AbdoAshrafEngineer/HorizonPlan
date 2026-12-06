@@ -14,7 +14,7 @@ import androidx.room.TypeConverters
         PlanRunEntity::class,
         PhoneSessionEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)

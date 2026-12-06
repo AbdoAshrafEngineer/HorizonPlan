@@ -11,7 +11,7 @@
 
 namespace horizon::flat {
 
-constexpr int kContractVersion = 1;
+constexpr int kContractVersion = 2;  // v2: day items carry minPiece, day results carry pieces
 
 // ---- params[] (shared by all entry points)
 enum Param : int {
@@ -39,8 +39,8 @@ constexpr int kWeekItemStride = 11;
 // id, duration, priority, load, category, earliestDay, deadlineDay, prereqIndex,
 // isLearning, prevDay, fixedDay
 
-// ---- day items: stride 7
-constexpr int kDayItemStride = 7;
+// ---- day items: stride 8 [id, duration, priority, load, category, pinnedStart, prevStart, minPiece]
+constexpr int kDayItemStride = 8;
 // id, duration, priority, load, category, pinnedStart, prevStart
 
 // ---- quick-window candidates: stride 6

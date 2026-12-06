@@ -26,6 +26,8 @@ data class TaskEntity(
     val pinnedStartMinute: Int?,
     val pinnedEpochDay: Long?,
     val createdAtMillis: Long,
+    /** v3: may the planner split this task to fill free gaps. */
+    @androidx.room.ColumnInfo(defaultValue = "1") val allowSplit: Boolean = true,
 )
 
 @Entity(tableName = "anchors")

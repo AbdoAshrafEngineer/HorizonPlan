@@ -394,6 +394,7 @@ DayResult solveDayBest(const DayInput& in, const SolverConfig& config, int timeL
     }
     bool valid = false;
     DayResult exact = evaluateDay(in, config, starts, &valid);
+    if (valid) exact = splitToFillGaps(in, config, exact);  // same gap-filling as the fast plan
     exact.iterations = heuristic.iterations;
     meta.bound = exact.objective;  // the MIP ignores switch penalties, so its bound is not comparable
     if (valid && exact.violations <= heuristic.violations && exact.objective > heuristic.objective + 1e-6) {

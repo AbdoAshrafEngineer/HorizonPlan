@@ -335,4 +335,10 @@
     <string name="insights_apply">تطبيق</string>
     <string name="insights_pick_range">اختار التواريخ</string>
     <string name="chart_hourly_title">التركيز بالساعة</string>
+    <string name="task_allow_split">ممكن تتقسّم</string>
+    <string name="task_allow_split_hint">اسمح للمخطط يستغل فراغات أصغر للمهمة دي (مثلًا 40 دقيقة دلوقتي + 50 بعدين).</string>
+    <string name="split_title">استغل كل دقيقة فاضية</string>
+    <string name="split_off">إيقاف</string>
+    <string name="split_min">≥ %1$d د</string>
+    <string name="split_hint">المخطط ممكن يقسم الشغل لأجزاء مش أقل من المدة دي علشان يملا الفراغات. كل جزء زيادة بيتحسب كتنقّل، فمش هيقسم إلا لو فعلًا مفيد. تقدر تقفلها لأي مهمة من صفحة تعديلها.</string>
 </resources>

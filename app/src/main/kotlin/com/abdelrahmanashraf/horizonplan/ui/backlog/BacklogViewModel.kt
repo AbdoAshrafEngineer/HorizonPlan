@@ -37,6 +37,7 @@ data class TaskDraft(
     val pinDate: LocalDate = deadline,
     val pinMinute: Int = 9 * 60,
     val isCompleted: Boolean = false,
+    val allowSplit: Boolean = true,
 ) {
     val isValid: Boolean get() = title.isNotBlank() && durationMinutes > 0
 }
@@ -134,6 +135,7 @@ class BacklogViewModel @Inject constructor(
                 pinDate = task.pinnedEpochDay?.let(LocalDate::ofEpochDay) ?: LocalDate.ofEpochDay(task.deadlineEpochDay),
                 pinMinute = task.pinnedStartMinute ?: 9 * 60,
                 isCompleted = task.isCompleted,
+                allowSplit = task.allowSplit,
             ),
         )
     }
@@ -161,6 +163,7 @@ class BacklogViewModel @Inject constructor(
                     isPinned = draft.pinned,
                     pinnedStartMinute = if (draft.pinned) draft.pinMinute else null,
                     pinnedEpochDay = if (draft.pinned) draft.pinDate.toEpochDay() else null,
+                    allowSplit = draft.allowSplit,
                 ),
             )
         }

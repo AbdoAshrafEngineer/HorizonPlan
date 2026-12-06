@@ -89,6 +89,7 @@ DayInput decodeDay(const std::vector<int>& params, const std::vector<int>& energ
         it.category = r[4];
         it.pinnedStart = r[5] >= 0 ? std::min(r[5], kMinutesPerDay - 1) : -1;
         it.prevStart = r[6] >= 0 ? std::min(r[6], kMinutesPerDay - 1) : -1;
+        it.minPiece = std::clamp(r[7], 0, kMinutesPerDay);
     }
     return in;
 }
@@ -101,6 +102,9 @@ std::vector<int> encodeDay(const DayResult& r) {
     out.insert(out.end(), {kContractVersion, n, b, r.violations, r.iterations});
     for (int i = 0; i < n; ++i) out.insert(out.end(), {r.start[i], r.status[i], r.reason[i]});
     for (const Interval& iv : r.breaks) out.insert(out.end(), {iv.start, iv.end});
+    // v2 tail: split pieces as (item, start, duration).
+    out.push_back(static_cast<int>(r.pieces.size()));
+    for (const DayPiece& p : r.pieces) out.insert(out.end(), {p.item, p.start, p.duration});
     return out;
 }
 

@@ -286,6 +286,7 @@ TEST(CodecEdge, MalformedArraysDoNotCrash) {
     EXPECT_NO_FATAL_FAILURE(flat::runWeek(params, cap, high, partial));
     EXPECT_NO_FATAL_FAILURE(flat::runWeek({}, {}, {}, {}));
     EXPECT_NO_FATAL_FAILURE(flat::runDay(params, {}, {1}, partial));
+    EXPECT_NO_FATAL_FAILURE(flat::runDay(params, {}, {}, {1, 60, 3, 2, 0, -1, -1, 9999}));
 }
 
 // ------------------------------------------------------------------ randomized properties

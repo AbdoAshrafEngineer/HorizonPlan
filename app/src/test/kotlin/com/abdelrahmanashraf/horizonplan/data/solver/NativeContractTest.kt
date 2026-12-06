@@ -54,11 +54,26 @@ class NativeContractTest {
             EngineConfig(), List(24) { 5 }, listOf(MinuteRange(0, 420)),
             listOf(DaySolveItem(0, 45, 3, 3, 0, pinnedStart = -1, prevStart = 540)), 480, 90, 10,
         )
-        assertArrayEquals(intArrayOf(0, 45, 3, 3, 0, -1, 540), NativeContract.dayItems(request))
+        assertArrayEquals(intArrayOf(0, 45, 3, 3, 0, -1, 540, 0), NativeContract.dayItems(request))
         assertArrayEquals(intArrayOf(0, 420), NativeContract.blocked(request.blocked))
-        val decoded = NativeContract.decodeDay(intArrayOf(1, 1, 1, 0, 42, 540, 0, 0, 585, 595))
+        val decoded = NativeContract.decodeDay(intArrayOf(2, 1, 1, 0, 42, 540, 0, 0, 585, 595, 0))
         assertEquals(540, decoded.outcomes.single().start)
         assertEquals(listOf(MinuteRange(585, 595)), decoded.breaks)
+        assertEquals(emptyList<MinuteRange>(), decoded.outcomes.single().pieces)
+    }
+
+    @Test
+    fun `day decode returns split pieces in time order`() {
+        // header, 2 items, 0 breaks, then 3 pieces: item 0 at 900+40 and 980+50, item 1 none
+        val raw = intArrayOf(2, 2, 0, 0, 7, 900, 0, 0, -1, 1, 6, 2, 0, 980, 50, 0, 900, 40)
+        val decoded = NativeContract.decodeDay(raw)
+        assertEquals(listOf(MinuteRange(900, 940), MinuteRange(980, 1030)), decoded.outcomes[0].pieces)
+        assertEquals(emptyList<MinuteRange>(), decoded.outcomes[1].pieces)
+    }
+
+    @Test
+    fun `older results without a pieces tail still decode`() {
+        assertEquals(emptyList<MinuteRange>(), NativeContract.decodeDay(intArrayOf(2, 1, 0, 0, 1, 540, 0, 0)).outcomes.single().pieces)
     }
 
     @Test

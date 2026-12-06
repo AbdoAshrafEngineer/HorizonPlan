@@ -57,6 +57,7 @@ interface SettingsRepository {
     suspend fun setPlanMode(mode: com.abdelrahmanashraf.horizonplan.domain.model.PlanMode)
     suspend fun setThemeMode(mode: com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode)
     suspend fun setPhone(phone: com.abdelrahmanashraf.horizonplan.domain.phone.PhoneSettings)
+    suspend fun setSplitMinPiece(minutes: Int)
     suspend fun markSeeded()
     suspend fun markOnboarded()
     suspend fun markDemoRemoved()

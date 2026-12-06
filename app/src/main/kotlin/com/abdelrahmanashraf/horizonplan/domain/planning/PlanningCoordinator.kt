@@ -447,7 +447,10 @@ class PlanningCoordinator(
                 val placed = active.withIndex()
                     .filter { (i, it) -> result.starts[i] >= 0 && it.key !in unplacedKeys }
                     .map { (i, it) -> it to result.starts[i] }
-                return toBlocks(s, d, relabelChains(placed), result.breaks) to dropped
+                val pieces = active.withIndex()
+                    .filter { (i, it) -> result.pieces[i].isNotEmpty() && it.key !in unplacedKeys }
+                    .associate { (i, it) -> it.key to result.pieces[i] }
+                return toBlocks(s, d, relabelChains(placed, pieces.keys), result.breaks, pieces) to dropped
             }
             warm = active.withIndex().filter { (i, _) -> result.starts[i] >= 0 }.associate { (i, it) -> it.key to result.starts[i] }
             dropped += unplacedNow
@@ -456,7 +459,7 @@ class PlanningCoordinator(
         error("unreachable")
     }
 
-    private class DayRun(val starts: IntArray, val breaks: List<MinuteRange>)
+    private class DayRun(val starts: IntArray, val breaks: List<MinuteRange>, val pieces: List<List<MinuteRange>>)
 
     private fun solveSingleDay(
         s: HorizonSnapshot,
@@ -475,7 +478,10 @@ class PlanningCoordinator(
 
         val solveItems = items.mapIndexed { i, item ->
             val prev = warm[item.key] ?: split.prev[item.key]?.takeIf { it.first == d }?.second ?: -1
-            DaySolveItem(i, item.durationMinutes, item.priority, item.load, item.category.nativeId, pinnedStart = -1, prevStart = prev)
+            DaySolveItem(
+                i, item.durationMinutes, item.priority, item.load, item.category.nativeId, pinnedStart = -1, prevStart = prev,
+                minPiece = if (item.splittable) s.settings.splitMinPiece.coerceAtLeast(0) else 0,
+            )
         } + fixed.mapIndexed { j, b ->
             DaySolveItem(items.size + j, b.durationMinutes, b.priority, b.cognitiveLoad, b.category.nativeId, pinnedStart = b.startMinute)
         }
@@ -494,16 +500,18 @@ class PlanningCoordinator(
             val o = result.outcomes[i]
             if (o.status == EngineStatus.SCHEDULED) o.start else -1
         }
-        return DayRun(starts, result.breaks)
+        val pieces = List(items.size) { i -> if (starts[i] >= 0) result.outcomes[i].pieces else emptyList() }
+        return DayRun(starts, result.breaks, pieces)
     }
 
     /**
      * Chunks/sessions of the same task or module are interchangeable pieces; the day tier does not
      * model order inside a day, so give the earliest start to the earliest piece when lengths match.
      */
-    private fun relabelChains(placed: List<Pair<PlanItem, Int>>): List<Pair<PlanItem, Int>> {
+    private fun relabelChains(placed: List<Pair<PlanItem, Int>>, splitKeys: Set<String> = emptySet()): List<Pair<PlanItem, Int>> {
         val result = placed.toMutableList()
-        val groups = placed.indices.groupBy { idx ->
+        // Split items keep their own pieces, so they never trade places with another chunk.
+        val groups = placed.indices.filter { placed[it].first.key !in splitKeys }.groupBy { idx ->
             val item = placed[idx].first
             item.taskId?.let { "T$it" } ?: item.moduleId?.let { "M$it" } ?: item.key
         }
@@ -525,14 +533,20 @@ class PlanningCoordinator(
         d: Int,
         placed: List<Pair<PlanItem, Int>>,
         breaks: List<MinuteRange>,
+        pieces: Map<String, List<MinuteRange>> = emptyMap(),
     ): List<ScheduledBlock> {
         val epoch = s.today.toEpochDay() + d
-        val blocks = placed.map { (item, start) ->
-            ScheduledBlock(
-                epochDay = epoch, startMinute = start, durationMinutes = item.durationMinutes, type = item.type,
-                title = item.title, category = item.category, cognitiveLoad = item.load, priority = item.priority,
-                itemKey = item.key, taskId = item.taskId, goalId = item.goalId, moduleId = item.moduleId,
-            )
+        val blocks = placed.flatMap { (item, start) ->
+            // A split item becomes one block per piece; the first keeps the item key (warm start).
+            val ranges = pieces[item.key]?.takeIf { it.size > 1 } ?: listOf(MinuteRange(start, start + item.durationMinutes))
+            ranges.mapIndexed { k, r ->
+                ScheduledBlock(
+                    epochDay = epoch, startMinute = r.start, durationMinutes = r.length, type = item.type,
+                    title = item.title, category = item.category, cognitiveLoad = item.load, priority = item.priority,
+                    itemKey = if (k == 0) item.key else "${item.key}~$k",
+                    taskId = item.taskId, goalId = item.goalId, moduleId = item.moduleId,
+                )
+            }
         }
         val breakBlocks = breaks.map { r ->
             ScheduledBlock(

@@ -15,7 +15,7 @@ import com.abdelrahmanashraf.horizonplan.domain.engine.WeekSolveResult
  * Pure Kotlin so the encoding is covered by JVM unit tests.
  */
 object NativeContract {
-    const val VERSION = 1
+    const val VERSION = 2
 
     // params[] indices
     const val P_SEED = 0
@@ -37,7 +37,7 @@ object NativeContract {
     const val PARAM_COUNT = 16
 
     const val WEEK_ITEM_STRIDE = 11
-    const val DAY_ITEM_STRIDE = 7
+    const val DAY_ITEM_STRIDE = 8
     const val QUICK_STRIDE = 6
     const val WEEK_HEADER = 9
     const val DAY_HEADER = 5
@@ -121,6 +121,7 @@ object NativeContract {
             out[o + 4] = it.categoryId
             out[o + 5] = it.pinnedStart
             out[o + 6] = it.prevStart
+            out[o + 7] = it.minPiece
         }
         return out
     }
@@ -143,8 +144,13 @@ object NativeContract {
             DayItemOutcome(start = raw[o], status = raw[o + 1], reason = raw[o + 2])
         }
         val base = DAY_HEADER + n * 3
+        // v2 tail after the breaks: piece count, then (item, start, duration) per piece.
+        val tail = base + breaks * 2
+        val pieceCount = raw.getOrElse(tail) { 0 }
+        val pieces = List(pieceCount) { p -> Triple(raw[tail + 1 + p * 3], raw[tail + 2 + p * 3], raw[tail + 3 + p * 3]) }
+            .groupBy({ it.first }, { MinuteRange(it.second, it.second + it.third) })
         return DaySolveResult(
-            outcomes = outcomes,
+            outcomes = outcomes.mapIndexed { i, o -> pieces[i]?.let { o.copy(pieces = it.sortedBy { r -> r.start }) } ?: o },
             breaks = List(breaks) { MinuteRange(raw[base + it * 2], raw[base + it * 2 + 1]) },
             violations = raw[3],
             iterations = raw[4],

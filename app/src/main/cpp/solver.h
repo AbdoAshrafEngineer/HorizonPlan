@@ -136,6 +136,14 @@ struct DayItem {
     int category = 0;
     int pinnedStart = -1;  // >= 0 locks the start minute
     int prevStart = -1;    // warm start, -1 if new
+    int minPiece = 0;      // > 0: may be split into pieces of at least this many minutes
+};
+
+/** One piece of a split day item. */
+struct DayPiece {
+    int item = 0;
+    int start = 0;
+    int duration = 0;
 };
 
 struct DayInput {
@@ -155,9 +163,21 @@ struct DayResult {
     int violations = 0;        // break-rule violations caused by user pins only
     int iterations = 0;
     double objective = 0.0;
+    /** Pieces of items that were split (two or more per such item); start[] holds the first piece. */
+    std::vector<DayPiece> pieces;
 };
 
 DayResult solveDay(const DayInput& input, const SolverConfig& config);
+
+/**
+ * Preemption pass ("exploit every minute"): splits items that allow it (minPiece > 0) so that
+ * free gaps are used — pulls part of a later block into an earlier gap, or places a block that
+ * fits no single gap across several gaps. Every piece is at least minPiece long, items get at
+ * most kMaxPieces pieces, and each extra piece costs like a context switch. A move is kept only
+ * if the full objective improves and no break-rule violation is added.
+ */
+DayResult splitToFillGaps(const DayInput& input, const SolverConfig& config, const DayResult& plan);
+constexpr int kMaxPieces = 4;
 
 // ---------------------------------------------------------------- plan evaluation
 // Score / validate a plan produced elsewhere (e.g. by CP-SAT) with exactly the same rules,

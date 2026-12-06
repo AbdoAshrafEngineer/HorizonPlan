@@ -57,17 +57,18 @@ TEST(FlatCodec, DayRoundTripLayout) {
     params[kNowMinute] = 8 * 60;
     const std::vector<int> energy(24, 6);
     const std::vector<int> blocked = {0, 7 * 60, 12 * 60, 13 * 60, 23 * 60, 1440};
-    // id, dur, prio, load, cat, pinnedStart, prevStart
+    // id, dur, prio, load, cat, pinnedStart, prevStart, minPiece
     const std::vector<int> items = {
-        1, 60, 3, 3, 0, -1, -1,
-        2, 30, 2, 1, 3, 10 * 60, -1,
+        1, 60, 3, 3, 0, -1, -1, 0,
+        2, 30, 2, 1, 3, 10 * 60, -1, 0,
     };
     const std::vector<int> out = runDay(params, energy, blocked, items);
     ASSERT_GE(out.size(), static_cast<size_t>(kDayHeader + 2 * 3));
     EXPECT_EQ(out[0], kContractVersion);
     EXPECT_EQ(out[1], 2);
     const int breaks = out[2];
-    EXPECT_EQ(out.size(), static_cast<size_t>(kDayHeader + 2 * 3 + breaks * 2));
+    EXPECT_EQ(out.size(), static_cast<size_t>(kDayHeader + 2 * 3 + breaks * 2 + 1));
+    EXPECT_EQ(out.back(), 0) << "no pieces when nothing may be split";
     EXPECT_GE(out[kDayHeader + 0], 8 * 60);
     EXPECT_EQ(out[kDayHeader + 3], 10 * 60);  // pinned
 }

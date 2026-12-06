@@ -43,6 +43,7 @@ class GreedyFakeEngine : SchedulerEngine {
     var dayCalls = 0
     var lastWeekConfig: com.abdelrahmanashraf.horizonplan.domain.engine.EngineConfig? = null
     var lastDayConfig: com.abdelrahmanashraf.horizonplan.domain.engine.EngineConfig? = null
+    var lastDayItems: List<com.abdelrahmanashraf.horizonplan.domain.engine.DaySolveItem> = emptyList()
 
     override fun solveWeek(request: WeekSolveRequest): WeekSolveResult {
         weekCalls++
@@ -88,6 +89,7 @@ class GreedyFakeEngine : SchedulerEngine {
     override fun solveDay(request: DaySolveRequest): DaySolveResult {
         dayCalls++
         lastDayConfig = request.config
+        lastDayItems = request.items
         val busy = BooleanArray(1440)
         request.blocked.forEach { r -> for (m in r.start until r.end) busy[m] = true }
         request.items.filter { it.pinnedStart >= 0 }.forEach { p ->
@@ -142,6 +144,7 @@ class FakeSettingsRepository(initial: UserSettings = UserSettings(isSeeded = tru
     override suspend fun setPlanMode(mode: com.abdelrahmanashraf.horizonplan.domain.model.PlanMode) = state.update { it.copy(planMode = mode) }
     override suspend fun setThemeMode(mode: com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode) = state.update { it.copy(themeMode = mode) }
     override suspend fun setPhone(phone: com.abdelrahmanashraf.horizonplan.domain.phone.PhoneSettings) = state.update { it.copy(phone = phone) }
+    override suspend fun setSplitMinPiece(minutes: Int) = state.update { it.copy(splitMinPiece = minutes) }
     override suspend fun markSeeded() = state.update { it.copy(isSeeded = true) }
     override suspend fun markOnboarded() = state.update { it.copy(isOnboarded = true) }
     override suspend fun markDemoRemoved() = state.update { it.copy(isDemoRemoved = true) }

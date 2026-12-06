@@ -44,6 +44,7 @@ class DataStoreSettingsRepository @Inject constructor(
         val PLAN_MODE = stringPreferencesKey("plan_mode")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val PHONE_ENABLED = booleanPreferencesKey("phone_enabled")
+        val SPLIT_MIN_PIECE = intPreferencesKey("split_min_piece")
         val PHONE_GOAL = intPreferencesKey("phone_goal")
         val PHONE_CHECK = booleanPreferencesKey("phone_check_plan")
         val PHONE_RECLAIM = booleanPreferencesKey("phone_reclaim")
@@ -107,6 +108,10 @@ class DataStoreSettingsRepository @Inject constructor(
         }
     }
 
+    override suspend fun setSplitMinPiece(minutes: Int) {
+        dataStore.edit { it[Keys.SPLIT_MIN_PIECE] = minutes.coerceIn(0, 60) }
+    }
+
     override suspend fun setLanguage(language: AppLanguage) {
         dataStore.edit { it[Keys.LANGUAGE] = language.name }
     }
@@ -156,6 +161,7 @@ class DataStoreSettingsRepository @Inject constructor(
                     reclaim = p[Keys.PHONE_RECLAIM] ?: d.reclaim,
                 )
             },
+            splitMinPiece = p[Keys.SPLIT_MIN_PIECE] ?: 20,
             isSeeded = p[Keys.SEEDED] ?: false,
             isOnboarded = p[Keys.ONBOARDED] ?: false,
             isDemoRemoved = p[Keys.DEMO_REMOVED] ?: false,

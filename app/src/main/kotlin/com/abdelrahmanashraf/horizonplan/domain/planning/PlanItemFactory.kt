@@ -28,6 +28,8 @@ data class PlanItem(
     val taskId: Long? = null,
     val goalId: Long? = null,
     val moduleId: Long? = null,
+    /** May be split into pieces inside a day to fill gaps. */
+    val splittable: Boolean = false,
 )
 
 /** Splits long tasks into chunks of 30..90 minutes (multiples of 5) so they can spread across blocks/days. */
@@ -89,6 +91,7 @@ object PlanItemFactory {
                     deadlineDay = deadlineDay,
                     prereqKey = prev,
                     taskId = task.id,
+                    splittable = task.allowSplit,
                 )
                 prev = key
             }
@@ -160,6 +163,7 @@ object PlanItemFactory {
                         prereqKey = prevKey,
                         goalId = goal.id,
                         moduleId = module.id,
+                        splittable = true,
                     )
                     prevKey = key
                     moduleRemaining[module.id] = (moduleLeft - length).coerceAtLeast(0)

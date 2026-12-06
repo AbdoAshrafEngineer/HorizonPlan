@@ -166,6 +166,24 @@ fun TaskEditorSheet(
                 )
             }
 
+            if (!draft.pinned) {
+                Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(stringResource(R.string.task_allow_split), style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            stringResource(R.string.task_allow_split_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = draft.allowSplit,
+                        onCheckedChange = { v -> onChange { it.copy(allowSplit = v) } },
+                        modifier = Modifier.testTag("task_allow_split"),
+                    )
+                }
+            }
+
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.task_pin), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                 Switch(checked = draft.pinned, onCheckedChange = { v -> onChange { it.copy(pinned = v) } })

@@ -53,7 +53,7 @@ object StorageModule {
     @Provides @Singleton
     fun database(@ApplicationContext context: Context): HorizonDatabase =
         Room.databaseBuilder(context, HorizonDatabase::class.java, HorizonDatabase.NAME)
-            .addMigrations(com.abdelrahmanashraf.horizonplan.data.local.MIGRATION_1_2)
+            .addMigrations(com.abdelrahmanashraf.horizonplan.data.local.MIGRATION_1_2, com.abdelrahmanashraf.horizonplan.data.local.MIGRATION_2_3)
             .build()
 
     @Provides fun taskDao(db: HorizonDatabase): TaskDao = db.taskDao()
