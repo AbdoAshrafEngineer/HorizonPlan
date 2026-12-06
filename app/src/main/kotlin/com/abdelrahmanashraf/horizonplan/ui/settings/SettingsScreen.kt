@@ -223,6 +223,11 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
                 )
             }
             item { SectionTitle(stringResource(R.string.voice_section)) }
+            item {
+                androidx.compose.material3.OutlinedButton(onClick = viewModel::openSetupGuide, modifier = Modifier.fillMaxWidth()) {
+                    com.abdelrahmanashraf.horizonplan.ui.common.FitText(stringResource(R.string.guide_open))
+                }
+            }
             item { com.abdelrahmanashraf.horizonplan.ui.voice.VoiceSettingsSection() }
             item { SectionTitle(stringResource(R.string.phone_section_title)) }
             item {

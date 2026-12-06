@@ -149,6 +149,7 @@ class FakeSettingsRepository(initial: UserSettings = UserSettings(isSeeded = tru
     override suspend fun setSplitMinPiece(minutes: Int) = state.update { it.copy(splitMinPiece = minutes) }
     override suspend fun markSeeded() = state.update { it.copy(isSeeded = true) }
     override suspend fun markOnboarded() = state.update { it.copy(isOnboarded = true) }
+    override suspend fun restartOnboarding() = state.update { it.copy(isOnboarded = false) }
     override suspend fun markDemoRemoved() = state.update { it.copy(isDemoRemoved = true) }
     override suspend fun setPrayer(settings: com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerSettings) = state.update { it.copy(prayer = settings) }
 }

@@ -31,6 +31,12 @@ class SpeechCapture(private val context: Context, private val onEvent: (SpeechEv
 
     private var recognizer: SpeechRecognizer? = null
     private var lastPartial = ""
+    /** Finger still down: recognizer sessions that end on a pause are restarted and joined. */
+    private var holding = false
+    private var heard = ""
+    private var language = "ar-EG"
+    private var online = false
+    private var confidence = 1f
     private var usingOnDevice = false
     private var finished = false
 
@@ -40,6 +46,11 @@ class SpeechCapture(private val context: Context, private val onEvent: (SpeechEv
         cancel()
         finished = false
         lastPartial = ""
+        heard = ""
+        holding = true
+        confidence = 1f
+        this.language = language
+        online = onlineAllowed
         val onDevice = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
         begin(language, onDevice = onDevice, onlineAllowed = onlineAllowed)
@@ -65,20 +76,22 @@ class SpeechCapture(private val context: Context, private val onEvent: (SpeechEv
                 val text = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                 if (text.isNotBlank()) {
                     lastPartial = text
-                    onEvent(SpeechEvent.Partial(text))
+                    onEvent(SpeechEvent.Partial(join(heard, text)))
                 }
             }
 
             override fun onResults(results: Bundle?) {
                 if (finished) return
-                finished = true
                 val texts = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
                 val scores = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)
                 val text = texts.firstOrNull()?.takeIf { it.isNotBlank() } ?: lastPartial
                 // -1 / missing means the engine gives no score: treat as confident, the parser still checks.
-                val confidence = scores?.firstOrNull()?.takeIf { it >= 0f } ?: 1f
-                onEvent(if (text.isBlank()) SpeechEvent.NoMatch else SpeechEvent.Final(text, confidence, usingOnDevice || !onlineAllowed))
+                scores?.firstOrNull()?.takeIf { it >= 0f }?.let { confidence = minOf(confidence, it) }
+                heard = join(heard, text)
+                lastPartial = ""
                 release()
+                // The engine ended on a pause but the finger is still down: keep listening.
+                if (holding) begin(language, onDevice = usingOnDevice, onlineAllowed = online) else deliver()
             }
 
             override fun onError(error: Int) {
@@ -95,21 +108,27 @@ class SpeechCapture(private val context: Context, private val onEvent: (SpeechEv
                         onEvent(SpeechEvent.OfflineUnavailable)
                         release()
                     }
-                    lastPartial.isNotBlank() -> {
-                        finished = true
-                        onEvent(SpeechEvent.Final(lastPartial, 0.6f, usingOnDevice))
+                    error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
+                        error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || lastPartial.isNotBlank() -> {
+                        // A pause or silence: keep what was heard; restart while the finger is down.
+                        if (lastPartial.isNotBlank()) {
+                            heard = join(heard, lastPartial)
+                            lastPartial = ""
+                            confidence = minOf(confidence, 0.6f)
+                        }
                         release()
-                    }
-                    error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
-                        finished = true
-                        onEvent(SpeechEvent.NoMatch)
-                        release()
+                        if (holding) begin(language, onDevice = usingOnDevice, onlineAllowed = online) else deliver()
                     }
                     else -> {
-                        finished = true
                         Log.w(TAG, "Recognition error $error")
-                        onEvent(SpeechEvent.Failed(error))
                         release()
+                        if (heard.isNotBlank() || error == SpeechRecognizer.ERROR_CLIENT) {
+                            holding = false
+                            deliver()   // keep everything said so far
+                        } else {
+                            finished = true
+                            onEvent(SpeechEvent.Failed(error))
+                        }
                     }
                 }
             }
@@ -137,12 +156,23 @@ class SpeechCapture(private val context: Context, private val onEvent: (SpeechEv
         }
     }
 
-    /** Finger lifted: finish and deliver the result. */
+    /** Finger lifted: finish the current session and deliver everything heard. */
     fun stop() {
-        recognizer?.stopListening()
+        holding = false
+        if (recognizer == null) deliver() else recognizer?.stopListening()
     }
 
+    private fun deliver() {
+        if (finished) return
+        finished = true
+        val text = heard.trim()
+        onEvent(if (text.isBlank()) SpeechEvent.NoMatch else SpeechEvent.Final(text, confidence, usingOnDevice || !online))
+    }
+
+    private fun join(a: String, b: String) = listOf(a.trim(), b.trim()).filter { it.isNotEmpty() }.joinToString(" ")
+
     fun cancel() {
+        holding = false
         finished = true
         recognizer?.cancel()
         release()
@@ -155,7 +185,8 @@ class SpeechCapture(private val context: Context, private val onEvent: (SpeechEv
 
     companion object {
         private const val TAG = "SpeechCapture"
-        const val MAX_MILLIS = 60_000L
+        /** Safety cap for one hold (very long brain-dumps are split by the user anyway). */
+        const val MAX_MILLIS = 180_000L
         // SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED / ERROR_LANGUAGE_UNAVAILABLE (API 31) as literals.
         private const val ERROR_LANGUAGE_NOT_SUPPORTED = 12
         private const val ERROR_LANGUAGE_UNAVAILABLE = 13

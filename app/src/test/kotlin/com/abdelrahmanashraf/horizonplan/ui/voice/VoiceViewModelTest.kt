@@ -17,6 +17,7 @@ import com.abdelrahmanashraf.horizonplan.testing.FakeTimeProvider
 import com.abdelrahmanashraf.horizonplan.testing.MainDispatcherRule
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -47,6 +48,8 @@ class VoiceViewModelTest {
     private val schedule = FakeScheduleRepository()
     private val anchors = FakeAnchorRepository()
     private val voice = FakeVoice()
+    private val learning = com.abdelrahmanashraf.horizonplan.testing.FakeLearningRepository()
+    private val settings = FakeSettingsRepository()
 
     /** Planning puts each task on its deadline day at 10:00, at most [fit] minutes. */
     private fun planEverything(fit: Int = 24 * 60) {
@@ -61,7 +64,7 @@ class VoiceViewModelTest {
         }
     }
 
-    private fun vm() = VoiceViewModel(tasks, schedule, anchors, FakeSettingsRepository(), voice, FakeTimeProvider(today, 8 * 60))
+    private fun vm() = VoiceViewModel(tasks, schedule, anchors, learning, settings, voice, FakeTimeProvider(today, 8 * 60))
 
     @Test
     fun `clear sentence is saved at once, planned, explained and can be undone`() = runTest(main.dispatcher) {
@@ -190,5 +193,66 @@ class VoiceViewModelTest {
         advanceUntilIdle()
         assertEquals(1, tasks.tasks.value.size)
         assertEquals(null, (vm.ui.value as VoiceUi.Done).placements.single().start)
+    }
+
+    // ------------------------------------------------------------------ anchors, lessons, settings
+
+    @Test
+    fun `anchors are created by voice and undone`() = runTest(main.dispatcher) {
+        val vm = vm()
+        vm.onFinal("بنام من 12 ل 8 وبشتغل من 9 ل 5 من الأحد للخميس", 1f)
+        advanceUntilIdle()
+        val saved = anchors.observeAnchors().first()
+        assertEquals(listOf(AnchorKind.SLEEP, AnchorKind.WORK), saved.map { it.kind })
+        assertEquals(listOf(0 to 480, 540 to 1020), saved.map { it.startMinute to it.endMinute })
+        assertEquals(2, (vm.ui.value as VoiceUi.Done).placements.count { it.type == com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.ANCHOR })
+        vm.undoAll()
+        advanceUntilIdle()
+        assertTrue(anchors.observeAnchors().first().isEmpty())
+    }
+
+    @Test
+    fun `a lesson creates its course, a second lesson joins it`() = runTest(main.dispatcher) {
+        val vm = vm()
+        vm.onFinal("Kotlin course lesson 1, 45 minutes", 1f)
+        advanceUntilIdle()
+        vm.onFinal("Kotlin course lesson 2, 30 minutes", 1f)
+        advanceUntilIdle()
+        val goals = learning.observeGoals().first()
+        assertEquals(1, goals.size)
+        assertEquals("Kotlin", goals.single().skillName)
+        assertEquals(listOf("Lesson 1" to 45, "Lesson 2" to 30), goals.single().modules.map { it.title to it.totalMinutes })
+        vm.undoAll()
+        advanceUntilIdle()
+        assertEquals(1, learning.observeGoals().first().single().modules.size)
+    }
+
+    @Test
+    fun `settings by voice apply at once and undo restores them`() = runTest(main.dispatcher) {
+        val vm = vm()
+        vm.onFinal("dark mode", 1f)
+        advanceUntilIdle()
+        assertEquals(com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode.DARK, settings.current().themeMode)
+        vm.onFinal("prayer times on, Cairo", 1f)
+        advanceUntilIdle()
+        assertTrue(settings.current().prayer.enabled)
+        assertEquals("cairo", settings.current().prayer.location?.name)
+        vm.undoAll()
+        advanceUntilIdle()
+        assertTrue(!settings.current().prayer.enabled)
+    }
+
+    @Test
+    fun `an unsure anchor waits for confirmation and the type can be changed`() = runTest(main.dispatcher) {
+        planEverything()
+        val vm = vm()
+        vm.onFinal("Gym from 6 to 7 every Saturday", 1f)  // AM/PM guessed
+        advanceUntilIdle()
+        val d = (vm.ui.value as VoiceUi.Review).drafts.single()
+        vm.changeType(d.key, com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.TASK)
+        vm.saveReviewed()
+        advanceUntilIdle()
+        assertEquals(60, tasks.tasks.value.single().durationMinutes)
+        assertEquals(18 * 60, tasks.tasks.value.single().pinnedStartMinute)
     }
 }

@@ -57,7 +57,7 @@ private enum class TopLevel(
 @Composable
 fun HorizonNavHost(welcomeViewModel: WelcomeViewModel = hiltViewModel()) {
     val showWelcome by welcomeViewModel.showWelcome.collectAsStateWithLifecycle()
-    if (showWelcome == true) WelcomeSheet(onDismiss = welcomeViewModel::dismiss)
+    if (showWelcome == true) com.abdelrahmanashraf.horizonplan.ui.voice.SetupGuide(onFinish = welcomeViewModel::dismiss)
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val current = backStack?.destination

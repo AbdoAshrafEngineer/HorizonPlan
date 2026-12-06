@@ -60,6 +60,8 @@ interface SettingsRepository {
     suspend fun setSplitMinPiece(minutes: Int)
     suspend fun markSeeded()
     suspend fun markOnboarded()
+    /** Shows the setup guide again (Settings → Setup guide). */
+    suspend fun restartOnboarding()
     suspend fun markDemoRemoved()
     suspend fun setPrayer(settings: com.abdelrahmanashraf.horizonplan.domain.prayer.PrayerSettings)
 }

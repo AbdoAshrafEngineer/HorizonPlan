@@ -124,6 +124,10 @@ class DataStoreSettingsRepository @Inject constructor(
         dataStore.edit { it[Keys.ONBOARDED] = true }
     }
 
+    override suspend fun restartOnboarding() {
+        dataStore.edit { it[Keys.ONBOARDED] = false }
+    }
+
     override suspend fun setPrayer(settings: PrayerSettings) {
         dataStore.edit { it[Keys.PRAYER] = PrayerSettingsCodec.encode(settings) }
     }

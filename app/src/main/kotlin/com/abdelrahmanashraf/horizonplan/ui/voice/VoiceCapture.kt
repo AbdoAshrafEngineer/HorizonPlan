@@ -90,7 +90,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.abdelrahmanashraf.horizonplan.R
 import com.abdelrahmanashraf.horizonplan.domain.model.Category
+import com.abdelrahmanashraf.horizonplan.domain.model.Anchor
 import com.abdelrahmanashraf.horizonplan.domain.voice.ParsedVoiceTask
+import com.abdelrahmanashraf.horizonplan.domain.voice.SettingChange
+import com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItem
+import com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType
 import com.abdelrahmanashraf.horizonplan.domain.voice.VoiceCategory
 import com.abdelrahmanashraf.horizonplan.domain.voice.VoiceField
 import com.abdelrahmanashraf.horizonplan.ui.common.FitText
@@ -286,7 +290,31 @@ private fun ListeningContent(ui: VoiceUi.Listening) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ParsedChips(p: ParsedVoiceTask) {
+private fun ParsedChips(item: VoiceItem) {
+    when (item) {
+        is VoiceItem.TaskItem -> TaskChips(item.task)
+        is VoiceItem.AnchorItem -> Column {
+            Text(item.title, style = MaterialTheme.typography.titleSmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                LiveChip(stringResource(R.string.voice_type_anchor))
+                LiveChip("${clock(item.start)} – ${clock(item.end)}")
+                LiveChip(daysText(item.dayMask, item.date))
+            }
+        }
+        is VoiceItem.LessonItem -> Column {
+            Text("${item.course} · ${item.lesson}", style = MaterialTheme.typography.titleSmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                LiveChip(stringResource(R.string.voice_type_lesson))
+                LiveChip(durationText(item.minutes))
+            }
+        }
+        is VoiceItem.SettingItem -> LiveChip(settingText(item.change))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TaskChips(p: ParsedVoiceTask) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (p.title.isNotBlank()) Text(p.title, style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -320,41 +348,16 @@ private fun ReviewContent(ui: VoiceUi.Review, viewModel: VoiceViewModel) {
             modifier = Modifier.fillMaxWidth().testTag("voice_draft_${d.key}"),
         ) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = d.title,
-                        onValueChange = { v -> viewModel.updateDraft(d.key) { it.copy(title = v) } },
-                        label = { Text(stringResource(R.string.voice_title_label)) },
-                        isError = VoiceField.TITLE in unsure || d.title.isBlank(),
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    IconButton(onClick = { viewModel.removeDraft(d.key) }) {
-                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.voice_remove))
-                    }
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    // Duration: tap cycles common lengths; unsure parts are highlighted.
-                    FieldChip(durationText(d.minutes), VoiceField.DURATION in unsure) {
-                        viewModel.updateDraft(d.key) { it.copy(minutes = nextDuration(it.minutes)) }
-                    }
-                    FieldChip(formatDate(d.deadline, currentLocale()), VoiceField.DEADLINE in unsure) { pickDateFor = d.key }
-                    d.start?.let { s -> FieldChip(clock(s), VoiceField.TIME in unsure) { viewModel.updateDraft(d.key) { it.copy(start = null) } } }
-                    FieldChip(priorityName(d.priority), false) {
-                        viewModel.updateDraft(d.key) { it.copy(priority = if (it.priority >= 5) 1 else it.priority + 1) }
-                    }
-                    FieldChip(categoryLabel(Category.valueOf(d.category.name)), false) {
-                        viewModel.updateDraft(d.key) { it.copy(category = VoiceCategory.entries[(it.category.ordinal + 1) % VoiceCategory.entries.size]) }
-                    }
-                }
-                d.avoided?.let { avoided ->
-                    Notice(stringResource(R.string.voice_moved, clock(d.movedFrom ?: avoided.start), clock(d.start ?: avoided.end)))
-                }
-                d.similar?.let { similar ->
-                    Text(stringResource(R.string.voice_similar, similar.title), style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = !d.updateExisting, onClick = { viewModel.updateDraft(d.key) { it.copy(updateExisting = false) } }, label = { Text(stringResource(R.string.voice_add_new)) })
-                        FilterChip(selected = d.updateExisting, onClick = { viewModel.updateDraft(d.key) { it.copy(updateExisting = true) } }, label = { Text(stringResource(R.string.voice_update_existing)) })
+                if (d.type != VoiceItemType.SETTING) TypeChips(d.type) { viewModel.changeType(d.key, it) }
+                when (d.type) {
+                    VoiceItemType.TASK -> TaskDraftBody(d, unsure, viewModel) { pickDateFor = d.key }
+                    VoiceItemType.ANCHOR -> AnchorDraftBody(d, unsure, viewModel)
+                    VoiceItemType.LESSON -> LessonDraftBody(d, unsure, viewModel)
+                    VoiceItemType.SETTING -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(settingText(d.setting!!), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { viewModel.removeDraft(d.key) }) {
+                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.voice_remove))
+                        }
                     }
                 }
             }
@@ -389,6 +392,123 @@ private fun ReviewContent(ui: VoiceUi.Review, viewModel: VoiceViewModel) {
             dismissButton = { TextButton(onClick = { pickDateFor = null }) { FitText(stringResource(R.string.cancel)) } },
         ) { DatePicker(state = state) }
     }
+}
+
+@Composable
+private fun TypeChips(type: VoiceItemType, onChange: (VoiceItemType) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(VoiceItemType.TASK to R.string.voice_type_task, VoiceItemType.ANCHOR to R.string.voice_type_anchor, VoiceItemType.LESSON to R.string.voice_type_lesson)
+            .forEach { (t, label) -> FilterChip(selected = type == t, onClick = { onChange(t) }, label = { Text(stringResource(label)) }) }
+    }
+}
+
+@Composable
+private fun TitleRow(value: String, label: Int, error: Boolean, onChange: (String) -> Unit, onRemove: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onChange,
+            label = { Text(stringResource(label)) },
+            isError = error || value.isBlank(),
+            singleLine = true,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = onRemove) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.voice_remove)) }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TaskDraftBody(d: VoiceDraft, unsure: Set<VoiceField>, viewModel: VoiceViewModel, pickDate: () -> Unit) {
+    TitleRow(d.title, R.string.voice_title_label, VoiceField.TITLE in unsure, { v -> viewModel.updateDraft(d.key) { it.copy(title = v) } }) { viewModel.removeDraft(d.key) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FieldChip(durationText(d.minutes), VoiceField.DURATION in unsure) { viewModel.updateDraft(d.key) { it.copy(minutes = nextDuration(it.minutes)) } }
+        FieldChip(formatDate(d.deadline, currentLocale()), VoiceField.DEADLINE in unsure, pickDate)
+        d.start?.let { s -> FieldChip(clock(s), VoiceField.TIME in unsure) { viewModel.updateDraft(d.key) { it.copy(start = null) } } }
+        FieldChip(priorityName(d.priority), false) { viewModel.updateDraft(d.key) { it.copy(priority = if (it.priority >= 5) 1 else it.priority + 1) } }
+        FieldChip(categoryLabel(Category.valueOf(d.category.name)), false) {
+            viewModel.updateDraft(d.key) { it.copy(category = VoiceCategory.entries[(it.category.ordinal + 1) % VoiceCategory.entries.size]) }
+        }
+    }
+    d.avoided?.let { avoided -> Notice(stringResource(R.string.voice_moved, clock(d.movedFrom ?: avoided.start), clock(d.start ?: avoided.end))) }
+    d.similar?.let { similar ->
+        Text(stringResource(R.string.voice_similar, similar.title), style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(selected = !d.updateExisting, onClick = { viewModel.updateDraft(d.key) { it.copy(updateExisting = false) } }, label = { Text(stringResource(R.string.voice_add_new)) })
+            FilterChip(selected = d.updateExisting, onClick = { viewModel.updateDraft(d.key) { it.copy(updateExisting = true) } }, label = { Text(stringResource(R.string.voice_update_existing)) })
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AnchorDraftBody(d: VoiceDraft, unsure: Set<VoiceField>, viewModel: VoiceViewModel) {
+    TitleRow(d.title, R.string.voice_anchor_label, false, { v -> viewModel.updateDraft(d.key) { it.copy(title = v) } }) { viewModel.removeDraft(d.key) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // Tap the time to flip AM/PM when it was guessed wrong.
+        FieldChip("${clock(d.anchorStart)} – ${clock(d.anchorEnd)}", VoiceField.TIME in unsure) {
+            viewModel.updateDraft(d.key) { it.copy(anchorStart = (it.anchorStart + 720) % 1440, anchorEnd = (it.anchorEnd + 720) % 1440, extraUnsure = emptySet()) }
+        }
+        FieldChip(daysText(d.dayMask, d.anchorDate), false) {}
+    }
+    if (VoiceField.TIME in unsure) Text(stringResource(R.string.voice_flip_ampm), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LessonDraftBody(d: VoiceDraft, unsure: Set<VoiceField>, viewModel: VoiceViewModel) {
+    TitleRow(d.course, R.string.voice_course_label, false, { v -> viewModel.updateDraft(d.key) { it.copy(course = v) } }) { viewModel.removeDraft(d.key) }
+    OutlinedTextField(
+        value = d.lesson,
+        onValueChange = { v -> viewModel.updateDraft(d.key) { it.copy(lesson = v) } },
+        label = { Text(stringResource(R.string.voice_lesson_label)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FieldChip(durationText(d.minutes), VoiceField.DURATION in unsure) {
+            viewModel.updateDraft(d.key) { it.copy(minutes = nextDuration(it.minutes), extraUnsure = it.extraUnsure - VoiceField.DURATION) }
+        }
+        d.weeklyMinutes?.let { FieldChip(stringResource(R.string.voice_weekly, durationText(it)), false) {} }
+    }
+}
+
+/** "Every day", "Sun, Mon, Tue", or a date. */
+@Composable
+fun daysText(mask: Int, date: LocalDate?): String {
+    val locale = currentLocale()
+    if (date != null) return formatDate(date, locale)
+    if (mask == Anchor.ALL_DAYS) return stringResource(R.string.voice_every_day)
+    return java.time.DayOfWeek.entries.filter { mask and Anchor.maskOf(it) != 0 }
+        .joinToString(", ") { it.getDisplayName(java.time.format.TextStyle.SHORT, locale) }
+}
+
+@Composable
+fun settingText(c: SettingChange): String = when (c) {
+    is SettingChange.Theme -> stringResource(
+        when (c.mode) {
+            com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode.DARK -> R.string.voice_set_dark
+            com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode.LIGHT -> R.string.voice_set_light
+            else -> R.string.voice_set_system_theme
+        },
+    )
+    is SettingChange.Language -> stringResource(if (c.language == com.abdelrahmanashraf.horizonplan.domain.model.AppLanguage.ARABIC) R.string.voice_set_arabic else R.string.voice_set_english)
+    is SettingChange.Prayer -> if (c.enabled) {
+        stringResource(R.string.voice_set_prayer_on, c.cityId?.let { id -> com.abdelrahmanashraf.horizonplan.domain.prayer.Cities.byId(id)?.let { if (currentLocale().language == "ar") it.nameAr else it.nameEn } } ?: "")
+    } else {
+        stringResource(R.string.voice_set_prayer_off)
+    }
+    is SettingChange.Ramadan -> stringResource(if (c.enabled) R.string.voice_set_ramadan_on else R.string.voice_set_ramadan_off)
+    is SettingChange.PhoneGoal -> stringResource(R.string.voice_set_phone_goal, durationText(c.minutes))
+    is SettingChange.WeekStart -> stringResource(R.string.voice_set_week_start, c.day.getDisplayName(java.time.format.TextStyle.FULL, currentLocale()))
+    is SettingChange.BreakRule -> stringResource(
+        R.string.voice_set_breaks,
+        c.afterMinutes?.let { durationText(it) } ?: "—",
+        c.lengthMinutes?.let { durationText(it) } ?: "—",
+    )
+    is SettingChange.Style -> stringResource(R.string.voice_set_style, c.style.name.lowercase().replace('_', ' '))
+    is SettingChange.Mode -> stringResource(if (c.mode == com.abdelrahmanashraf.horizonplan.domain.model.PlanMode.BEST) R.string.voice_set_best else R.string.voice_set_fast)
+    is SettingChange.Energy -> stringResource(if (c.preset == com.abdelrahmanashraf.horizonplan.domain.model.EnergyPreset.NIGHT_OWL) R.string.voice_set_night else R.string.voice_set_morning)
 }
 
 private fun nextDuration(m: Int): Int = listOf(15, 30, 45, 60, 90, 120, 180, 240).firstOrNull { it > m } ?: 15
@@ -432,7 +552,22 @@ private fun DoneContent(ui: VoiceUi.Done, viewModel: VoiceViewModel) {
         stringResource(if (ui.placements.size > 1) R.string.voice_added_many else R.string.voice_added_one, ui.placements.size),
         style = MaterialTheme.typography.titleMedium,
     )
-    ui.placements.forEach { p ->
+    ui.placements.filter { it.type != VoiceItemType.TASK }.forEach { p ->
+        val d = p.draft ?: return@forEach
+        Row(verticalAlignment = Alignment.Top) {
+            Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                when (p.type) {
+                    VoiceItemType.ANCHOR -> stringResource(R.string.voice_done_anchor, d.title, clock(d.anchorStart), clock(d.anchorEnd), daysText(d.dayMask, d.anchorDate))
+                    VoiceItemType.LESSON -> stringResource(R.string.voice_done_lesson, d.course, d.lesson, durationText(d.minutes))
+                    else -> settingText(d.setting!!)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+    ui.placements.filter { it.type == VoiceItemType.TASK }.forEach { p ->
         Row(verticalAlignment = Alignment.Top, modifier = Modifier.testTag("voice_placement")) {
             Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))

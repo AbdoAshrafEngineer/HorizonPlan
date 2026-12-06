@@ -105,6 +105,8 @@ class SettingsViewModel @Inject constructor(
 
     fun replanNow() = persistAndReplan { }
 
+    fun openSetupGuide() = viewModelScope.launch { settingsRepository.restartOnboarding() }
+
     fun setSplitMinPiece(minutes: Int) = persistAndReplan { settingsRepository.setSplitMinPiece(minutes) }
 
     fun setThemeMode(mode: com.abdelrahmanashraf.horizonplan.domain.model.ThemeMode) = viewModelScope.launch { settingsRepository.setThemeMode(mode) }

@@ -3,7 +3,17 @@ package com.abdelrahmanashraf.horizonplan.ui.voice
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.abdelrahmanashraf.horizonplan.domain.engine.MinuteRange
+import com.abdelrahmanashraf.horizonplan.domain.model.Anchor
+import com.abdelrahmanashraf.horizonplan.domain.model.AnchorKind
 import com.abdelrahmanashraf.horizonplan.domain.model.BlockType
+import com.abdelrahmanashraf.horizonplan.domain.model.LearningGoal
+import com.abdelrahmanashraf.horizonplan.domain.model.LearningModule
+import com.abdelrahmanashraf.horizonplan.domain.prayer.Cities
+import com.abdelrahmanashraf.horizonplan.domain.repository.LearningRepository
+import com.abdelrahmanashraf.horizonplan.domain.voice.SettingChange
+import com.abdelrahmanashraf.horizonplan.domain.voice.VoiceCommandParser
+import com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItem
+import com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType
 import com.abdelrahmanashraf.horizonplan.domain.model.Category
 import com.abdelrahmanashraf.horizonplan.domain.model.Task
 import com.abdelrahmanashraf.horizonplan.domain.model.UserSettings
@@ -39,10 +49,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** One task on the confirm card, editable. */
+/** One item on the confirm card (task, anchor, lesson or setting), editable. */
 data class VoiceDraft(
     val key: Int,
     val parsed: ParsedVoiceTask,
+    val type: VoiceItemType = VoiceItemType.TASK,
     val title: String = parsed.title,
     val minutes: Int = parsed.durationMinutes,
     val deadline: LocalDate = parsed.deadline,
@@ -50,6 +61,20 @@ data class VoiceDraft(
     val priority: Int = parsed.priority,
     val category: VoiceCategory = parsed.category,
     val load: Int = parsed.load,
+    // Anchor
+    val anchorKind: AnchorKind = AnchorKind.OTHER,
+    val anchorStart: Int = start ?: 9 * 60,
+    val anchorEnd: Int = anchorStart + minutes,
+    val dayMask: Int = Anchor.ALL_DAYS,
+    val anchorDate: LocalDate? = null,
+    // Lesson
+    val course: String = "",
+    val lesson: String = "",
+    val weeklyMinutes: Int? = null,
+    // Setting
+    val setting: SettingChange? = null,
+    /** Parts the parser was not sure about (anchors, lessons). */
+    val extraUnsure: Set<VoiceField> = emptySet(),
     /** An open task with the same meaning; [updateExisting] decides what saving does. */
     val similar: Task? = null,
     val updateExisting: Boolean = false,
@@ -58,7 +83,7 @@ data class VoiceDraft(
     val avoided: MinuteRange? = null,
 )
 
-/** Where a saved task landed in the new plan. */
+/** Where a saved item landed (tasks) or what was set up (anchors, lessons, settings). */
 data class VoicePlacement(
     val taskId: Long,
     val title: String,
@@ -70,11 +95,14 @@ data class VoicePlacement(
     val suggestedDeadline: LocalDate?,
     val updated: Boolean,
     val movedFrom: Int?,
+    val type: VoiceItemType = VoiceItemType.TASK,
+    /** The saved draft, for showing anchors / lessons / settings. */
+    val draft: VoiceDraft? = null,
 )
 
 sealed interface VoiceUi {
     data object Idle : VoiceUi
-    data class Listening(val text: String = "", val preview: List<ParsedVoiceTask> = emptyList()) : VoiceUi
+    data class Listening(val text: String = "", val preview: List<VoiceItem> = emptyList()) : VoiceUi
     data class Review(val transcript: String, val drafts: List<VoiceDraft>) : VoiceUi
     data object Saving : VoiceUi
     data class Done(val placements: List<VoicePlacement>, val canUndo: Boolean = true) : VoiceUi
@@ -88,6 +116,7 @@ class VoiceViewModel @Inject constructor(
     private val tasks: TaskRepository,
     private val schedule: ScheduleRepository,
     private val anchors: AnchorRepository,
+    private val learning: LearningRepository,
     private val settingsRepository: SettingsRepository,
     private val voice: VoiceRepository,
     private val time: TimeProvider,
@@ -120,7 +149,7 @@ class VoiceViewModel @Inject constructor(
     fun onPartial(text: String) {
         _arabic.value = VoiceCapturePlanner.isArabic(text)
         viewModelScope.launch {
-            val preview = parser(settingsRepository.current()).parse(text)
+            val preview = commands(settingsRepository.current()).parse(text)
             if (_ui.value is VoiceUi.Listening) _ui.value = VoiceUi.Listening(text, preview)
         }
     }
@@ -130,23 +159,72 @@ class VoiceViewModel @Inject constructor(
         _arabic.value = VoiceCapturePlanner.isArabic(text)
         viewModelScope.launch {
             val settings = settingsRepository.current()
-            val parsed = parser(settings).parse(text, confidence)
-            if (parsed.isEmpty()) {
+            val items = commands(settings).parse(text, confidence)
+            if (items.isEmpty()) {
                 _ui.value = VoiceUi.Problem(text, VoiceUi.Problem.Kind.NO_TASKS)
                 return@launch
             }
             val open = tasks.observeTasks().first()
             val anchorList = anchors.observeAnchors().first()
-            val drafts = parsed.mapIndexed { i, p ->
+            val drafts = items.mapIndexed { i, item -> draftOf(i, item, open, anchorList, settings) }
+            if (drafts.all { confident(it) }) save(drafts) else _ui.value = VoiceUi.Review(text, drafts)
+        }
+    }
+
+    private fun draftOf(i: Int, item: VoiceItem, open: List<Task>, anchorList: List<Anchor>, settings: UserSettings): VoiceDraft {
+        val stub = { title: String, minutes: Int -> ParsedVoiceTask(title, item.spoken, minutes, true, time.today(), true, category = VoiceCategory.ADMIN) }
+        return when (item) {
+            is VoiceItem.TaskItem -> {
+                val p = item.task
                 var draft = VoiceDraft(key = i, parsed = p, similar = VoiceCapturePlanner.similarTask(p.title, open))
                 p.fixedStartMinute?.let { start ->
-                    val blocked = blockedOn(p.deadline, anchorList, settings)
-                    val (moved, avoided) = VoiceCapturePlanner.avoidClash(start, p.durationMinutes, blocked)
+                    val (moved, avoided) = VoiceCapturePlanner.avoidClash(start, p.durationMinutes, blockedOn(p.deadline, anchorList, settings))
                     if (avoided != null) draft = draft.copy(start = moved, movedFrom = start, avoided = avoided)
                 }
                 draft
             }
-            if (drafts.all { it.parsed.isConfident && it.similar == null }) save(drafts) else _ui.value = VoiceUi.Review(text, drafts)
+            is VoiceItem.AnchorItem -> VoiceDraft(
+                key = i, parsed = stub(item.title, minutesBetween(item.start, item.end)), type = VoiceItemType.ANCHOR,
+                anchorKind = item.kind, anchorStart = item.start, anchorEnd = item.end, dayMask = item.dayMask,
+                anchorDate = item.date, extraUnsure = item.unsure,
+            )
+            is VoiceItem.LessonItem -> VoiceDraft(
+                key = i, parsed = stub(item.lesson, item.minutes), type = VoiceItemType.LESSON,
+                course = item.course, lesson = item.lesson, weeklyMinutes = item.weeklyMinutes, extraUnsure = item.unsure,
+            )
+            is VoiceItem.SettingItem -> VoiceDraft(
+                key = i, parsed = stub(item.spoken, 0), type = VoiceItemType.SETTING, setting = item.change,
+            )
+        }
+    }
+
+    private fun minutesBetween(start: Int, end: Int) = if (end > start) end - start else end + 24 * 60 - start
+
+    /** Saved without a confirmation tap only when nothing is unsure. */
+    private fun confident(d: VoiceDraft): Boolean = when (d.type) {
+        VoiceItemType.TASK -> d.parsed.isConfident && d.similar == null
+        VoiceItemType.ANCHOR, VoiceItemType.LESSON -> d.extraUnsure.isEmpty()
+        VoiceItemType.SETTING -> true
+    }
+
+    /** Change what an item is (task <-> anchor <-> lesson), keeping what was said. */
+    fun changeType(key: Int, type: VoiceItemType) = updateDraft(key) { d ->
+        when (type) {
+            VoiceItemType.ANCHOR -> d.copy(
+                type = type,
+                anchorStart = d.start ?: d.anchorStart,
+                anchorEnd = (d.start ?: d.anchorStart) + d.minutes,
+                anchorDate = if (d.type == VoiceItemType.TASK && d.parsed.deadlineSaid) d.deadline else d.anchorDate,
+                extraUnsure = emptySet(),
+            )
+            VoiceItemType.LESSON -> d.copy(type = type, course = d.course.ifBlank { d.title }, lesson = d.lesson.ifBlank { d.title }, extraUnsure = emptySet())
+            VoiceItemType.TASK -> d.copy(
+                type = type,
+                title = if (d.type == VoiceItemType.LESSON) "${d.course} – ${d.lesson}" else d.title,
+                minutes = if (d.type == VoiceItemType.ANCHOR) minutesBetween(d.anchorStart, d.anchorEnd) else d.minutes,
+                start = if (d.type == VoiceItemType.ANCHOR) d.anchorStart else d.start,
+            )
+            VoiceItemType.SETTING -> d
         }
     }
 
@@ -189,49 +267,159 @@ class VoiceViewModel @Inject constructor(
         _ui.value = VoiceUi.Saving
         undo.clear()
         val saved = mutableListOf<Pair<Long, VoiceDraft>>()
+        val others = mutableListOf<VoicePlacement>()
         for (d in drafts) {
-            val similar = d.similar
-            val category = Category.valueOf(d.category.name)
-            val id = if (d.updateExisting && similar != null) {
-                val before = similar
-                tasks.save(
-                    similar.copy(
-                        durationMinutes = d.minutes,
-                        deadlineEpochDay = d.deadline.toEpochDay(),
-                        priority = d.priority,
-                        isPinned = d.start != null,
-                        pinnedStartMinute = d.start,
-                        pinnedEpochDay = d.start?.let { d.deadline.toEpochDay() },
-                        voiceNote = d.parsed.spoken,
-                    ),
-                )
-                undo += { tasks.save(before) }
-                similar.id
-            } else {
-                val newId = tasks.save(
-                    Task(
-                        title = d.title.trim(),
-                        durationMinutes = d.minutes,
-                        deadlineEpochDay = d.deadline.toEpochDay(),
-                        priority = d.priority,
-                        cognitiveLoad = d.load,
-                        category = category,
-                        isPinned = d.start != null,
-                        pinnedStartMinute = d.start,
-                        pinnedEpochDay = d.start?.let { d.deadline.toEpochDay() },
-                        createdAtMillis = time.millis(),
-                        voiceNote = d.parsed.spoken,
-                    ),
-                )
-                undo += { tasks.delete(newId) }
-                newId
+            when (d.type) {
+                VoiceItemType.TASK -> saved += saveTask(d) to d
+                VoiceItemType.ANCHOR -> {
+                    val id = anchors.save(
+                        Anchor(
+                            title = d.title.trim().ifBlank { d.anchorKind.name.lowercase().replaceFirstChar { it.uppercase() } },
+                            kind = d.anchorKind,
+                            startMinute = d.anchorStart,
+                            endMinute = d.anchorEnd,
+                            dayMask = d.dayMask,
+                            specificEpochDay = d.anchorDate?.toEpochDay(),
+                        ),
+                    )
+                    undo += { anchors.delete(id) }
+                    others += other(d)
+                }
+                VoiceItemType.LESSON -> {
+                    saveLesson(d)
+                    others += other(d)
+                }
+                VoiceItemType.SETTING -> {
+                    d.setting?.let { applySetting(it) }
+                    others += other(d)
+                }
             }
-            saved += id to d
-            memory = VoiceLearning.learn(memory, d.parsed.title, d.title, d.category, d.minutes)
         }
         voice.saveMemory(memory)
         runCatching { schedule.planWeek() }
-        _ui.value = VoiceUi.Done(placements(saved))
+        _ui.value = VoiceUi.Done(others + placements(saved))
+    }
+
+    private fun other(d: VoiceDraft) = VoicePlacement(
+        taskId = 0, title = d.title, epochDay = null, start = null, end = null, deadline = d.deadline,
+        lateMinutes = 0, suggestedDeadline = null, updated = false, movedFrom = null, type = d.type, draft = d,
+    )
+
+    private suspend fun saveTask(d: VoiceDraft): Long {
+        val similar = d.similar
+        val id = if (d.updateExisting && similar != null) {
+            val before = similar
+            tasks.save(
+                similar.copy(
+                    durationMinutes = d.minutes,
+                    deadlineEpochDay = d.deadline.toEpochDay(),
+                    priority = d.priority,
+                    isPinned = d.start != null,
+                    pinnedStartMinute = d.start,
+                    pinnedEpochDay = d.start?.let { d.deadline.toEpochDay() },
+                    voiceNote = d.parsed.spoken,
+                ),
+            )
+            undo += { tasks.save(before) }
+            similar.id
+        } else {
+            val newId = tasks.save(
+                Task(
+                    title = d.title.trim(),
+                    durationMinutes = d.minutes,
+                    deadlineEpochDay = d.deadline.toEpochDay(),
+                    priority = d.priority,
+                    cognitiveLoad = d.load,
+                    category = Category.valueOf(d.category.name),
+                    isPinned = d.start != null,
+                    pinnedStartMinute = d.start,
+                    pinnedEpochDay = d.start?.let { d.deadline.toEpochDay() },
+                    createdAtMillis = time.millis(),
+                    voiceNote = d.parsed.spoken,
+                ),
+            )
+            undo += { tasks.delete(newId) }
+            newId
+        }
+        memory = VoiceLearning.learn(memory, d.parsed.title, d.title, d.category, d.minutes)
+        return id
+    }
+
+    /** Adds the lesson to a course with the same name, or creates the course. */
+    private suspend fun saveLesson(d: VoiceDraft) {
+        val goals = learning.observeGoals().first()
+        val key = VoiceTaskParser.normalize(d.course).removePrefix("ال")
+        val goal = goals.firstOrNull { VoiceTaskParser.normalize(it.skillName).removePrefix("ال") == key }
+            ?: goals.firstOrNull { g -> VoiceTaskParser.normalize(g.skillName).let { it.contains(key) || key.contains(it) } && key.length > 2 }
+        val module = LearningModule(
+            title = d.lesson.trim().ifBlank { d.title },
+            orderIndex = (goal?.modules?.maxOfOrNull { it.orderIndex } ?: -1) + 1,
+            totalMinutes = d.minutes,
+            prerequisiteModuleId = if (goal?.modules.isNullOrEmpty()) null else LearningModule.PREVIOUS_MODULE,
+        )
+        if (goal != null) {
+            val before = goal
+            learning.save(goal.copy(modules = goal.modules + module, weeklyTargetMinutes = d.weeklyMinutes ?: goal.weeklyTargetMinutes))
+            undo += { learning.save(before) }
+        } else {
+            val id = learning.save(
+                LearningGoal(
+                    skillName = d.course.trim(),
+                    weeklyTargetMinutes = d.weeklyMinutes ?: maxOf(d.minutes, 120),
+                    preferredSessionMinutes = d.minutes.coerceIn(25, 60),
+                    modules = listOf(module),
+                ),
+            )
+            undo += { learning.delete(id) }
+        }
+    }
+
+    /** Applies a spoken setting; Undo puts the previous value back. */
+    private suspend fun applySetting(change: SettingChange) {
+        val s = settingsRepository.current()
+        when (change) {
+            is SettingChange.Theme -> {
+                settingsRepository.setThemeMode(change.mode)
+                undo += { settingsRepository.setThemeMode(s.themeMode) }
+            }
+            is SettingChange.Language -> {
+                settingsRepository.setLanguage(change.language)
+                undo += { settingsRepository.setLanguage(s.language) }
+            }
+            is SettingChange.Prayer -> {
+                val location = change.cityId?.let { Cities.byId(it)?.toLocation() } ?: s.prayer.location ?: CAIRO
+                settingsRepository.setPrayer(s.prayer.copy(enabled = change.enabled, location = location))
+                undo += { settingsRepository.setPrayer(s.prayer) }
+            }
+            is SettingChange.Ramadan -> {
+                settingsRepository.setPrayer(s.prayer.copy(ramadanEnabled = change.enabled))
+                undo += { settingsRepository.setPrayer(s.prayer) }
+            }
+            is SettingChange.PhoneGoal -> {
+                settingsRepository.setPhone(s.phone.copy(dailyGoalMinutes = change.minutes))
+                undo += { settingsRepository.setPhone(s.phone) }
+            }
+            is SettingChange.WeekStart -> {
+                settingsRepository.setWeekStartDay(change.day)
+                undo += { settingsRepository.setWeekStartDay(s.weekStartDay) }
+            }
+            is SettingChange.BreakRule -> {
+                settingsRepository.setBreakRule(change.afterMinutes ?: s.breakAfterMinutes, change.lengthMinutes ?: s.breakLengthMinutes)
+                undo += { settingsRepository.setBreakRule(s.breakAfterMinutes, s.breakLengthMinutes) }
+            }
+            is SettingChange.Style -> {
+                settingsRepository.setWeights(change.style.weights())
+                undo += { settingsRepository.setWeights(s.weights) }
+            }
+            is SettingChange.Mode -> {
+                settingsRepository.setPlanMode(change.mode)
+                undo += { settingsRepository.setPlanMode(s.planMode) }
+            }
+            is SettingChange.Energy -> {
+                settingsRepository.setEnergyPreset(change.preset)
+                undo += { settingsRepository.setEnergyPreset(s.energy.preset) }
+            }
+        }
     }
 
     private suspend fun placements(saved: List<Pair<Long, VoiceDraft>>): List<VoicePlacement> {
@@ -291,6 +479,9 @@ class VoiceViewModel @Inject constructor(
 
     // ------------------------------------------------------------------ helpers
 
+    private suspend fun commands(settings: UserSettings) =
+        VoiceCommandParser(parser(settings), time.today(), settings.weekStartDay)
+
     private suspend fun parser(settings: UserSettings): VoiceTaskParser {
         val usual = tasks.observeTasks().first()
             .groupingBy { it.category }.eachCount().maxByOrNull { it.value }?.key
@@ -320,14 +511,17 @@ class VoiceViewModel @Inject constructor(
         }
     }
 
-    private fun blockedOn(date: LocalDate, anchorList: List<com.abdelrahmanashraf.horizonplan.domain.model.Anchor>, settings: UserSettings): List<MinuteRange> =
+    private fun blockedOn(date: LocalDate, anchorList: List<Anchor>, settings: UserSettings): List<MinuteRange> =
         AnchorExpander.merge(AnchorExpander.blockedRanges(anchorList + PrayerAnchors.forDate(date, settings.prayer), date))
 
     /** Unsure parts of a draft, for highlighting. */
-    fun unsure(d: VoiceDraft): Set<VoiceField> = buildSet {
-        addAll(d.parsed.unsure)
-        if (!d.parsed.durationSaid) add(VoiceField.DURATION)
-        if (!d.parsed.deadlineSaid) add(VoiceField.DEADLINE)
+    fun unsure(d: VoiceDraft): Set<VoiceField> = when (d.type) {
+        VoiceItemType.TASK -> buildSet {
+            addAll(d.parsed.unsure)
+            if (!d.parsed.durationSaid) add(VoiceField.DURATION)
+            if (!d.parsed.deadlineSaid) add(VoiceField.DEADLINE)
+        }
+        else -> d.extraUnsure
     }
 
     private companion object {

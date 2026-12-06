@@ -217,8 +217,8 @@ class VoiceTaskParser(
             m -= 15.0; j += 2
         }
         if (j == start) return null
-        val rounded = (Math.round(m / 5.0) * 5).toInt().coerceIn(5, 16 * 60)
-        return (j - i) to Tag.Duration(rounded)
+        // Exactly as said ("50 minutes" stays 50); only absurd values are capped.
+        return (j - i) to Tag.Duration(Math.round(m).toInt().coerceIn(1, 16 * 60))
     }
 
     // ---------------- clock times
@@ -524,7 +524,7 @@ class VoiceTaskParser(
             return b.toString().trim()
         }
 
-        private val NUMBER_WORDS = mapOf(
+        internal val NUMBER_WORDS = mapOf(
             "one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5, "six" to 6, "seven" to 7, "eight" to 8,
             "nine" to 9, "ten" to 10, "eleven" to 11, "twelve" to 12, "fifteen" to 15, "twenty" to 20, "thirty" to 30,
             "forty" to 40, "fifty" to 50, "sixty" to 60, "ninety" to 90,
@@ -548,14 +548,14 @@ class VoiceTaskParser(
         )
         private val HIGH_LOAD = setOf("hard", "difficult", "deep", "complex", "صعب", "صعبه", "تقيل", "تقيله", "تركيز")
         private val LOW_LOAD = setOf("easy", "simple", "light", "quick", "سهل", "سهله", "خفيف", "خفيفه", "بسيط", "بسيطه")
-        private val PRAYER_WORDS = mapOf(
+        internal val PRAYER_WORDS = mapOf(
             "الفجر" to PrayerWord.FAJR, "fajr" to PrayerWord.FAJR,
             "الضهر" to PrayerWord.DHUHR, "الظهر" to PrayerWord.DHUHR, "dhuhr" to PrayerWord.DHUHR, "zuhr" to PrayerWord.DHUHR,
             "العصر" to PrayerWord.ASR, "asr" to PrayerWord.ASR,
             "المغرب" to PrayerWord.MAGHRIB, "maghrib" to PrayerWord.MAGHRIB, "sunset" to PrayerWord.MAGHRIB,
             "العشا" to PrayerWord.ISHA, "العشاء" to PrayerWord.ISHA, "isha" to PrayerWord.ISHA,
         )
-        private val DAY_WORDS = mapOf(
+        internal val DAY_WORDS = mapOf(
             "sunday" to DayOfWeek.SUNDAY, "monday" to DayOfWeek.MONDAY, "tuesday" to DayOfWeek.TUESDAY,
             "wednesday" to DayOfWeek.WEDNESDAY, "thursday" to DayOfWeek.THURSDAY, "friday" to DayOfWeek.FRIDAY,
             "saturday" to DayOfWeek.SATURDAY,
