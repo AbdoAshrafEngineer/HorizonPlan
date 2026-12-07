@@ -152,6 +152,18 @@ class VoiceViewModel @Inject constructor(
 
     fun onListening() {
         _ui.value = VoiceUi.Listening()
+        warmUpAi()
+    }
+
+    /** Start loading the model while the user is still talking/typing, so it is ready when they finish. */
+    fun warmUpAi() {
+        viewModelScope.launch { runCatching { if (ai.isReady()) ai.warmUp() } }
+    }
+
+    /** Typed instead of spoken: same understanding, same review card. */
+    fun onTyped(text: String) {
+        val t = text.trim()
+        if (t.isNotEmpty()) onFinal(t, 1f)
     }
 
     fun onPartial(text: String) {
@@ -175,8 +187,11 @@ class VoiceViewModel @Inject constructor(
             val open = tasks.observeTasks().first()
             val anchorList = anchors.observePlanningAnchors().first()
             var drafts = items.mapIndexed { i, item -> draftOf(i, item, open, anchorList, settings) }
-            if (!drafts.all { confident(it) }) drafts = withAi(text, drafts)
-            if (drafts.all { confident(it) }) save(drafts) else _ui.value = VoiceUi.Review(text, drafts)
+            if (runCatching { ai.isReady() }.getOrDefault(false)) {
+                // The on-device AI reads every sentence (type + fields); the card always opens for a check.
+                drafts = withAi(text, drafts)
+                _ui.value = VoiceUi.Review(text, drafts)
+            } else if (drafts.all { confident(it) }) save(drafts) else _ui.value = VoiceUi.Review(text, drafts)
         }
     }
 
@@ -207,14 +222,13 @@ class VoiceViewModel @Inject constructor(
         }
     }
 
-    /** Rules first; only the cards they were unsure about go to the on-device model (if installed). */
+    /** The rules read first (fast, exact numbers); the on-device AI then decides the type and fills the rest. */
     private suspend fun withAi(text: String, drafts: List<VoiceDraft>): List<VoiceDraft> {
-        if (!runCatching { ai.isReady() }.getOrDefault(false)) return drafts
         _ui.value = VoiceUi.Thinking(text)
         val today = time.today()
         val now = time.nowMinute()
         return drafts.map { d ->
-            if (confident(d) || d.type == VoiceItemType.SETTING) return@map d
+            if (d.type == VoiceItemType.SETTING) return@map d
             val sentence = d.parsed.spoken.ifBlank { text }
             val reading = kotlinx.coroutines.withTimeoutOrNull(AI_TIMEOUT_MS) { runCatching { ai.read(sentence, today, now) }.getOrNull() }
                 ?: return@map d

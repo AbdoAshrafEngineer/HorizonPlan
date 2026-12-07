@@ -69,14 +69,42 @@ class VoiceViewModelTest {
 
     // ------------------------------------------------------------------ on-device AI
     @Test
-    fun `clear sentences never wait for the AI`() = runTest(main.dispatcher) {
+    fun `with the AI on, every sentence is read by it and the card always opens`() = runTest(main.dispatcher) {
         planEverything()
         ai.ready = true
         val vm = vm()
-        vm.onFinal("عايز اخلص البيرول موديول ساعتين لحد يوم الأحد ومهم", 0.9f)
+        val s = "عايز اخلص البيرول موديول ساعتين لحد يوم الأحد ومهم"
+        vm.onFinal(s, 0.9f)
         advanceUntilIdle()
-        assertTrue(ai.asked.isEmpty())
-        assertTrue(vm.ui.value is VoiceUi.Done)
+        assertEquals(listOf(s), ai.asked)
+        val d = (vm.ui.value as VoiceUi.Review).drafts.single()
+        assertEquals(s, d.title)
+        assertEquals(120, d.minutes)
+        assertTrue(tasks.tasks.value.isEmpty())   // nothing saved before the user taps Add
+    }
+
+    @Test
+    fun `typed text goes through the same understanding`() = runTest(main.dispatcher) {
+        planEverything()
+        val vm = vm()
+        vm.onTyped("   ")
+        advanceUntilIdle()
+        assertTrue(vm.ui.value !is VoiceUi.Review)
+        vm.onTyped("عايز اخلص البيرول موديول ساعتين لحد يوم الأحد ومهم")
+        advanceUntilIdle()
+        assertTrue(vm.ui.value is VoiceUi.Done)   // AI off: a clear sentence is saved with Undo, as with voice
+    }
+
+    @Test
+    fun `AI gives a fixed time its short name`() = runTest(main.dispatcher) {
+        ai.ready = true
+        ai.reading = com.abdelrahmanashraf.horizonplan.domain.voice.AiReading(
+            type = com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.ANCHOR, start = 18 * 60, end = 19 * 60, name = "Gym",
+        )
+        val vm = vm()
+        vm.onFinal("Gym 6 to 7 pm daily", 1f)
+        advanceUntilIdle()
+        assertEquals("Gym", (vm.ui.value as VoiceUi.Review).drafts.single().title)
     }
 
     @Test

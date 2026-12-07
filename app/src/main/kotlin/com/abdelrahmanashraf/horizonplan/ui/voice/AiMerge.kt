@@ -59,6 +59,8 @@ object AiMerge {
                 if (r.start != null && r.end != null && (converted || VoiceField.TIME in x.extraUnsure)) {
                     x = x.copy(anchorStart = r.start, anchorEnd = r.end); marks += VoiceField.TIME
                 }
+                // A fixed time gets its short name ("الجيم") rather than the whole sentence.
+                if (r.name != null && (converted || x.title.length > r.name.length + 12)) x = x.copy(title = r.name)
                 if (r.everyDay && x.anchorDate != null) x = x.copy(anchorDate = null, dayMask = Anchor.ALL_DAYS)
                 else if (r.date != null && converted) x = x.copy(anchorDate = r.date)
             }

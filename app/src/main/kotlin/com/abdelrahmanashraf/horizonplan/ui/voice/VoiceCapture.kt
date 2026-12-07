@@ -1,5 +1,13 @@
 package com.abdelrahmanashraf.horizonplan.ui.voice
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material.icons.rounded.Keyboard
 import android.Manifest
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -284,9 +292,56 @@ fun VoiceBar() {
                 Text(stringResource(R.string.voice_bar_title), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(stringResource(R.string.voice_bar_hint), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            Spacer(Modifier.width(12.dp))
+            TypeButton()
         }
         }
     }
+}
+
+/** Keyboard instead of voice: the typed sentence goes through the same understanding and review card. */
+@Composable
+fun TypeButton(viewModel: VoiceViewModel = hiltViewModel()) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    FilledTonalIconButton(
+        onClick = { open = true; viewModel.warmUpAi() },
+        modifier = Modifier.size(48.dp).testTag("voice_type"),
+    ) {
+        Icon(Icons.Rounded.Keyboard, contentDescription = stringResource(R.string.type_instead))
+    }
+    if (!open) return
+    var text by rememberSaveable { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    fun send() {
+        if (text.isNotBlank()) {
+            viewModel.onTyped(text)
+            text = ""
+            open = false
+        }
+    }
+    AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(stringResource(R.string.type_title)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                placeholder = { Text(stringResource(R.string.type_placeholder)) },
+                minLines = 2,
+                maxLines = 5,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { send() }),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("voice_type_field"),
+            )
+            LaunchedEffect(Unit) { focus.requestFocus() }
+        },
+        confirmButton = {
+            Button(onClick = { send() }, enabled = text.isNotBlank(), modifier = Modifier.testTag("voice_type_send")) {
+                FitText(stringResource(R.string.type_send))
+            }
+        },
+        dismissButton = { TextButton(onClick = { open = false }) { FitText(stringResource(R.string.cancel)) } },
+    )
 }
 
 /** Shows the sheet in the language you spoke (Arabic speech -> Arabic texts, right-to-left). */

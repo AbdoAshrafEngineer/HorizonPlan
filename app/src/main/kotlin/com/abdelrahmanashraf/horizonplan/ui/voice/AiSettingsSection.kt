@@ -67,17 +67,20 @@ fun AiSettingsSection(viewModel: AiSettingsViewModel = hiltViewModel()) {
                 Text(stringResource(R.string.ai_wifi), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             is ModelState.Downloading -> {
-                Text(stringResource(R.string.ai_state_downloading, s.percent), style = MaterialTheme.typography.labelLarge)
+                Text(
+                    stringResource(if (s.unpacking) R.string.ai_state_unpacking else R.string.ai_state_downloading, s.percent),
+                    style = MaterialTheme.typography.labelLarge,
+                )
                 LinearProgressIndicator(progress = { s.percent / 100f }, modifier = Modifier.fillMaxWidth())
-                TextButton(onClick = viewModel::cancel) { FitText(stringResource(R.string.ai_cancel)) }
+                if (!s.unpacking) TextButton(onClick = viewModel::cancel) { FitText(stringResource(R.string.ai_cancel)) }
             }
             is ModelState.Ready -> {
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.ai_use)) },
-                    supportingContent = { Text(stringResource(R.string.ai_state_ready)) },
+                    supportingContent = { Text(stringResource(if (s.builtIn) R.string.ai_state_built_in else R.string.ai_state_ready)) },
                     trailingContent = { Switch(checked = s.enabled, onCheckedChange = viewModel::setEnabled, modifier = Modifier.testTag("ai_switch")) },
                 )
-                TextButton(onClick = viewModel::delete) { Text(stringResource(R.string.ai_delete), color = MaterialTheme.colorScheme.error) }
+                if (!s.builtIn) TextButton(onClick = viewModel::delete) { Text(stringResource(R.string.ai_delete), color = MaterialTheme.colorScheme.error) }
             }
         }
         Text(stringResource(R.string.ai_license), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))

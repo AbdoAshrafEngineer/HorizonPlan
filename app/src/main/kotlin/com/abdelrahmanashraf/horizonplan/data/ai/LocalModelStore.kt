@@ -30,8 +30,9 @@ import kotlinx.coroutines.withContext
 /** Where the optional on-device model lives and how it gets there. */
 sealed interface ModelState {
     data object Missing : ModelState
-    data class Downloading(val percent: Int) : ModelState
-    data class Ready(val enabled: Boolean) : ModelState
+    /** [unpacking] = copying the model that ships inside the app (no internet). */
+    data class Downloading(val percent: Int, val unpacking: Boolean = false) : ModelState
+    data class Ready(val enabled: Boolean, val builtIn: Boolean = false) : ModelState
     data object Failed : ModelState
 }
 
@@ -49,6 +50,14 @@ class LocalModelStore @Inject constructor(@ApplicationContext private val contex
     private val failed = MutableStateFlow(false)
 
     fun installed(): Boolean = file.exists() && file.length() >= MIN_BYTES
+
+    /** True when this APK carries the model in its assets (the published build does). */
+    fun bundled(): Boolean = runCatching { context.assets.list("models")?.contains(MODEL_FILE) == true }.getOrDefault(false)
+
+    /** On app start: unpack the built-in model once, in the background. Nothing to tap. */
+    fun prepare() {
+        if (!installed() && bundled()) download()
+    }
     fun isEnabled(): Boolean = enabled.value
 
     val state: Flow<ModelState> = combine(
@@ -57,8 +66,8 @@ class LocalModelStore @Inject constructor(@ApplicationContext private val contex
         val work = infos.firstOrNull()
         when {
             work?.state == WorkInfo.State.RUNNING || work?.state == WorkInfo.State.ENQUEUED ->
-                ModelState.Downloading(work.progress.getInt(KEY_PROGRESS, 0))
-            installed() -> ModelState.Ready(on)
+                ModelState.Downloading(work.progress.getInt(KEY_PROGRESS, 0), unpacking = bundled())
+            installed() -> ModelState.Ready(on, builtIn = bundled())
             bad || work?.state == WorkInfo.State.FAILED -> ModelState.Failed
             else -> ModelState.Missing
         }
@@ -136,6 +145,7 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
         val store = dagger.hilt.android.EntryPointAccessors.fromApplication(applicationContext, AiEntryPoint::class.java).store()
         val part = store.partFile()
         part.parentFile?.mkdirs()
+        if (store.bundled()) return@withContext unpack(store, part)
         try {
             var have = if (part.exists()) part.length() else 0L
             // Hugging Face first; on odd attempts (after a failure) the GitHub copy.
@@ -180,6 +190,37 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
         } catch (e: java.io.IOException) {
             if (runAttemptCount < 20) Result.retry() else Result.failure()
         }
+    }
+
+    /** Copies the model that ships inside the APK; no network. */
+    private suspend fun unpack(store: LocalModelStore, part: File): Result = try {
+        val path = "models/${LocalModelStore.MODEL_FILE}"
+        val total = runCatching { applicationContext.assets.openFd(path).use { it.length } }.getOrDefault(0L)
+        applicationContext.assets.open(path).use { input ->
+            part.outputStream().use { out ->
+                val buf = ByteArray(1 shl 20)
+                var done = 0L
+                var lastPct = -1
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    done += n
+                    val pct = if (total > 0) (done * 100 / total).toInt() else 0
+                    if (pct != lastPct) { setProgress(workDataOf(LocalModelStore.KEY_PROGRESS to pct)); lastPct = pct }
+                }
+            }
+        }
+        if (part.length() >= LocalModelStore.MIN_BYTES && part.renameTo(store.target())) {
+            store.finished()
+            Result.success()
+        } else {
+            part.delete()
+            Result.retry()
+        }
+    } catch (e: java.io.IOException) {
+        part.delete()
+        Result.retry()
     }
 
     /** Checks the published SHA-256 when the release has one. */

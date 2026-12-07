@@ -470,7 +470,7 @@
     <string name="guide_5_ex3">break every 90 minutes</string>
     <string name="guide_5_ex4">وضع رمضان شغال</string>
     <string name="voice_hold_hint">Keep holding the mic while you talk, then release. You can also type below.</string>
-    <string name="voice_bar_title">Hold the mic and talk</string>
+    <string name="voice_bar_title">Hold the mic, or type ⌨</string>
     <string name="voice_bar_hint">Tasks, fixed times, lessons or settings</string>
     <string name="voice_offline_how">Download it once and voice works with no internet. On older phones: Google app → Settings → Voice → Offline speech recognition.</string>
     <string name="voice_offline_download">Download offline voice</string>
@@ -514,4 +514,10 @@
     <string name="ai_state_bad_file">That file isn\'t an on-device model (.litertlm).</string>
     <string name="ai_wifi">Tip: use Wi‑Fi. The download continues in the background.</string>
     <string name="ai_license">LFM2.5 by Liquid AI, under the LFM Open License v1.0. Downloaded from Hugging Face.</string>
+    <string name="type_instead">Type instead</string>
+    <string name="type_title">Type it</string>
+    <string name="type_placeholder">e.g. Finish payroll module 2 hours by Sunday</string>
+    <string name="type_send">Understand</string>
+    <string name="ai_state_unpacking">Preparing the built-in AI… %1$d%%</string>
+    <string name="ai_state_built_in">Built in · ready · works offline</string>
 </resources>

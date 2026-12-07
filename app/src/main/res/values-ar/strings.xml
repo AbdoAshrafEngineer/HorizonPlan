@@ -461,7 +461,7 @@
     <string name="guide_5_ex3">break every 90 minutes</string>
     <string name="guide_5_ex4">وضع رمضان شغال</string>
     <string name="voice_hold_hint">خلي صباعك على الميكروفون وانت بتتكلم، وسيبه لما تخلص. وممكن تكتب تحت كمان.</string>
-    <string name="voice_bar_title">اضغط مطولًا على الميكروفون واتكلم</string>
+    <string name="voice_bar_title">دوس على المايك واتكلم، أو اكتب ⌨</string>
     <string name="voice_bar_hint">مهام، أوقات ثابتة، دروس أو إعدادات</string>
     <string name="voice_offline_how">نزّله مرة واحدة والصوت هيشتغل من غير نت. في الموبايلات القديمة: تطبيق Google ← الإعدادات ← الصوت ← التعرّف على الكلام بلا إنترنت.</string>
     <string name="voice_offline_download">نزّل الصوت بدون نت</string>
@@ -509,4 +509,10 @@
     <string name="ai_state_bad_file">الملف ده مش موديل للموبايل (.litertlm).</string>
     <string name="ai_wifi">نصيحة: استخدم الواي فاي. التنزيل بيكمل في الخلفية.</string>
     <string name="ai_license">LFM2.5 من Liquid AI بموجب رخصة LFM Open License v1.0. بيتنزّل من Hugging Face.</string>
+    <string name="type_instead">اكتب بدل الصوت</string>
+    <string name="type_title">اكتبها</string>
+    <string name="type_placeholder">مثلاً: عايز اخلص البيرول موديول ساعتين لحد الأحد</string>
+    <string name="type_send">افهم</string>
+    <string name="ai_state_unpacking">بنجهّز الذكاء الاصطناعي المدمج… %1$d%%</string>
+    <string name="ai_state_built_in">مدمج · جاهز · بيشتغل من غير نت</string>
 </resources>

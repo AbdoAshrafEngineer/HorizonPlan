@@ -164,3 +164,12 @@ dependencies {
     androidTestImplementation(libs.androidx.room.testing)
     androidTestImplementation(libs.kotlinx.coroutines.test)
 }
+
+// The on-device AI model rides inside the published APK: CI downloads it into ai-bundle/models/
+// (not in git: 736 MB). Stored uncompressed so the first-run unpack is a plain fast copy.
+android {
+    sourceSets["main"].assets.srcDir(rootProject.file("ai-bundle"))
+    androidResources {
+        noCompress += "litertlm"
+    }
+}

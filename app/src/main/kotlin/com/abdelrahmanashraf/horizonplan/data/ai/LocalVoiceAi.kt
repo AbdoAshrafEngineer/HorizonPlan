@@ -44,29 +44,47 @@ class LocalVoiceAi @Inject constructor(
 
     override suspend fun isReady(): Boolean = store.installed() && store.isEnabled()
 
+    override suspend fun warmUp() {
+        withContext(default) { mutex.withLock { loaded(); keepWarm() } }
+    }
+
     override suspend fun read(sentence: String, today: LocalDate, nowMinute: Int): AiReading? = withContext(default) {
         mutex.withLock {
-            release?.cancel()
-            val e = engine ?: runCatching {
-                Engine(EngineConfig(modelPath = store.file.absolutePath, backend = Backend.CPU(), cacheDir = context.cacheDir.absolutePath))
-                    .also { it.initialize() }
-            }.getOrNull()?.also { engine = it } ?: return@withLock null
+            val e = loaded() ?: return@withLock null
             val reply = runCatching {
                 e.createConversation(
                     ConversationConfig(
                         systemInstruction = Contents.of(AiPrompt.system(today, nowMinute)),
+                        // Greedy: the same sentence always gives the same answer.
                         samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.1),
                     ),
                 ).use { c -> c.sendMessage(AiPrompt.user(sentence)).toString() }
             }.getOrNull()
-            release = scope.launch {
-                delay(KEEP_LOADED_MS)
-                mutex.withLock {
-                    runCatching { engine?.close() }
-                    engine = null
-                }
-            }
+            keepWarm()
             reply?.let(AiPrompt::parse)
+        }
+    }
+
+    /** Caller holds [mutex]. Loading takes a few seconds the first time; then it is reused. */
+    private fun loaded(): Engine? {
+        release?.cancel()
+        engine?.let { return it }
+        if (!store.installed()) return null
+        return runCatching {
+            Engine(EngineConfig(modelPath = store.file.absolutePath, backend = Backend.CPU(), cacheDir = context.cacheDir.absolutePath))
+                .also { it.initialize() }
+        }.getOrNull()?.also { engine = it }
+    }
+
+    /** Caller holds [mutex]. Frees the ~1 GB of memory after a quiet spell. */
+    private fun keepWarm() {
+        release?.cancel()
+        release = scope.launch {
+            delay(KEEP_LOADED_MS)
+            mutex.withLock {
+                runCatching { engine?.close() }
+                engine = null
+            }
         }
     }
 

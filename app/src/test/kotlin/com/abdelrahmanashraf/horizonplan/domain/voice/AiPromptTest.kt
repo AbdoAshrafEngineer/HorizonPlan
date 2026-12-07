@@ -56,6 +56,12 @@ class AiPromptTest {
         assertEquals(today.plusDays(1), AiPrompt.trusted(AiReading(date = today.plusDays(1)), "call mom tomorrow").date)
     }
 
+    @Test fun fixedTimeNameMustBeSaid() {
+        assertEquals("Gym", AiPrompt.trusted(AiReading(name = "Gym"), "Gym 6 to 7 pm daily").name)
+        assertNull(AiPrompt.trusted(AiReading(name = "Football"), "Gym 6 to 7 pm daily").name)
+        assertEquals("Gym", AiPrompt.parse("{\"type\":\"fixed\",\"name\":\"Gym\"}")!!.name)
+    }
+
     @Test fun promptMentionsTodayAndNow() {
         val p = AiPrompt.system(today, 15 * 60 + 5)
         assertTrue(p.contains("2026-12-07") && p.contains("Monday") && p.contains("15:05"))

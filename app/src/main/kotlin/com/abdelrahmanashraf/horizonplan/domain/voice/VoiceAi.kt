@@ -15,12 +15,17 @@ data class AiReading(
     val everyDay: Boolean = false,
     val course: String? = null,
     val lesson: String? = null,
+    /** Short name for a fixed time ("الجيم", "Work"), copied from the sentence. */
+    val name: String? = null,
 )
 
 /** Optional on-device model (LFM2.5 1.2B by default). The rule parser always runs first; this only helps when it is unsure. */
 interface VoiceAi {
     /** Model file present and the switch is on. */
     suspend fun isReady(): Boolean
+
+    /** Load the model ahead of time (called when the mic is pressed or typing starts). */
+    suspend fun warmUp() {}
 
     /** One sentence in, a reading out; null when the model is missing, slow or unreadable. */
     suspend fun read(sentence: String, today: LocalDate, nowMinute: Int): AiReading?
@@ -29,24 +34,18 @@ interface VoiceAi {
 /** Prompt, output reading and the "no invented numbers" check. Pure, so it is unit-tested. */
 object AiPrompt {
 
+    /** Kept short on purpose: every word here is read again for each sentence, so shorter = faster. */
     fun system(today: LocalDate, nowMinute: Int): String {
         val day = today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
         return """
-Do not think out loud. You read ONE spoken planner sentence (Egyptian Arabic, English, or both) and reply with ONLY one JSON object on one line. No other text.
-Keys:
-"type": "task" = work to finish before a deadline; "fixed" = a fixed busy time (sleep, work hours, gym, meeting, class) that blocks the day; "lesson" = a lesson or chapter of a course to study.
-"start","end": "HH:MM" 24-hour, or null. "minutes": length in minutes, or null.
-"date": "YYYY-MM-DD" or null. "every_day": true or false.
-"course","lesson": copied words, or null.
-Use only numbers that are in the sentence. If the word for a task (مهمه / task) is said, type is "task".
-مساء / م / بالليل / pm mean afternoon or evening. الصبح / ص / am mean morning.
-Today is ${today} ($day). Now is ${hhmm(nowMinute)}.
-Examples:
-"مهمه من الساعه 5 مساء للساعه 9 مساء" -> {"type":"task","start":"17:00","end":"21:00","minutes":240,"date":null,"every_day":false,"course":null,"lesson":null}
-"بنام من 12 ل 8 كل يوم" -> {"type":"fixed","start":"00:00","end":"08:00","minutes":480,"date":null,"every_day":true,"course":null,"lesson":null}
-"عايز اخلص البيرول موديول ساعتين لحد يوم الأحد" -> {"type":"task","start":null,"end":null,"minutes":120,"date":null,"every_day":false,"course":null,"lesson":null}
-"كورس الكوتلن الدرس التالت 45 دقيقه" -> {"type":"lesson","start":null,"end":null,"minutes":45,"date":null,"every_day":false,"course":"الكوتلن","lesson":"الدرس التالت"}
-"Gym from 6 to 7 pm every day" -> {"type":"fixed","start":"18:00","end":"19:00","minutes":60,"date":null,"every_day":true,"course":null,"lesson":null}
+Reply with ONLY one JSON object for the planner sentence (Arabic or English). Do not think out loud.
+type: "task" (work to finish; said مهمه/task), "fixed" (busy time: sleep, work, gym, meeting, class), "lesson" (a course lesson).
+start,end: "HH:MM" 24h. minutes: length. date: "YYYY-MM-DD". every_day: true/false. name: short name of a fixed time. course, lesson: copied words. Use null when not said. Only use numbers from the sentence. مساء/م/بالليل/pm = after 12:00.
+Today ${today} ($day), now ${hhmm(nowMinute)}.
+"مهمه من 5 مساء ل 9 مساء" -> {"type":"task","start":"17:00","end":"21:00","minutes":240}
+"الجيم من 6 ل 7 بالليل كل يوم" -> {"type":"fixed","name":"الجيم","start":"18:00","end":"19:00","every_day":true}
+"كورس الكوتلن الدرس التالت 45 دقيقه" -> {"type":"lesson","course":"الكوتلن","lesson":"الدرس التالت","minutes":45}
+"finish report 2 hours by Sunday" -> {"type":"task","minutes":120}
         """.trimIndent()
     }
 
@@ -76,6 +75,7 @@ Examples:
             everyDay = o.optBoolean("every_day", false),
             course = str("course"),
             lesson = str("lesson"),
+            name = str("name"),
         )
     }
 
@@ -118,6 +118,7 @@ Examples:
             everyDay = r.everyDay && words.any { it in EVERY_WORDS },
             course = inSentence(r.course),
             lesson = inSentence(r.lesson),
+            name = inSentence(r.name),
         )
     }
 
