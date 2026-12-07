@@ -120,6 +120,8 @@ class LocalModelStore @Inject constructor(@ApplicationContext private val contex
         /** Liquid AI LFM2.5 1.2B Instruct, int4 for CPU (736 MB). Open on Hugging Face: no login or token. */
         const val MODEL_FILE = "LFM2.5-1.2B-Instruct_int4.litertlm"
         const val MODEL_URL = "https://huggingface.co/litert-community/LFM2.5-1.2B-Instruct/resolve/main/$MODEL_FILE"
+        /** Same file, copied to this repo's release by the "AI model mirror" workflow; used when Hugging Face fails. */
+        const val MIRROR_URL = "https://github.com/AbdoAshrafEngineer/HorizonPlan/releases/download/ai-model/$MODEL_FILE"
         const val MIN_BYTES = 300L * 1024 * 1024
         const val WORK = "ai_model_download"
         const val KEY_PROGRESS = "p"
@@ -136,7 +138,9 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
         part.parentFile?.mkdirs()
         try {
             var have = if (part.exists()) part.length() else 0L
-            val conn = (URL(LocalModelStore.MODEL_URL).openConnection() as HttpURLConnection).apply {
+            // Hugging Face first; on odd attempts (after a failure) the GitHub copy.
+            val source = if (runAttemptCount % 2 == 0) LocalModelStore.MODEL_URL else LocalModelStore.MIRROR_URL
+            val conn = (URL(source).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 20_000
                 readTimeout = 60_000
                 instanceFollowRedirects = true
@@ -144,7 +148,7 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
             }
             val code = conn.responseCode
             if (code == HttpURLConnection.HTTP_OK) have = 0L // server ignored Range: start over
-            else if (code != HttpURLConnection.HTTP_PARTIAL) return@withContext if (code in 500..599) Result.retry() else Result.failure()
+            else if (code != HttpURLConnection.HTTP_PARTIAL) return@withContext if (runAttemptCount < 6) Result.retry() else Result.failure()
             val total = have + conn.contentLengthLong.coerceAtLeast(0)
             conn.inputStream.use { input ->
                 java.io.FileOutputStream(part, have > 0).use { out ->
@@ -181,7 +185,7 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
     /** Checks the published SHA-256 when the release has one. */
     private fun verify(f: File): Boolean {
         val expected = runCatching {
-            URL(LocalModelStore.MODEL_URL + ".sha256").openStream().bufferedReader().use { it.readText() }.trim().split(Regex("\\s+")).first()
+            URL(LocalModelStore.MIRROR_URL + ".sha256").openStream().bufferedReader().use { it.readText() }.trim().split(Regex("\\s+")).first()
         }.getOrNull()?.takeIf { it.length == 64 } ?: return true
         val md = MessageDigest.getInstance("SHA-256")
         f.inputStream().use { input ->
