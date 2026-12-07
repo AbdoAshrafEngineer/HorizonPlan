@@ -17,7 +17,7 @@ data class AiReading(
     val lesson: String? = null,
 )
 
-/** Optional on-device model (Gemma 3 1B). The rule parser always runs first; this only helps when it is unsure. */
+/** Optional on-device model (LFM2.5 1.2B by default). The rule parser always runs first; this only helps when it is unsure. */
 interface VoiceAi {
     /** Model file present and the switch is on. */
     suspend fun isReady(): Boolean
@@ -32,7 +32,7 @@ object AiPrompt {
     fun system(today: LocalDate, nowMinute: Int): String {
         val day = today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
         return """
-You read ONE spoken planner sentence (Egyptian Arabic, English, or both) and reply with ONLY one JSON object on one line. No other text.
+Do not think out loud. You read ONE spoken planner sentence (Egyptian Arabic, English, or both) and reply with ONLY one JSON object on one line. No other text.
 Keys:
 "type": "task" = work to finish before a deadline; "fixed" = a fixed busy time (sleep, work hours, gym, meeting, class) that blocks the day; "lesson" = a lesson or chapter of a course to study.
 "start","end": "HH:MM" 24-hour, or null. "minutes": length in minutes, or null.
@@ -53,7 +53,9 @@ Examples:
     fun user(sentence: String): String = sentence.trim()
 
     /** Reads the first {...} in the reply; tolerant of extra words or code fences around it. */
-    fun parse(reply: String): AiReading? {
+    fun parse(raw: String): AiReading? {
+        // Some models write a <think>…</think> section first; only the answer after it counts.
+        val reply = raw.replace(Regex("(?s)<think>.*?</think>"), "").substringAfter("</think>")
         val from = reply.indexOf('{')
         val to = reply.lastIndexOf('}')
         if (from < 0 || to <= from) return null

@@ -501,8 +501,8 @@
     <string name="voice_ai_thinking">Understanding what you said…</string>
     <string name="voice_ai_note">✨ Read with the on-device AI. Check the highlighted parts.</string>
     <string name="ai_section">Smart understanding (on-device AI)</string>
-    <string name="ai_hint">Gemma 3 1B runs on your phone and helps when the app isn\'t sure if you meant a task, a fixed time or a lesson. Your words still become the title exactly as said.</string>
-    <string name="ai_download">Download (584 MB)</string>
+    <string name="ai_hint">LFM2.5 1.2B runs on your phone, offline, and helps when the app isn\'t sure if you meant a task, a fixed time or a lesson, in Arabic or English. Your words still become the title exactly as said.</string>
+    <string name="ai_download">Download (736 MB)</string>
     <string name="ai_import">Import model file</string>
     <string name="ai_delete">Delete model</string>
     <string name="ai_cancel">Stop download</string>
@@ -511,7 +511,7 @@
     <string name="ai_state_ready">Ready · works offline</string>
     <string name="ai_state_downloading">Downloading… %1$d%%</string>
     <string name="ai_state_failed">Couldn\'t get the model. Check the connection and try again.</string>
-    <string name="ai_state_bad_file">That file isn\'t a Gemma model (.litertlm).</string>
+    <string name="ai_state_bad_file">That file isn\'t an on-device model (.litertlm).</string>
     <string name="ai_wifi">Tip: use Wi‑Fi. The download continues in the background.</string>
-    <string name="ai_license">Gemma is provided under and subject to the Gemma Terms of Use.</string>
+    <string name="ai_license">LFM2.5 by Liquid AI, under the LFM Open License v1.0. Downloaded from Hugging Face.</string>
 </resources>

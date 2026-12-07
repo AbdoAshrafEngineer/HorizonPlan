@@ -26,12 +26,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
- * Gemma 3 1B through LiteRT-LM, fully on the phone. CPU backend on purpose: the GPU delegate in
+ * LFM2.5 1.2B (or any imported .litertlm) through LiteRT-LM, fully on the phone. CPU backend on purpose: the GPU delegate in
  * LiteRT-LM <= 0.17 can use many GB of memory and get the app killed. The model stays loaded for
  * two minutes after the last use (so a second sentence is fast), then memory is released.
  */
 @Singleton
-class GemmaVoiceAi @Inject constructor(
+class LocalVoiceAi @Inject constructor(
     @ApplicationContext private val context: Context,
     private val store: LocalModelStore,
     @param:DefaultDispatcher private val default: CoroutineDispatcher,

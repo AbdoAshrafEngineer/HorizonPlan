@@ -17,6 +17,12 @@ class AiPromptTest {
         assertTrue(r.everyDay); assertNull(r.date)
     }
 
+    @Test fun skipsAThinkSectionBeforeTheAnswer() {
+        val r = AiPrompt.parse("<think>the user says {maybe} a task</think>\n{\"type\":\"lesson\",\"minutes\":45}")!!
+        assertEquals(VoiceItemType.LESSON, r.type)
+        assertEquals(45, r.minutes)
+    }
+
     @Test fun badRepliesGiveNullOrEmptyFields() {
         assertNull(AiPrompt.parse("I don't know"))
         assertNull(AiPrompt.parse("{not json"))

@@ -38,7 +38,11 @@ sealed interface ModelState {
 @Singleton
 class LocalModelStore @Inject constructor(@ApplicationContext private val context: Context) {
 
-    val file: File get() = File(File(context.filesDir, "models"), MODEL_FILE)
+    private val dir: File get() = File(context.filesDir, "models")
+
+    /** The installed model: whatever .litertlm is in the folder (downloaded or imported), else the download target. */
+    val file: File get() = dir.listFiles { f -> f.name.endsWith(".litertlm") && f.length() >= MIN_BYTES }?.maxByOrNull { it.lastModified() }
+        ?: File(dir, MODEL_FILE)
     private val prefs = context.getSharedPreferences("ai", Context.MODE_PRIVATE)
     private val enabled = MutableStateFlow(prefs.getBoolean(KEY_ENABLED, true))
     private val changed = MutableStateFlow(0)
@@ -80,8 +84,7 @@ class LocalModelStore @Inject constructor(@ApplicationContext private val contex
 
     fun delete() {
         cancel()
-        file.delete()
-        partFile().delete()
+        dir.listFiles()?.forEach { it.delete() }
         changed.value++
     }
 
@@ -99,7 +102,9 @@ class LocalModelStore @Inject constructor(@ApplicationContext private val contex
         part.parentFile?.mkdirs()
         val ok = runCatching {
             resolver.openInputStream(uri)!!.use { input -> part.outputStream().use { input.copyTo(it, 1 shl 16) } }
-            part.length() >= MIN_BYTES && part.renameTo(file)
+            val target = File(dir, name.replace(Regex("[^A-Za-z0-9._-]"), "_"))
+            dir.listFiles()?.filter { it.name.endsWith(".litertlm") }?.forEach { it.delete() }   // one model at a time
+            part.length() >= MIN_BYTES && part.renameTo(target)
         }.getOrDefault(false)
         if (!ok) part.delete()
         failed.value = !ok
@@ -107,13 +112,14 @@ class LocalModelStore @Inject constructor(@ApplicationContext private val contex
         ok
     }
 
-    internal fun partFile() = File(file.parentFile, "$MODEL_FILE.part")
+    internal fun partFile() = File(dir, "$MODEL_FILE.part")
+    internal fun target() = File(dir, MODEL_FILE)
     internal fun finished() { changed.value++ }
 
     companion object {
-        const val MODEL_FILE = "gemma3-1b-it-int4.litertlm"
-        /** Published from Hugging Face by the "AI model" workflow (Gemma terms accepted by the repo owner). */
-        const val MODEL_URL = "https://github.com/AbdoAshrafEngineer/HorizonPlan/releases/download/ai-model/$MODEL_FILE"
+        /** Liquid AI LFM2.5 1.2B Instruct, int4 for CPU (736 MB). Open on Hugging Face: no login or token. */
+        const val MODEL_FILE = "LFM2.5-1.2B-Instruct_int4.litertlm"
+        const val MODEL_URL = "https://huggingface.co/litert-community/LFM2.5-1.2B-Instruct/resolve/main/$MODEL_FILE"
         const val MIN_BYTES = 300L * 1024 * 1024
         const val WORK = "ai_model_download"
         const val KEY_PROGRESS = "p"
@@ -164,7 +170,7 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
                 part.delete()
                 return@withContext Result.failure()
             }
-            if (!part.renameTo(store.file)) return@withContext Result.failure()
+            if (!part.renameTo(store.target())) return@withContext Result.failure()
             store.finished()
             Result.success()
         } catch (e: java.io.IOException) {
