@@ -517,4 +517,5 @@
     <string name="ai_state_built_in">مدمج · جاهز · بيشتغل من غير نت</string>
     <string name="ai_corrections">صححت %1$d جملة. بتفضل على الموبايل وممكن تدرّب بيها الموديل الجاي.</string>
     <string name="ai_corrections_share">شارك التصحيحات</string>
+    <string name="timeline_back_to_now">دلوقتي</string>
 </resources>

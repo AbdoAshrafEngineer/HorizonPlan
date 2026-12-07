@@ -522,4 +522,5 @@
     <string name="ai_state_built_in">Built in · ready · works offline</string>
     <string name="ai_corrections">You corrected %1$d sentences. They stay on this phone and can train the next model.</string>
     <string name="ai_corrections_share">Share corrections</string>
+    <string name="timeline_back_to_now">Now</string>
 </resources>

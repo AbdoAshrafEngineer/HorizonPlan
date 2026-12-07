@@ -2,6 +2,18 @@
 
 package com.abdelrahmanashraf.horizonplan.ui.today
 
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.AssistChip
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,7 +33,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -57,13 +68,19 @@ import com.abdelrahmanashraf.horizonplan.ui.common.clock
 import com.abdelrahmanashraf.horizonplan.ui.common.durationText
 import com.abdelrahmanashraf.horizonplan.ui.theme.LocalHorizonPalette
 
-private val MinuteHeight: Dp = 2.dp
-private val HourLabelWidth = 56.dp
-private val EnergyStripWidth = 6.dp
+/** 75 dp per hour: tight, yet a 15-minute block (19 dp) still fits one line of title; the day is ~1,800 dp. */
+private val MinuteHeight: Dp = 1.25.dp
+private val HourLabelWidth = 48.dp
+private val EnergyStripWidth = 4.dp
+/** Space above 00:00 so its label is not cut off. */
+private val TopInset = 10.dp
+/** Room at the end so the last blocks can scroll above the floating buttons. */
+private val BottomInset = 96.dp
 
 /**
- * Vertical 24h timeline: hour grid, energy heat strip, anchors (muted), work/learning blocks
- * (category colours), recovery breaks, and a "now" line. Uses start/end padding so it mirrors in RTL.
+ * The full day, 00:00 to 24:00: hour grid with faint half-hours, energy heat strip, anchors (muted),
+ * work/learning blocks (category colours), breaks, past hours dimmed, and a "now" line with the time.
+ * Opens scrolled to now; a "Now" chip brings it back when scrolled away. Mirrors in RTL (start/end padding).
  */
 @Composable
 fun DayTimeline(
@@ -79,137 +96,192 @@ fun DayTimeline(
     val scroll = rememberScrollState()
     val density = LocalDensity.current
     val minutePx = with(density) { MinuteHeight.toPx() }
-    // Show waking hours only: from the end of the overnight anchor (or first block) to the
-    // start of the evening sleep anchor (or last block), always including "now".
-    val windowStart = remember(blocks, anchors, nowMinute) {
-        val wake = anchors.filter { it.start == 0 }.maxOfOrNull { it.end } ?: (6 * 60)
-        val first = blocks.minOfOrNull { it.startMinute } ?: wake
-        (minOf(wake, first, nowMinute) / 60) * 60
+    val topPx = with(density) { TopInset.toPx() }
+    val scope = rememberCoroutineScope()
+    var viewportPx by remember { mutableIntStateOf(0) }
+    // Where "now" should sit when we jump to it: about a quarter from the top, so the next hours are visible.
+    fun nowTarget() = (topPx + nowMinute * minutePx - viewportPx / 4f).toInt().coerceAtLeast(0)
+    LaunchedEffect(viewportPx > 0) {
+        if (viewportPx > 0) scroll.scrollTo(nowTarget())
     }
-    val windowEnd = remember(blocks, anchors, nowMinute) {
-        val sleep = anchors.filter { it.end >= MINUTES_IN_DAY }.minOfOrNull { it.start } ?: MINUTES_IN_DAY
-        val last = blocks.maxOfOrNull { it.endMinute } ?: sleep
-        (((maxOf(sleep, last, nowMinute + 30) + 59) / 60) * 60).coerceAtMost(MINUTES_IN_DAY)
-    }
-    LaunchedEffect(Unit) {
-        scroll.scrollTo(((nowMinute - windowStart - 60).coerceAtLeast(0) * minutePx).toInt())
+    val nowVisible by remember(nowMinute, viewportPx) {
+        derivedStateOf {
+            val y = topPx + nowMinute * minutePx
+            viewportPx == 0 || (y >= scroll.value && y <= scroll.value + viewportPx)
+        }
     }
     val palette = LocalHorizonPalette.current
-    val contentStart = HourLabelWidth + EnergyStripWidth + 8.dp
+    val contentStart = HourLabelWidth + EnergyStripWidth + 6.dp
+    val gridColor = MaterialTheme.colorScheme.outlineVariant
+    val nowColor = MaterialTheme.colorScheme.error
 
-    Box(
-        modifier
-            .fillMaxWidth()
-            .verticalScroll(scroll)
-            // Room at the end so the last blocks can scroll above the floating buttons.
-            .padding(bottom = 128.dp)
-            .height(MinuteHeight * (windowEnd - windowStart))
-            .testTag("timeline"),
-    ) {
-        // Hour grid + labels.
-        for (hour in windowStart / 60 until windowEnd / 60) {
-            Row(
-                Modifier.offset { IntOffset(0, ((hour * 60 - windowStart) * minutePx).toInt()) }.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-            ) {
+    Box(modifier.fillMaxWidth().onSizeChanged { viewportPx = it.height }) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(scroll)
+                .padding(top = TopInset, bottom = BottomInset)
+                .height(MinuteHeight * MINUTES_IN_DAY)
+                .testTag("timeline"),
+        ) {
+            // Past hours slightly dimmed, so what is left of today stands out.
+            Box(
+                Modifier
+                    .padding(start = HourLabelWidth)
+                    .fillMaxWidth()
+                    .height(MinuteHeight * nowMinute.coerceIn(0, MINUTES_IN_DAY))
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.035f)),
+            )
+
+            // Grid: solid hour lines, faint half-hour lines (drawn once, cheap).
+            Canvas(Modifier.padding(start = HourLabelWidth).fillMaxSize()) {
+                for (half in 0..48) {
+                    val y = half * 30 * minutePx
+                    val hour = half % 2 == 0
+                    drawLine(
+                        color = if (hour) gridColor.copy(alpha = 0.45f) else gridColor.copy(alpha = 0.18f),
+                        start = Offset(0f, y),
+                        end = Offset(size.width, y),
+                        strokeWidth = if (hour) 0.75.dp.toPx() else 0.5.dp.toPx(),
+                    )
+                }
+            }
+
+            // Hour labels, centred on their line.
+            val labelHalf = with(density) { 7.dp.roundToPx() }
+            for (hour in 0..23) {
                 Text(
                     clock(hour * 60),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.width(HourLabelWidth).padding(horizontal = 8.dp),
+                    textAlign = TextAlign.End,
+                    modifier = Modifier
+                        .offset { IntOffset(0, (hour * 60 * minutePx).toInt() - labelHalf) }
+                        .width(HourLabelWidth)
+                        .padding(end = 6.dp),
                     maxLines = 1,
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             }
-        }
 
-        // Energy heat strip (one cell per hour).
-        val energyDescription = stringResource(R.string.energy_strip_cd)
-        Column(
-            Modifier.padding(start = HourLabelWidth).width(EnergyStripWidth).semantics { contentDescription = energyDescription },
-        ) {
-            energy.subList(windowStart / 60, (windowEnd / 60).coerceAtMost(energy.size)).forEach { level ->
-                Box(
-                    Modifier
-                        .width(EnergyStripWidth)
-                        .height(MinuteHeight * 60)
-                        .background(lerp(palette.energyLow, palette.energyHigh, (level - 1) / 9f)),
-                )
+            // Energy heat strip (one cell per hour).
+            val energyDescription = stringResource(R.string.energy_strip_cd)
+            Column(
+                Modifier.padding(start = HourLabelWidth).width(EnergyStripWidth).semantics { contentDescription = energyDescription },
+            ) {
+                energy.take(24).forEach { level ->
+                    Box(
+                        Modifier
+                            .width(EnergyStripWidth)
+                            .height(MinuteHeight * 60)
+                            .background(lerp(palette.energyLow, palette.energyHigh, (level - 1) / 9f)),
+                    )
+                }
             }
-        }
 
-        // Anchors.
-        anchors.forEach { raw ->
-            val anchor = raw.copy(start = maxOf(raw.start, windowStart), end = minOf(raw.end, windowEnd))
-            if (anchor.end <= anchor.start) return@forEach
-            TimelineSlot(start = anchor.start - windowStart, end = anchor.end - windowStart, minutePx = minutePx, contentStart = contentStart) {
-                Surface(
-                    color = palette.anchor.container,
-                    contentColor = palette.anchor.content,
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxSize().padding(vertical = 1.dp).alpha(0.9f),
-                ) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.Top) {
-                        Icon(anchorIcon(anchor.kind), contentDescription = null, modifier = Modifier.size(16.dp))
-                        Text(
-                            anchorTitle(anchor.title),
-                            style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.padding(start = 6.dp).weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (raw.end - raw.start >= 20) {
+            // Anchors.
+            anchors.forEach { raw ->
+                val anchor = raw.copy(start = raw.start.coerceIn(0, MINUTES_IN_DAY), end = raw.end.coerceIn(0, MINUTES_IN_DAY))
+                if (anchor.end <= anchor.start) return@forEach
+                TimelineSlot(start = anchor.start, end = anchor.end, minutePx = minutePx, contentStart = contentStart) {
+                    Surface(
+                        color = palette.anchor.container,
+                        contentColor = palette.anchor.content,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxSize().padding(vertical = 1.dp).alpha(0.9f),
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.Top) {
+                            Icon(anchorIcon(anchor.kind), contentDescription = null, modifier = Modifier.size(16.dp))
                             Text(
-                                stringResource(R.string.time_range, clock(raw.start), clock(raw.end)),
-                                style = MaterialTheme.typography.labelSmall,
+                                anchorTitle(anchor.title),
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.padding(start = 6.dp).weight(1f),
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
+                            if (raw.end - raw.start >= 30) {
+                                Text(
+                                    stringResource(R.string.time_range, clock(raw.start), clock(raw.end % MINUTES_IN_DAY)),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
 
-        // Planned / done / missed blocks.
-        blocks.forEach { block ->
-            TimelineSlot(start = block.startMinute - windowStart, end = block.endMinute - windowStart, minutePx = minutePx, contentStart = contentStart) {
-                TimelineBlock(block = block, onClick = { onBlockClick(block) })
-            }
-        }
-
-        // Phone-use lane (thin bars at the end edge, behind nothing interactive).
-        if (phoneLane.isNotEmpty()) {
-            val phoneColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.7f)
-            val laneDescription = stringResource(R.string.phone_lane_cd)
-            phoneLane.forEach { (s, e) ->
-                val start = (s - windowStart).coerceAtLeast(0)
-                val end = (e - windowStart).coerceAtMost(windowEnd - windowStart)
-                if (end > start) {
-                    Box(
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .offset { IntOffset(0, (start * minutePx).toInt()) }
-                            .padding(end = 4.dp)
-                            .width(4.dp)
-                            .height(MinuteHeight * (end - start).coerceAtLeast(2))
-                            .background(phoneColor, RoundedCornerShape(2.dp))
-                            .semantics { contentDescription = laneDescription },
-                    )
+            // Planned / done / missed blocks.
+            blocks.forEach { block ->
+                TimelineSlot(
+                    start = block.startMinute.coerceIn(0, MINUTES_IN_DAY),
+                    end = block.endMinute.coerceIn(0, MINUTES_IN_DAY),
+                    minutePx = minutePx,
+                    contentStart = contentStart,
+                ) {
+                    TimelineBlock(block = block, onClick = { onBlockClick(block) })
                 }
             }
+
+            // Phone-use lane (thin bars at the end edge, behind nothing interactive).
+            if (phoneLane.isNotEmpty()) {
+                val phoneColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.7f)
+                val laneDescription = stringResource(R.string.phone_lane_cd)
+                phoneLane.forEach { (s, e) ->
+                    val start = s.coerceIn(0, MINUTES_IN_DAY)
+                    val end = e.coerceIn(0, MINUTES_IN_DAY)
+                    if (end > start) {
+                        Box(
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .offset { IntOffset(0, (start * minutePx).toInt()) }
+                                .padding(end = 4.dp)
+                                .width(4.dp)
+                                .height(MinuteHeight * (end - start).coerceAtLeast(2))
+                                .background(phoneColor, RoundedCornerShape(2.dp))
+                                .semantics { contentDescription = laneDescription },
+                        )
+                    }
+                }
+            }
+
+            // Now: time chip in the label column + a dot and line across the day.
+            val nowLabel = stringResource(R.string.now_label)
+            val nowY = (nowMinute.coerceIn(0, MINUTES_IN_DAY) * minutePx).toInt()
+            val chipHalf = with(density) { 8.dp.roundToPx() }
+            Surface(
+                color = nowColor,
+                contentColor = MaterialTheme.colorScheme.onError,
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier
+                    .offset { IntOffset(0, nowY - chipHalf) }
+                    .padding(start = 2.dp)
+                    .width(HourLabelWidth - 4.dp)
+                    .height(16.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(clock(nowMinute), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                }
+            }
+            Box(
+                Modifier
+                    .offset { IntOffset(0, nowY) }
+                    .padding(start = HourLabelWidth)
+                    .fillMaxWidth()
+                    .height(1.5.dp)
+                    .background(nowColor)
+                    .semantics { contentDescription = nowLabel },
+            )
         }
 
-        // Now line.
-        val nowLabel = stringResource(R.string.now_label)
-        Box(
-            Modifier
-                .offset { IntOffset(0, ((nowMinute - windowStart) * minutePx).toInt()) }
-                .padding(start = HourLabelWidth)
-                .fillMaxWidth()
-                .height(2.dp)
-                .background(MaterialTheme.colorScheme.error)
-                .semantics { contentDescription = nowLabel },
-        )
+        // Back to now, when it has scrolled out of view.
+        if (!nowVisible) {
+            AssistChip(
+                onClick = { scope.launch { scroll.animateScrollTo(nowTarget()) } },
+                label = { Text(stringResource(R.string.timeline_back_to_now)) },
+                leadingIcon = { Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp).testTag("timeline_now"),
+            )
+        }
     }
 }
 
@@ -226,7 +298,7 @@ private fun TimelineSlot(
     Box(
         Modifier
             .offset { IntOffset(0, (start * minutePx).toInt()) }
-            .padding(start = contentStart, end = 14.dp)
+            .padding(start = contentStart, end = 8.dp)
             .fillMaxWidth()
             // Exactly start..end on the time axis, so blocks line up with the hour grid and never overlap.
             .height(MinuteHeight * (end - start).coerceAtLeast(1)),
@@ -245,7 +317,7 @@ private fun TimelineBlock(block: ScheduledBlock, onClick: () -> Unit) {
     val doneCd = stringResource(R.string.block_done_cd)
     val missedText = stringResource(R.string.block_missed)
     val minutes = block.durationMinutes
-    val radius = if (minutes < 20) 6.dp else 12.dp
+    val radius = if (minutes < 20) 6.dp else 10.dp
     val status = if (missed) " · $missedText" else ""
     val decoration = if (done) TextDecoration.LineThrough else null
     Surface(
@@ -265,7 +337,7 @@ private fun TimelineBlock(block: ScheduledBlock, onClick: () -> Unit) {
             when {
                 // Tall: icon, title (2 lines for long blocks) and the from-to time with duration.
                 minutes >= 40 -> Row(
-                    Modifier.weight(1f).fillMaxHeight().padding(horizontal = 10.dp, vertical = 6.dp),
+                    Modifier.weight(1f).fillMaxHeight().padding(horizontal = 10.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(
@@ -278,7 +350,7 @@ private fun TimelineBlock(block: ScheduledBlock, onClick: () -> Unit) {
                         Text(
                             title,
                             style = MaterialTheme.typography.labelLarge,
-                            maxLines = if (minutes >= 60) 2 else 1,
+                            maxLines = if (minutes >= 70) 2 else 1,
                             overflow = TextOverflow.Ellipsis,
                             textDecoration = decoration,
                         )
@@ -319,7 +391,7 @@ private fun TimelineBlock(block: ScheduledBlock, onClick: () -> Unit) {
                     Modifier.weight(1f).fillMaxHeight().padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (minutes >= 10) {
+                    if (minutes >= 14) {
                         Text(
                             title,
                             style = MaterialTheme.typography.labelSmall,
