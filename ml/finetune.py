@@ -22,12 +22,39 @@ SYSTEM = open(os.path.join(HERE, "system_prompt.txt"), encoding="utf-8").read()
 
 
 def load_tokenizer(name):
-    """LFM2.5's files name a transformers-5 tokenizer class; the same tokenizer.json loads as a fast tokenizer on 4.x."""
+    """LFM2.5's tokenizer_config is in the transformers-5 layout (v5 class name, extra_special_tokens as a list).
+    Same tokenizer.json and chat template, rewritten into the 4.x layout that the LiteRT converter needs."""
+    import shutil
+    import tempfile
+
     from transformers import PreTrainedTokenizerFast
     try:
         return AutoTokenizer.from_pretrained(name)
-    except ValueError:
-        return PreTrainedTokenizerFast.from_pretrained(name)
+    except (ValueError, AttributeError):
+        pass
+    if os.path.isdir(name):
+        src = name
+    else:
+        from huggingface_hub import snapshot_download
+        src = snapshot_download(name, allow_patterns=["tokenizer*", "special_tokens_map.json", "chat_template*"])
+    dst = tempfile.mkdtemp(prefix="tok4x_")
+    for f in os.listdir(src):
+        if f.startswith(("tokenizer", "special_tokens_map", "chat_template")):
+            shutil.copy(os.path.join(src, f), dst)
+    path = os.path.join(dst, "tokenizer_config.json")
+    with open(path, encoding="utf-8") as f:
+        cfg = json.load(f)
+    cfg["tokenizer_class"] = "PreTrainedTokenizerFast"
+    extra = cfg.pop("extra_special_tokens", None)
+    if isinstance(extra, list):
+        cfg["additional_special_tokens"] = list(dict.fromkeys(list(cfg.get("additional_special_tokens") or []) + extra))
+    elif isinstance(extra, dict):
+        cfg["extra_special_tokens"] = extra
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False, indent=1)
+    tok = PreTrainedTokenizerFast.from_pretrained(dst)
+    print("tokenizer: rewrote v5 config for transformers 4.x; chat template:", bool(tok.chat_template), flush=True)
+    return tok
 
 
 def target(r):
