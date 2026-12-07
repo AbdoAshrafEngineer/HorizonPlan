@@ -49,6 +49,15 @@ android {
     // Upload key comes only from the environment (GitHub secrets in CI). It is never in the repo.
     val uploadStore = System.getenv("HORIZON_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
     signingConfigs {
+        // One fixed key for the test APKs built by CI, so each new build installs over the last one.
+        // (Without it every CI machine makes its own debug key and Android refuses the update.)
+        // This is NOT the Play key: that one comes only from the owner's GitHub secrets, below.
+        getByName("debug") {
+            storeFile = file("ci-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (uploadStore != null) {
             create("upload") {
                 storeFile = uploadStore
