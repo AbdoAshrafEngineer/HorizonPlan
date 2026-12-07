@@ -61,9 +61,8 @@ jobs:
       fail-fast: false
       matrix:
         combo:
-          - "litert-torch==0.9.2 transformers==4.57.6"
-          - "litert-torch==0.10.0 transformers==5.5.0"
-          - "litert-torch==0.10.0 transformers==5.15.0"
+          - "litert-torch==0.10.0 transformers==5.5.0 tensorflow-cpu"
+          - "litert-torch==0.10.0 transformers==5.15.0 tensorflow-cpu"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
