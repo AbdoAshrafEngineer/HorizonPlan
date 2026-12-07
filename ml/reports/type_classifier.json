@@ -6,7 +6,7 @@
     "precision": 1.0,
     "recall": 1.0,
     "f1": 1.0,
-    "support": 146
+    "support": 151
    },
    "fixed": {
     "precision": 1.0,
@@ -18,12 +18,12 @@
     "precision": 1.0,
     "recall": 1.0,
     "f1": 1.0,
-    "support": 103
+    "support": 98
    }
   },
   "confusion": [
    [
-    146,
+    151,
     0,
     0
    ],
@@ -35,7 +35,7 @@
    [
     0,
     0,
-    103
+    98
    ]
   ],
   "threshold_sweep": {
@@ -52,15 +52,15 @@
     "accuracy_when_sure": 1.0
    },
    "0.8": {
-    "coverage": 1.0,
+    "coverage": 0.997,
     "accuracy_when_sure": 1.0
    },
    "0.9": {
-    "coverage": 0.989,
+    "coverage": 0.983,
     "accuracy_when_sure": 1.0
    },
    "0.95": {
-    "coverage": 0.953,
+    "coverage": 0.95,
     "accuracy_when_sure": 1.0
    }
   }
@@ -114,11 +114,11 @@
     "accuracy_when_sure": 1.0
    },
    "0.7": {
-    "coverage": 0.971,
+    "coverage": 1.0,
     "accuracy_when_sure": 1.0
    },
    "0.8": {
-    "coverage": 0.941,
+    "coverage": 0.971,
     "accuracy_when_sure": 1.0
    },
    "0.9": {
@@ -126,7 +126,7 @@
     "accuracy_when_sure": 1.0
    },
    "0.95": {
-    "coverage": 0.824,
+    "coverage": 0.882,
     "accuracy_when_sure": 1.0
    }
   }

@@ -1,21 +1,58 @@
 name: Train understanding model
 
-# Fine-tunes LiquidAI/LFM2.5-350M on ml/data (Egyptian Arabic + English planner sentences), converts it to
-# LiteRT-LM, checks it on real sentences with the same engine the app uses, then publishes it to the
-# "ai-model" release so the app build can bundle it. Runs when ml/ changes, or manually.
+# 1) train: fine-tunes LiquidAI/LFM2.5-350M on ml/data and keeps the result as an artifact.
+# 2) export: converts that artifact to LiteRT-LM, checks it on the phone engine, publishes to the "ai-model" release.
+# Split so a conversion problem can be retried without retraining: Run workflow with "reuse_run" = a past run id.
 on:
   workflow_dispatch:
+    inputs:
+      reuse_run:
+        description: "Skip training and convert the model from this earlier run id (optional)"
+        required: false
+        default: ""
   push:
     branches: [main]
     paths: ["ml/**", ".github/workflows/train-model.yml"]
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   train:
+    if: ${{ github.event.inputs.reuse_run == '' || github.event.inputs.reuse_run == null }}
     runs-on: ubuntu-latest
-    timeout-minutes: 330
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install (CPU only, pinned)
+        run: |
+          python -m pip install -U pip
+          pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+          pip install --extra-index-url https://download.pytorch.org/whl/cpu -r ml/requirements-train.txt
+      - name: Training data (no real test sentence may leak in) + classifier report
+        run: |
+          cd ml && python make_dataset.py && cd ..
+          python ml/type_classifier.py
+      - name: Fine-tune (CPU, time-budgeted)
+        env:
+          TIME_BUDGET_MIN: "150"
+          EPOCHS: "1"
+        run: python ml/finetune.py out/model
+      - uses: actions/upload-artifact@v4
+        with:
+          name: understand-350M-hf
+          path: out/model
+          retention-days: 14
+
+  export:
+    needs: train
+    if: ${{ always() && (needs.train.result == 'success' || needs.train.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
     env:
       OUT_NAME: HorizonPlan-understand-350M.litertlm
     steps:
@@ -23,24 +60,32 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install (CPU only)
+      - name: Install (CPU only, pinned)
         run: |
           python -m pip install -U pip
           pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
           pip install --extra-index-url https://download.pytorch.org/whl/cpu -r ml/requirements-train.txt
-          pip list 2>/dev/null | grep -iE "^(torch|transformers|litert)" || true
-      - name: Training data (no real test sentence may leak in) + classifier report
-        run: |
-          cd ml && python make_dataset.py && cd ..
-          python ml/type_classifier.py
-          git diff --stat -- ml/data app/src/main/assets || true
-      - name: Fine-tune (CPU, time-budgeted)
-        env:
-          TIME_BUDGET_MIN: "150"
-        run: python ml/finetune.py out/model
+          # The optional "kernels" package does not match transformers 5.26 and breaks the converter on import.
+          pip uninstall -y kernels || true
+          pip list 2>/dev/null | grep -iE "^(torch|transformers|litert|kernels)" || true
+      - name: Get the trained model (this run)
+        if: ${{ github.event.inputs.reuse_run == '' || github.event.inputs.reuse_run == null }}
+        uses: actions/download-artifact@v4
+        with:
+          name: understand-350M-hf
+          path: out/model
+      - name: Get the trained model (earlier run)
+        if: ${{ github.event.inputs.reuse_run != '' && github.event.inputs.reuse_run != null }}
+        uses: actions/download-artifact@v4
+        with:
+          name: understand-350M-hf
+          path: out/model
+          run-id: ${{ github.event.inputs.reuse_run }}
+          github-token: ${{ github.token }}
       - name: Convert to LiteRT-LM
         run: |
-          litert-torch export_hf --help | head -120 || true
+          python -c "import litert_torch; print('litert_torch ok')"
+          litert-torch export_hf --help | head -80 || true
           litert-torch export_hf out/model out/export \
             --task text_generation \
             --bundle_litert_lm true \
@@ -58,6 +103,5 @@ jobs:
         run: |
           sha256sum "$OUT_NAME" > "$OUT_NAME.sha256"
           cp out/model/eval.json understand-350M-eval.json
-          echo "dataset sha256: $(cat ml/data/train.jsonl | sha256sum | cut -c1-16), commit ${GITHUB_SHA::7}" >> understand-350M-eval.json.txt
           gh release view ai-model >/dev/null 2>&1 || gh release create ai-model --title "On-device AI models" --notes "Models for HorizonPlan's smart understanding."
-          gh release upload ai-model "$OUT_NAME" "$OUT_NAME.sha256" understand-350M-eval.json understand-350M-eval.json.txt ml/MODEL_CARD.md --clobber
+          gh release upload ai-model "$OUT_NAME" "$OUT_NAME.sha256" understand-350M-eval.json ml/MODEL_CARD.md --clobber

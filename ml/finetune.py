@@ -89,7 +89,8 @@ def main(out_dir):
 
     data = [encode(tok, r) for r in train_rows]
     pad = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
-    epochs, batch, lr = 2, 16, 4e-5
+    # Both 2-epoch runs reached ~0 loss by mid-epoch 1, so 1 epoch is enough (and halves CPU time).
+    epochs, batch, lr = int(os.environ.get("EPOCHS", "1")), 16, 4e-5
     steps = epochs * math.ceil(len(data) / batch)
     opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=lr, weight_decay=0.0)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1.0, (s + 1) / 30) * max(0.05, 1 - s / steps))
@@ -126,7 +127,7 @@ def main(out_dir):
     dev_acc = evaluate(model, tok, dev_rows[:60], "dev (synthetic, unseen)")
     real_acc = evaluate(model, tok, real_rows, "real (never trained on)")
     os.makedirs(out_dir, exist_ok=True)
-    model.save_pretrained(out_dir, safe_serialization=True)
+    model.to(torch.bfloat16).save_pretrained(out_dir, safe_serialization=True)
     tok.save_pretrained(out_dir)
     with open(os.path.join(out_dir, "eval.json"), "w") as f:
         json.dump({"dev_type_acc": dev_acc, "real_type_acc": real_acc, "steps": step, "seconds": round(time.time() - t0),

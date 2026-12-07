@@ -45,6 +45,12 @@ AR_TASKS = [
     "اصلح باج الريأكت", "اظبط شاشه الاندرويد", "اكتب تيست الفلاتر", "اراجع شيت المحاسبه", "اترجم الايميل للانجليزي",
     "اعمل اب ديت للجافا سكريبت", "اجهز داتا ساينس ريبورت",
 ]
+# Imperative forms ("راجع", "ذاكر") are how people often dictate; mixed with the first-person forms above.
+AR_IMPERATIVE_TASKS = [
+    "راجع الفواتير", "ذاكر الفصل الرابع", "حدث السيستم", "اكتب الريبورت", "اتصل بالمحاسب", "جهز الفاتوره", "صلح الباج",
+    "ابعت العرض", "رتب الملفات", "حدث صفحه الموقع", "راجع الكود", "خلص التاسك", "ظبط الاعدادات", "نزل التحديث",
+    "اشتري الهديه", "ذاكر الماث", "راجع عقد العميل", "حدث الداشبورد", "جدد الاشتراك", "رد على الايميلات",
+]
 AR_TASK_LEADS = ["", "", "عايز ", "محتاج ", "لازم ", "عاوز ", "حط مهمه ", "مهمه ", "ضيف تاسك ", "فكرني ", "ورايا ", "ضيف مهمه "]
 EN_TASKS = [
     "finish the payroll module", "write the monthly report", "review the invoices", "reply to client emails",
@@ -122,7 +128,7 @@ def clean(s):
 # ----------------------------------------------------------------------------- generators
 
 def ar_task():
-    body = pick(AR_TASK_LEADS) + pick(AR_TASKS)
+    body = pick(AR_IMPERATIVE_TASKS) if R.random() < 0.3 else pick(AR_TASK_LEADS) + pick(AR_TASKS)
     parts = [body]
     if R.random() < 0.7:
         parts.append(pick(AR_DUR))
