@@ -1,6 +1,6 @@
 # Pinned so a retrain gives the same model (versions from the first successful CI run).
 # Install torch first from the CPU index:  pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
-transformers==5.26.0
+transformers==4.57.6  # 5.x breaks litert-torch 0.10 conversion (see workflow history)
 accelerate
 litert-torch==0.10.0
 litert-lm

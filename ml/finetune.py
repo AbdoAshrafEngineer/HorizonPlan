@@ -21,6 +21,15 @@ BASE = "LiquidAI/LFM2.5-350M"
 SYSTEM = open(os.path.join(HERE, "system_prompt.txt"), encoding="utf-8").read()
 
 
+def load_tokenizer(name):
+    """LFM2.5's files name a transformers-5 tokenizer class; the same tokenizer.json loads as a fast tokenizer on 4.x."""
+    from transformers import PreTrainedTokenizerFast
+    try:
+        return AutoTokenizer.from_pretrained(name)
+    except ValueError:
+        return PreTrainedTokenizerFast.from_pretrained(name)
+
+
 def target(r):
     d = {"type": r["type"]}
     if r["type"] == "fixed":
@@ -78,7 +87,8 @@ def main(out_dir):
     torch.manual_seed(0)
     random.seed(0)
     torch.set_num_threads(os.cpu_count() or 4)
-    tok = AutoTokenizer.from_pretrained(BASE)
+    tok = load_tokenizer(BASE)
+    assert tok.chat_template, "tokenizer has no chat template"
     model = AutoModelForCausalLM.from_pretrained(BASE, torch_dtype=torch.float32)
     train_rows, dev_rows, real_rows = load("train.jsonl"), load("dev.jsonl"), load("test_real.jsonl")
     if os.environ.get("BASELINE") == "1":
