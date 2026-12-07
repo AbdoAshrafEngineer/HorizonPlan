@@ -54,8 +54,10 @@ def evaluate(model, tok, rows, label):
     model.eval()
     ok_type = ok_all = 0
     for r in rows:
-        ids = tok.apply_chat_template(messages(r["text"]), add_generation_prompt=True, return_tensors="pt")
-        out = model.generate(ids, max_new_tokens=48, do_sample=False)
+        # transformers 5 returns a dict here; older versions a tensor.
+        enc = tok.apply_chat_template(messages(r["text"]), add_generation_prompt=True, return_tensors="pt", return_dict=True)
+        ids = enc["input_ids"]
+        out = model.generate(input_ids=ids, attention_mask=enc.get("attention_mask"), max_new_tokens=48, do_sample=False)
         reply = tok.decode(out[0][ids.shape[1]:], skip_special_tokens=True).strip()
         try:
             got = json.loads(reply[reply.index("{"): reply.rindex("}") + 1])
