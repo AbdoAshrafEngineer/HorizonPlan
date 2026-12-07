@@ -501,7 +501,7 @@
     <string name="voice_ai_thinking">Understanding what you said…</string>
     <string name="voice_ai_note">✨ Read with the on-device AI. Check the highlighted parts.</string>
     <string name="ai_section">Smart understanding (on-device AI)</string>
-    <string name="ai_hint">LFM2.5 1.2B runs on your phone, offline, and helps when the app isn\'t sure if you meant a task, a fixed time or a lesson, in Arabic or English. Your words still become the title exactly as said.</string>
+    <string name="ai_hint">Built in and offline. A tiny classifier decides instantly whether you meant a task, a fixed time or a lesson; when it isn\'t sure, a small model trained for HorizonPlan (LFM2.5 350M) reads the sentence. Your words still become the title exactly as said.</string>
     <string name="ai_download">Download (736 MB)</string>
     <string name="ai_import">Import model file</string>
     <string name="ai_delete">Delete model</string>
@@ -513,11 +513,13 @@
     <string name="ai_state_failed">Couldn\'t get the model. Check the connection and try again.</string>
     <string name="ai_state_bad_file">That file isn\'t an on-device model (.litertlm).</string>
     <string name="ai_wifi">Tip: use Wi‑Fi. The download continues in the background.</string>
-    <string name="ai_license">LFM2.5 by Liquid AI, under the LFM Open License v1.0. Downloaded from Hugging Face.</string>
+    <string name="ai_license">Model: LFM2.5 350M by Liquid AI (LFM Open License v1.0), fine-tuned for HorizonPlan.</string>
     <string name="type_instead">Type instead</string>
     <string name="type_title">Type it</string>
     <string name="type_placeholder">e.g. Finish payroll module 2 hours by Sunday</string>
     <string name="type_send">Understand</string>
     <string name="ai_state_unpacking">Preparing the built-in AI… %1$d%%</string>
     <string name="ai_state_built_in">Built in · ready · works offline</string>
+    <string name="ai_corrections">You corrected %1$d sentences. They stay on this phone and can train the next model.</string>
+    <string name="ai_corrections_share">Share corrections</string>
 </resources>

@@ -32,6 +32,21 @@ class TypeClassifierTest {
         assertEquals(VoiceItemType.LESSON, classifier.guess("Kotlin course lesson 3 45 minutes").type)
     }
 
+    /** Regression gate: the shipped classifier must stay >= 95% on real sentences it never trained on. */
+    @Test fun keepsItsAccuracyOnRealSentences() {
+        val names = mapOf("task" to VoiceItemType.TASK, "fixed" to VoiceItemType.ANCHOR, "lesson" to VoiceItemType.LESSON)
+        val rows = File("../ml/data/test_real.jsonl").readLines().filter { it.isNotBlank() }.map { org.json.JSONObject(it) }
+        val misses = rows.filter { classifier.guess(it.getString("text")).type != names.getValue(it.getString("type")) }.map { it.getString("text") }
+        val accuracy = 1.0 - misses.size.toDouble() / rows.size
+        assertTrue("accuracy $accuracy on ${rows.size} real sentences; misses: $misses", accuracy >= 0.95)
+        // When it says it is sure, it must be right: that is what lets it skip the bigger model.
+        val sureMisses = rows.filter {
+            val g = classifier.guess(it.getString("text"))
+            g.confidence >= TypeClassifier.SURE && g.type != names.getValue(it.getString("type"))
+        }
+        assertTrue("sure but wrong: ${sureMisses.map { it.getString("text") }}", sureMisses.isEmpty())
+    }
+
     @Test fun emptyOrOddInputIsSafe() {
         val p = classifier.probabilities("")
         assertEquals(1.0, p.sum().toDouble(), 1e-5)

@@ -62,8 +62,9 @@ class AiPromptTest {
         assertEquals("Gym", AiPrompt.parse("{\"type\":\"fixed\",\"name\":\"Gym\"}")!!.name)
     }
 
-    @Test fun promptMentionsTodayAndNow() {
-        val p = AiPrompt.system(today, 15 * 60 + 5)
-        assertTrue(p.contains("2026-12-07") && p.contains("Monday") && p.contains("15:05"))
+    /** The app must ask the model exactly what it was trained with. */
+    @Test fun instructionMatchesTraining() {
+        assertEquals(java.io.File("../ml/system_prompt.txt").readText(), AiPrompt.SYSTEM)
+        assertEquals(AiPrompt.SYSTEM, AiPrompt.system(today, 15 * 60 + 5))
     }
 }

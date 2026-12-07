@@ -139,11 +139,53 @@ def report(name, W, b, rows):
     return acc
 
 
+def metrics(W, b, rows):
+    """Per-class precision / recall / F1, confusion matrix, and accuracy/coverage at several thresholds."""
+    xs, ys = vectorize(rows)
+    p = predict(W, b, xs)
+    pred, conf = p.argmax(axis=1), p.max(axis=1)
+    cm = np.zeros((3, 3), dtype=int)
+    for t, q in zip(ys, pred):
+        cm[t, q] += 1
+    per = {}
+    for k, name in enumerate(CLASSES):
+        tp = cm[k, k]
+        prec = tp / cm[:, k].sum() if cm[:, k].sum() else 0.0
+        rec = tp / cm[k, :].sum() if cm[k, :].sum() else 0.0
+        per[name] = {"precision": round(float(prec), 3), "recall": round(float(rec), 3),
+                     "f1": round(float(2 * prec * rec / (prec + rec)) if prec + rec else 0.0, 3), "support": int(cm[k, :].sum())}
+    sweep = {}
+    for th in (0.5, 0.6, 0.7, 0.8, 0.9, 0.95):
+        sure = conf >= th
+        sweep[th] = {"coverage": round(float(sure.mean()), 3),
+                     "accuracy_when_sure": round(float((pred[sure] == ys[sure]).mean()), 3) if sure.any() else None}
+    return {"accuracy": round(float((pred == ys).mean()), 3), "per_class": per, "confusion": cm.tolist(), "threshold_sweep": sweep}
+
+
+def leakage(train_rows, test_rows):
+    """Exact or near-exact (normalized) overlap between training and test sentences."""
+    seen = {" ".join(tokens(r["text"])) for r in train_rows}
+    return [r["text"] for r in test_rows if " ".join(tokens(r["text"])) in seen]
+
+
 if __name__ == "__main__":
     train_rows, dev_rows, real_rows = load("train.jsonl"), load("dev.jsonl"), load("test_real.jsonl")
+    leaks = leakage(train_rows, real_rows)
+    assert not leaks, f"real test sentences leaked into training: {leaks}"
     W, b = train(*vectorize(train_rows))
     report("dev (synthetic, unseen)", W, b, dev_rows)
     report("real sentences (never trained on)", W, b, real_rows)
+    result = {"dev": metrics(W, b, dev_rows), "real": metrics(W, b, real_rows), "train_size": len(train_rows),
+              "buckets": D, "classes": CLASSES}
+    os.makedirs(os.path.join(HERE, "reports"), exist_ok=True)
+    with open(os.path.join(HERE, "reports", "type_classifier.json"), "w", encoding="utf-8") as f:
+        json.dump(result, f, indent=1)
+    real = result["real"]
+    print("real per class:", json.dumps(real["per_class"]))
+    print("real confusion (rows=true task/fixed/lesson):", real["confusion"])
+    print("real threshold sweep:", json.dumps(real["threshold_sweep"]))
+    # Quality gate: never ship a classifier that got worse on real sentences.
+    assert real["accuracy"] >= 0.95, f"real accuracy {real['accuracy']} < 0.95: not exporting"
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "wb") as f:
         f.write(struct.pack("<3f", *b))

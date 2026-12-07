@@ -81,21 +81,31 @@ def main(out_dir):
     tok = AutoTokenizer.from_pretrained(BASE)
     model = AutoModelForCausalLM.from_pretrained(BASE, torch_dtype=torch.float32)
     train_rows, dev_rows, real_rows = load("train.jsonl"), load("dev.jsonl"), load("test_real.jsonl")
-    print("before training:", flush=True)
-    evaluate(model, tok, real_rows, "real (base model)")
+    if os.environ.get("BASELINE") == "1":
+        evaluate(model, tok, real_rows, "real (base model)")
+    # The 65k-token embedding table is ~20% of the weights; the task needs no new words, so keep it fixed.
+    model.get_input_embeddings().weight.requires_grad_(False)
+    budget = float(os.environ.get("TIME_BUDGET_MIN", "150")) * 60
 
     data = [encode(tok, r) for r in train_rows]
     pad = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
     epochs, batch, lr = 2, 16, 4e-5
     steps = epochs * math.ceil(len(data) / batch)
-    opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.0)
+    opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=lr, weight_decay=0.0)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1.0, (s + 1) / 30) * max(0.05, 1 - s / steps))
     model.train()
     step, t0 = 0, time.time()
+    stop = False
     for ep in range(epochs):
-        random.shuffle(data)
-        for i in range(0, len(data), batch):
-            chunk = data[i:i + batch]
+        # Batches of similar length waste less compute on padding; the batch order is still shuffled.
+        data.sort(key=lambda x: len(x[0]))
+        batches = [data[i:i + batch] for i in range(0, len(data), batch)]
+        random.shuffle(batches)
+        for chunk in batches:
+            if time.time() - t0 > budget:
+                print(f"time budget reached after {step} steps: stopping and evaluating", flush=True)
+                stop = True
+                break
             width = max(len(x) for x, _ in chunk)
             ids = torch.tensor([x + [pad] * (width - len(x)) for x, _ in chunk])
             labels = torch.tensor([y + [-100] * (width - len(y)) for _, y in chunk])
@@ -109,14 +119,18 @@ def main(out_dir):
             step += 1
             if step % 20 == 0:
                 print(f"epoch {ep + 1} step {step}/{steps} loss {loss.item():.4f} ({time.time() - t0:.0f}s)", flush=True)
+        if stop:
+            break
 
-    dev_acc = evaluate(model, tok, dev_rows[:120], "dev (synthetic, unseen)")
+    print(f"trained {step} steps in {time.time() - t0:.0f}s", flush=True)
+    dev_acc = evaluate(model, tok, dev_rows[:60], "dev (synthetic, unseen)")
     real_acc = evaluate(model, tok, real_rows, "real (never trained on)")
     os.makedirs(out_dir, exist_ok=True)
     model.save_pretrained(out_dir, safe_serialization=True)
     tok.save_pretrained(out_dir)
     with open(os.path.join(out_dir, "eval.json"), "w") as f:
-        json.dump({"dev_type_acc": dev_acc, "real_type_acc": real_acc}, f)
+        json.dump({"dev_type_acc": dev_acc, "real_type_acc": real_acc, "steps": step, "seconds": round(time.time() - t0),
+                   "base": BASE, "epochs_planned": epochs, "batch": batch, "lr": lr}, f)
     if real_acc < 0.9:
         sys.exit(f"real-sentence accuracy {real_acc:.3f} is below 0.90: not publishing")
 

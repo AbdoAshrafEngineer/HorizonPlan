@@ -19,7 +19,7 @@ data class AiReading(
     val name: String? = null,
 )
 
-/** Optional on-device model (LFM2.5 1.2B by default). The rule parser always runs first; this only helps when it is unsure. */
+/** On-device model (LFM2.5 350M fine-tuned for HorizonPlan, built into the app). The rule parser always runs first; this only helps when it is unsure. */
 interface VoiceAi {
     /** Model file present and the switch is on. */
     suspend fun isReady(): Boolean
@@ -34,20 +34,12 @@ interface VoiceAi {
 /** Prompt, output reading and the "no invented numbers" check. Pure, so it is unit-tested. */
 object AiPrompt {
 
-    /** Kept short on purpose: every word here is read again for each sentence, so shorter = faster. */
-    fun system(today: LocalDate, nowMinute: Int): String {
-        val day = today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
-        return """
-Reply with ONLY one JSON object for the planner sentence (Arabic or English). Do not think out loud.
-type: "task" (work to finish; said مهمه/task), "fixed" (busy time: sleep, work, gym, meeting, class), "lesson" (a course lesson).
-start,end: "HH:MM" 24h. minutes: length. date: "YYYY-MM-DD". every_day: true/false. name: short name of a fixed time. course, lesson: copied words. Use null when not said. Only use numbers from the sentence. مساء/م/بالليل/pm = after 12:00.
-Today ${today} ($day), now ${hhmm(nowMinute)}.
-"مهمه من 5 مساء ل 9 مساء" -> {"type":"task","start":"17:00","end":"21:00","minutes":240}
-"الجيم من 6 ل 7 بالليل كل يوم" -> {"type":"fixed","name":"الجيم","start":"18:00","end":"19:00","every_day":true}
-"كورس الكوتلن الدرس التالت 45 دقيقه" -> {"type":"lesson","course":"الكوتلن","lesson":"الدرس التالت","minutes":45}
-"finish report 2 hours by Sunday" -> {"type":"task","minutes":120}
-        """.trimIndent()
-    }
+    /** Exactly the instruction the on-device model was fine-tuned with (ml/system_prompt.txt; a test keeps them equal). */
+    const val SYSTEM = "Planner sentence in Arabic or English. Reply with JSON only: {\"type\":\"task\"|\"fixed\"|\"lesson\"} plus \"name\" for fixed, \"course\" and \"lesson\" for lesson, copied from the sentence."
+
+    /** The fine-tuned model needs no date or examples: it only names the type and the words to keep. */
+    @Suppress("UNUSED_PARAMETER")
+    fun system(today: LocalDate, nowMinute: Int): String = SYSTEM
 
     fun user(sentence: String): String = sentence.trim()
 

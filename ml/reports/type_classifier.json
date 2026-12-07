@@ -1,0 +1,141 @@
+{
+ "dev": {
+  "accuracy": 1.0,
+  "per_class": {
+   "task": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "support": 146
+   },
+   "fixed": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "support": 111
+   },
+   "lesson": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "support": 103
+   }
+  },
+  "confusion": [
+   [
+    146,
+    0,
+    0
+   ],
+   [
+    0,
+    111,
+    0
+   ],
+   [
+    0,
+    0,
+    103
+   ]
+  ],
+  "threshold_sweep": {
+   "0.5": {
+    "coverage": 1.0,
+    "accuracy_when_sure": 1.0
+   },
+   "0.6": {
+    "coverage": 1.0,
+    "accuracy_when_sure": 1.0
+   },
+   "0.7": {
+    "coverage": 1.0,
+    "accuracy_when_sure": 1.0
+   },
+   "0.8": {
+    "coverage": 1.0,
+    "accuracy_when_sure": 1.0
+   },
+   "0.9": {
+    "coverage": 0.989,
+    "accuracy_when_sure": 1.0
+   },
+   "0.95": {
+    "coverage": 0.953,
+    "accuracy_when_sure": 1.0
+   }
+  }
+ },
+ "real": {
+  "accuracy": 1.0,
+  "per_class": {
+   "task": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "support": 15
+   },
+   "fixed": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "support": 11
+   },
+   "lesson": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "support": 8
+   }
+  },
+  "confusion": [
+   [
+    15,
+    0,
+    0
+   ],
+   [
+    0,
+    11,
+    0
+   ],
+   [
+    0,
+    0,
+    8
+   ]
+  ],
+  "threshold_sweep": {
+   "0.5": {
+    "coverage": 1.0,
+    "accuracy_when_sure": 1.0
+   },
+   "0.6": {
+    "coverage": 1.0,
+    "accuracy_when_sure": 1.0
+   },
+   "0.7": {
+    "coverage": 0.971,
+    "accuracy_when_sure": 1.0
+   },
+   "0.8": {
+    "coverage": 0.941,
+    "accuracy_when_sure": 1.0
+   },
+   "0.9": {
+    "coverage": 0.882,
+    "accuracy_when_sure": 1.0
+   },
+   "0.95": {
+    "coverage": 0.824,
+    "accuracy_when_sure": 1.0
+   }
+  }
+ },
+ "train_size": 3240,
+ "buckets": 32768,
+ "classes": [
+  "task",
+  "fixed",
+  "lesson"
+ ]
+}

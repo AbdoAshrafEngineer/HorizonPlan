@@ -65,7 +65,86 @@ class VoiceViewModelTest {
     }
 
     private val ai = com.abdelrahmanashraf.horizonplan.testing.FakeVoiceAi()
-    private fun vm() = VoiceViewModel(tasks, schedule, anchors, learning, settings, voice, FakeTimeProvider(today, 8 * 60), ai)
+    private var guess: com.abdelrahmanashraf.horizonplan.domain.voice.TypeClassifier.Guess? = null
+    private fun vm() = VoiceViewModel(
+        tasks, schedule, anchors, learning, settings, voice, FakeTimeProvider(today, 8 * 60), ai,
+        com.abdelrahmanashraf.horizonplan.domain.voice.TypeGuesser { guess },
+        corrections,
+    )
+    private val corrections = com.abdelrahmanashraf.horizonplan.testing.FakeCorrectionLog()
+
+    @Test
+    fun `changing the understood type before saving is kept as a correction`() = runTest(main.dispatcher) {
+        planEverything()
+        guess = com.abdelrahmanashraf.horizonplan.domain.voice.TypeClassifier.Guess(
+            com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.TASK, 0.95f,
+        )
+        val vm = vm()
+        vm.onFinal("Gym 6 to 7 pm daily", 1f)
+        advanceUntilIdle()
+        val d = (vm.ui.value as VoiceUi.Review).drafts.single()
+        vm.changeType(d.key, com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.ANCHOR)
+        vm.saveReviewed()
+        advanceUntilIdle()
+        assertEquals(1, corrections.records.size)
+        assertEquals(com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.TASK, corrections.records.single().second)
+        assertEquals(com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.ANCHOR, corrections.records.single().third)
+    }
+
+    @Test
+    fun `accepting what was understood records nothing`() = runTest(main.dispatcher) {
+        planEverything()
+        guess = com.abdelrahmanashraf.horizonplan.domain.voice.TypeClassifier.Guess(
+            com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.TASK, 0.95f,
+        )
+        val vm = vm()
+        vm.onFinal("call mom", 1f)
+        advanceUntilIdle()
+        vm.saveReviewed()
+        advanceUntilIdle()
+        assertTrue(corrections.records.isEmpty())
+    }
+
+    @Test
+    fun `a sure classifier decides the type at once, without the model`() = runTest(main.dispatcher) {
+        ai.ready = true
+        guess = com.abdelrahmanashraf.horizonplan.domain.voice.TypeClassifier.Guess(
+            com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.LESSON, 0.97f,
+        )
+        val vm = vm()
+        vm.onFinal("call mom", 1f)
+        advanceUntilIdle()
+        assertTrue(ai.asked.isEmpty())
+        assertEquals(com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.LESSON, (vm.ui.value as VoiceUi.Review).drafts.single().type)
+    }
+
+    @Test
+    fun `an unsure classifier hands the sentence to the model`() = runTest(main.dispatcher) {
+        ai.ready = true
+        guess = com.abdelrahmanashraf.horizonplan.domain.voice.TypeClassifier.Guess(
+            com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.TASK, 0.55f,
+        )
+        ai.reading = com.abdelrahmanashraf.horizonplan.domain.voice.AiReading(type = com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.ANCHOR, name = "Gym")
+        val vm = vm()
+        vm.onFinal("Gym 6 to 7 pm daily", 1f)
+        advanceUntilIdle()
+        assertEquals(listOf("Gym 6 to 7 pm daily"), ai.asked)
+        val d = (vm.ui.value as VoiceUi.Review).drafts.single()
+        assertEquals(com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.ANCHOR, d.type)
+        assertEquals("Gym", d.title)
+    }
+
+    @Test
+    fun `without the model, the classifier still decides and the card opens`() = runTest(main.dispatcher) {
+        guess = com.abdelrahmanashraf.horizonplan.domain.voice.TypeClassifier.Guess(
+            com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.ANCHOR, 0.6f,
+        )
+        val vm = vm()
+        vm.onFinal("Gym 6 to 7 pm daily", 1f)
+        advanceUntilIdle()
+        assertTrue(ai.asked.isEmpty())
+        assertEquals(com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.ANCHOR, (vm.ui.value as VoiceUi.Review).drafts.single().type)
+    }
 
     // ------------------------------------------------------------------ on-device AI
     @Test

@@ -223,15 +223,31 @@ def mixed():
 GENERATORS = [(ar_task, 18), (en_task, 14), (explicit_task_with_range, 6), (ar_fixed, 16), (en_fixed, 12), (ar_lesson, 12), (en_lesson, 10), (mixed, 12)]
 
 
+def held_out_keys():
+    """Normalized keys of the real test sentences: the generator must never produce them (no leakage)."""
+    from type_classifier import tokens
+    path = os.path.join(HERE, "data", "test_real.jsonl")
+    if not os.path.exists(path):
+        return set(), tokens
+    with open(path, encoding="utf-8") as f:
+        return {" ".join(tokens(json.loads(line)["text"])) for line in f}, tokens
+
+
 def build(n):
     pool = [g for g, w in GENERATORS for _ in range(w)]
-    seen, out = set(), []
+    held, tokens = held_out_keys()
+    seen, out, dropped = set(), [], 0
     while len(out) < n:
         ex = R.choice(pool)()
-        if ex["text"] in seen:
+        key = " ".join(tokens(ex["text"]))
+        if key in seen:
             continue
-        seen.add(ex["text"])
+        if key in held:
+            dropped += 1
+            continue
+        seen.add(key)
         out.append(ex)
+    print("dropped (same as a real test sentence):", dropped)
     return out
 
 

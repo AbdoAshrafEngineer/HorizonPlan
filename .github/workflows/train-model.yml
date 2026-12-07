@@ -26,12 +26,17 @@ jobs:
       - name: Install (CPU only)
         run: |
           python -m pip install -U pip
-          pip install --index-url https://download.pytorch.org/whl/cpu torch
-          pip install --extra-index-url https://download.pytorch.org/whl/cpu "transformers>=4.57" accelerate "litert-torch>=0.9.2" litert-lm
+          pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
+          pip install --extra-index-url https://download.pytorch.org/whl/cpu -r ml/requirements-train.txt
           pip list 2>/dev/null | grep -iE "^(torch|transformers|litert)" || true
-      - name: Training data
-        run: python ml/make_dataset.py
-      - name: Fine-tune (CPU)
+      - name: Training data (no real test sentence may leak in) + classifier report
+        run: |
+          cd ml && python make_dataset.py && cd ..
+          python ml/type_classifier.py
+          git diff --stat -- ml/data app/src/main/assets || true
+      - name: Fine-tune (CPU, time-budgeted)
+        env:
+          TIME_BUDGET_MIN: "150"
         run: python ml/finetune.py out/model
       - name: Convert to LiteRT-LM
         run: |
@@ -53,5 +58,6 @@ jobs:
         run: |
           sha256sum "$OUT_NAME" > "$OUT_NAME.sha256"
           cp out/model/eval.json understand-350M-eval.json
+          echo "dataset sha256: $(cat ml/data/train.jsonl | sha256sum | cut -c1-16), commit ${GITHUB_SHA::7}" >> understand-350M-eval.json.txt
           gh release view ai-model >/dev/null 2>&1 || gh release create ai-model --title "On-device AI models" --notes "Models for HorizonPlan's smart understanding."
-          gh release upload ai-model "$OUT_NAME" "$OUT_NAME.sha256" understand-350M-eval.json --clobber
+          gh release upload ai-model "$OUT_NAME" "$OUT_NAME.sha256" understand-350M-eval.json understand-350M-eval.json.txt ml/MODEL_CARD.md --clobber

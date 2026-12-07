@@ -126,12 +126,12 @@ class LocalModelStore @Inject constructor(@ApplicationContext private val contex
     internal fun finished() { changed.value++ }
 
     companion object {
-        /** Liquid AI LFM2.5 1.2B Instruct, int4 for CPU (736 MB). Open on Hugging Face: no login or token. */
-        const val MODEL_FILE = "LFM2.5-1.2B-Instruct_int4.litertlm"
-        const val MODEL_URL = "https://huggingface.co/litert-community/LFM2.5-1.2B-Instruct/resolve/main/$MODEL_FILE"
+        /** LFM2.5 350M fine-tuned on HorizonPlan sentences (ml/finetune.py), published by the training workflow. */
+        const val MODEL_FILE = "HorizonPlan-understand-350M.litertlm"
+        const val MODEL_URL = "https://github.com/AbdoAshrafEngineer/HorizonPlan/releases/download/ai-model/$MODEL_FILE"
         /** Same file, copied to this repo's release by the "AI model mirror" workflow; used when Hugging Face fails. */
         const val MIRROR_URL = "https://github.com/AbdoAshrafEngineer/HorizonPlan/releases/download/ai-model/$MODEL_FILE"
-        const val MIN_BYTES = 300L * 1024 * 1024
+        const val MIN_BYTES = 100L * 1024 * 1024
         const val WORK = "ai_model_download"
         const val KEY_PROGRESS = "p"
         private const val KEY_ENABLED = "enabled"

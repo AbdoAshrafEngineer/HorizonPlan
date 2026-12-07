@@ -258,3 +258,13 @@ class FakeVoiceAi(var ready: Boolean = false, var reading: com.abdelrahmanashraf
         return reading
     }
 }
+
+/** In-memory correction log for tests. */
+class FakeCorrectionLog : com.abdelrahmanashraf.horizonplan.domain.voice.CorrectionLog {
+    val records = mutableListOf<Triple<String, com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType, com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType>>()
+    override suspend fun record(sentence: String, understood: com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType, corrected: com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType) {
+        records += Triple(sentence, understood, corrected)
+    }
+    override suspend fun count() = records.size
+    override suspend fun export() = records.joinToString("\n") { it.first }
+}

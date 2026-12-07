@@ -37,8 +37,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @HiltViewModel
-class AiSettingsViewModel @Inject constructor(private val store: LocalModelStore) : ViewModel() {
+class AiSettingsViewModel @Inject constructor(
+    private val store: LocalModelStore,
+    private val corrections: com.abdelrahmanashraf.horizonplan.domain.voice.CorrectionLog,
+) : ViewModel() {
     val state = store.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ModelState.Missing)
+    val correctionCount = kotlinx.coroutines.flow.MutableStateFlow(0)
+    fun refreshCorrections() = viewModelScope.launch { correctionCount.value = corrections.count() }
+    suspend fun exportCorrections(): String = corrections.export()
     fun download() = store.download()
     fun cancel() = store.cancel()
     fun delete() = store.delete()
@@ -81,6 +87,26 @@ fun AiSettingsSection(viewModel: AiSettingsViewModel = hiltViewModel()) {
                     trailingContent = { Switch(checked = s.enabled, onCheckedChange = viewModel::setEnabled, modifier = Modifier.testTag("ai_switch")) },
                 )
                 if (!s.builtIn) TextButton(onClick = viewModel::delete) { Text(stringResource(R.string.ai_delete), color = MaterialTheme.colorScheme.error) }
+            }
+        }
+        // Feedback loop: sentences where you corrected the type, to improve the next model (stays on the phone unless shared).
+        val count by viewModel.correctionCount.collectAsStateWithLifecycle()
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.refreshCorrections() }
+        if (count > 0) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(stringResource(R.string.ai_corrections, count), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                TextButton(onClick = {
+                    scope.launch {
+                        val text = viewModel.exportCorrections()
+                        val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+                            .setType("text/plain")
+                            .putExtra(android.content.Intent.EXTRA_SUBJECT, "HorizonPlan voice corrections")
+                            .putExtra(android.content.Intent.EXTRA_TEXT, text)
+                        context.startActivity(android.content.Intent.createChooser(send, null))
+                    }
+                }) { FitText(stringResource(R.string.ai_corrections_share)) }
             }
         }
         Text(stringResource(R.string.ai_license), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
