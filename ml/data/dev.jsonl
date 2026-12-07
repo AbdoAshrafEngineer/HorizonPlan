@@ -1,0 +1,360 @@
+{"text": "add a task to update my CV before Wednesday urgent", "type": "task"}
+{"text": "عاوز اعمل اب ديت للجافا سكريبت ٤٥ دقيقه", "type": "task"}
+{"text": "ضيف المحاضره 3 لكورس الريأكت 45 دقيقه", "type": "lesson", "course": "الريأكت", "lesson": "المحاضره 3"}
+{"text": "finish the payroll module 45 minutes", "type": "task"}
+{"text": "لازم ارفع النسخه الجديده ساعه لحد الخميس", "type": "task"}
+{"text": "كورس Flutter الدرس الجاي 3 ساعات", "type": "lesson", "course": "Flutter", "lesson": "الدرس الجاي"}
+{"text": "I want to send the proposal until Saturday", "type": "task"}
+{"text": "lesson 2 of the data science course", "type": "lesson", "course": "data science", "lesson": "lesson 2"}
+{"text": "ضيف المحاضره من اربعه ونص مساء لـ 7 العصر", "type": "fixed", "name": "المحاضره"}
+{"text": "read chapter three", "type": "task"}
+{"text": "block commute from one in the morning till ten AM", "type": "fixed", "name": "commute"}
+{"text": "add football between 1 and ten every day", "type": "fixed", "name": "football"}
+{"text": "course accounting unit 6 Saturday", "type": "lesson", "course": "accounting", "lesson": "unit 6"}
+{"text": "ثبت كل سبت الميتنج من واحده صباحا الى 7 الفجر", "type": "fixed", "name": "الميتنج"}
+{"text": "add team meeting from 10 in the evening till 3:30 in the evening", "type": "fixed", "name": "team meeting"}
+{"text": "حط مهمه من سته ونص صباحا لـ 12 الفجر اخلص البيرول موديول", "type": "task"}
+{"text": "ضيف مهمه انقل موديول الاودو لفيرجن 19 من 9:00 لحد خمسه 90 دقيقه", "type": "task"}
+{"text": "React course 1 hour lecture 7", "type": "lesson", "course": "React", "lesson": "lecture 7"}
+{"text": "عندي الدرس التالت من كورس الاندرويد يوم التلات", "type": "lesson", "course": "الاندرويد", "lesson": "الدرس التالت"}
+{"text": "I want to pay the electricity bill 20 mins at six pm before Thursday important", "type": "task"}
+{"text": "add task review the invoices nine to ten 30 min important", "type": "task"}
+{"text": "add a task to prepare the client demo two hours by Tuesday low priority", "type": "task"}
+{"text": "فكرني اظبط السي في", "type": "task"}
+{"text": "I need to prepare the data science report 3 hours until tomorrow important", "type": "task"}
+{"text": "عاوز اكتب الكونتراكت بكره ضروري", "type": "task"}
+{"text": "بكره الدكتور من ٥ مساء الى حداشر م", "type": "fixed", "name": "الدكتور"}
+{"text": "عايز اذاكر المحاضره 3 في كورس ادارة المشاريع نص ساعه", "type": "lesson", "course": "ادارة المشاريع", "lesson": "المحاضره 3"}
+{"text": "todo seven - 1:30 renew my passport", "type": "task"}
+{"text": "buy a gift for mom an hour", "type": "task"}
+{"text": "عاوز اخلص تاسك الكوتلن ٤٥ دقيقه", "type": "task"}
+{"text": "فكرني ادفع فاتوره النور ضروري", "type": "task"}
+{"text": "المحاضره من 4:00 ل ٧:00 كل اتنين وخميس", "type": "fixed", "name": "المحاضره"}
+{"text": "send the proposal Saturday low priority", "type": "task"}
+{"text": "عاوز اجيب طلبات البيت تلت ساعه", "type": "task"}
+{"text": "عندي الدرس الاول من كورس الفلاتر يوم الحد", "type": "lesson", "course": "الفلاتر", "lesson": "الدرس الاول"}
+{"text": "الدرس الجاي من كورس الريأكت تلت ساعه", "type": "lesson", "course": "الريأكت", "lesson": "الدرس الجاي"}
+{"text": "add lesson 2 to my Kotlin course", "type": "lesson", "course": "Kotlin", "lesson": "lesson 2"}
+{"text": "church من حداشر العصر ل 5 بالليل كل سبت", "type": "fixed", "name": "church"}
+{"text": "remind me to review the accounting sheet an hour urgent", "type": "task"}
+{"text": "fixed time team meeting 11 am - ten a.m. every weekend", "type": "fixed", "name": "team meeting"}
+{"text": "block work one - one every weekend", "type": "fixed", "name": "work"}
+{"text": "English part one 30 min", "type": "lesson", "course": "English", "lesson": "part one"}
+{"text": "course React lesson 1 by Friday", "type": "lesson", "course": "React", "lesson": "lesson 1"}
+{"text": "ضيف الغدا من اتنين لحد 7:30 بكره", "type": "fixed", "name": "الغدا"}
+{"text": "محتاج اكتب التقرير الشهري 3 ساعات الساعه ٩ الفجر ومهم", "type": "task"}
+{"text": "حط مهمه write Flutter tests ساعتين بحد اقصى الخميس", "type": "task"}
+{"text": "I need to write a LinkedIn post from 4:30 tonight to five p.m. two hours important", "type": "task"}
+{"text": "المحاضره من الساعه ٥ ص للساعه تمانيه الصبح كل يوم ما عدا الجمعه", "type": "fixed", "name": "المحاضره"}
+{"text": "I need to translate the email to English an hour Thursday", "type": "task"}
+{"text": "remind me to change the car oil 2 hours due today asap", "type": "task"}
+{"text": "study the next lesson in JavaScript course", "type": "lesson", "course": "JavaScript", "lesson": "the next lesson"}
+{"text": "انا الشغل من البيت من 9 لحد اتنين ونص", "type": "fixed", "name": "الشغل من البيت"}
+{"text": "ضيف المحاضره 3 لكورس SQL", "type": "lesson", "course": "SQL", "lesson": "المحاضره 3"}
+{"text": "السكشن من 1 صباحا لحد حداشر ونص الصبح كل سبت", "type": "fixed", "name": "السكشن"}
+{"text": "fixed time standup between one in the morning and two AM", "type": "fixed", "name": "standup"}
+{"text": "حط مهمه اقرا الفصل التالت قبل السبت 3 ساعات ومهم", "type": "task"}
+{"text": "احجز تذكره القطر", "type": "task"}
+{"text": "محتاج اراجع الفواتير بحد اقصى يوم الحد 45 دقيقه", "type": "task"}
+{"text": "I have to upgrade the Python scripts on Monday 20 mins", "type": "task"}
+{"text": "ثبت من الحد للخميس زياره ماما من ٥:00 العصر الى حداشر العصر", "type": "fixed", "name": "زياره ماما"}
+{"text": "daily school run from 5:30 PM to 10 tonight", "type": "fixed", "name": "school run"}
+{"text": "I have to write the SQL query 2 hours on Monday urgent", "type": "task"}
+{"text": "church 9:15 tonight - 10 tonight Monday to Friday", "type": "fixed", "name": "church"}
+{"text": "كورس SQL السيكشن 2 20 دقيقه", "type": "lesson", "course": "SQL", "lesson": "السيكشن 2"}
+{"text": "عايز انقل موديول الاودو لفيرجن 19", "type": "task"}
+{"text": "كورس الداتا ساينس الدرس الجاي تلت ساعه", "type": "lesson", "course": "الداتا ساينس", "lesson": "الدرس الجاي"}
+{"text": "من الحد للخميس الشغل من اتناشر بعد الضهر لحد 8:30 بعد الضهر", "type": "fixed", "name": "الشغل"}
+{"text": "I need to fix the payment bug half an hour Thursday", "type": "task"}
+{"text": "عايز bump Python3 version تلت ساعه قبل الاربع", "type": "task"}
+{"text": "كورس الانجليزي ساعه الدرس التالت", "type": "lesson", "course": "الانجليزي", "lesson": "الدرس التالت"}
+{"text": "ضيف مهمه اعمل ريفيو للكود ربع ساعه لغايه بعد بكره ومهم", "type": "task"}
+{"text": "عاوز اجهز البريزنتيشن بحد اقصى يوم الحد من تمانيه الفجر لـ 10 الصبح ضروري", "type": "task"}
+{"text": "ضيف مهمه ادفع فاتوره النور من ٨:30 العصر لحد تلاته مساء", "type": "task"}
+{"text": "اظبط فاتوره زاتكا بعد بكره ساعتين ومهم", "type": "task"}
+{"text": "الدرس الرابع الجافا سكريبت ساعه ونص", "type": "lesson", "course": "الجافا سكريبت", "lesson": "الدرس الرابع"}
+{"text": "اراجع شيت المحاسبه الساعه 2:00 الفجر في موعد اقصاه الاربع اولويه عاليه", "type": "task"}
+{"text": "todo send the proposal 45 minutes", "type": "task"}
+{"text": "انا اجتماع الفريق بين 12 و اتناشر كل اتنين وخميس", "type": "fixed", "name": "اجتماع الفريق"}
+{"text": "fixed time tomorrow football 3 a.m. - 1 AM", "type": "fixed", "name": "football"}
+{"text": "ثبت الكليه بين 9:30 و 5:00 ايام الشغل", "type": "fixed", "name": "الكليه"}
+{"text": "write Flutter tests 45 minutes on Sunday urgent", "type": "task"}
+{"text": "I want to finish the dashboard before today 1 hour", "type": "task"}
+{"text": "Flutter course lesson 1 2 hours", "type": "lesson", "course": "Flutter", "lesson": "lesson 1"}
+{"text": "ضيف الكليه من ١٠ م ل ٧ بعد الضهر ايام الشغل", "type": "fixed", "name": "الكليه"}
+{"text": "todo 11:00 - four pay the electricity bill", "type": "task"}
+{"text": "فكرني change the car oil 45 دقيقه لحد بعد بكره", "type": "task"}
+{"text": "school run بين خمسه المغرب و تمانيه المغرب", "type": "fixed", "name": "school run"}
+{"text": "كورس project management الموديول 4 تلت ساعه", "type": "lesson", "course": "project management", "lesson": "الموديول 4"}
+{"text": "انا السكشن من 11 الفجر ل خمسه ص كل اتنين وخميس", "type": "fixed", "name": "السكشن"}
+{"text": "فكرني ادفع فاتوره النور ساعه ونص قبل الاربع ومستعجل", "type": "task"}
+{"text": "ضيف الحلقه 7 لكورس ادارة المشاريع 3 ساعات", "type": "lesson", "course": "ادارة المشاريع", "lesson": "الحلقه 7"}
+{"text": "lesson 2 of the Flutter course", "type": "lesson", "course": "Flutter", "lesson": "lesson 2"}
+{"text": "ضيف ايام الشغل بنام من 10 صباحا الى 8 ص", "type": "fixed", "name": "النوم"}
+{"text": "كورس المحاسبه الجزء الاول", "type": "lesson", "course": "المحاسبه", "lesson": "الجزء الاول"}
+{"text": "add school run between five tonight and nine tonight", "type": "fixed", "name": "school run"}
+{"text": "ضيف النهارده بشتغل من الساعه واحده للساعه ٧", "type": "fixed", "name": "الشغل"}
+{"text": "انا الدكتور من الساعه 6:30 للساعه 2:30 كل اتنين وخميس", "type": "fixed", "name": "الدكتور"}
+{"text": "add a task to polish the Android screen next week 45 minutes important", "type": "task"}
+{"text": "عاوز اراجع عقد الايجار بحد اقصى يوم التلات من الساعه ٥ العصر للساعه سبعه المغرب ساعه ومستعجل", "type": "task"}
+{"text": "الجزء الاول من كورس ادارة المشاريع نص ساعه", "type": "lesson", "course": "ادارة المشاريع", "lesson": "الجزء الاول"}
+{"text": "بشتغل من الساعه اتناشر الصبح للساعه سته الصبح من الحد للخميس", "type": "fixed", "name": "الشغل"}
+{"text": "ضيف الفصل التاني لكورس الاودو", "type": "lesson", "course": "الاودو", "lesson": "الفصل التاني"}
+{"text": "course project management chapter 4 next week", "type": "lesson", "course": "project management", "lesson": "chapter 4"}
+{"text": "كورس الجافا سكريبت الجزء الاول ساعه", "type": "lesson", "course": "الجافا سكريبت", "lesson": "الجزء الاول"}
+{"text": "حط مهمه احجز تذكره القطر ساعه ونص من 7 الفجر لـ خمسه ونص صباحا قبل يوم الاتنين", "type": "task"}
+{"text": "school run six PM - nine tonight tomorrow", "type": "fixed", "name": "school run"}
+{"text": "حط مهمه من 3 لحد اتنين ارفع النسخه الجديده", "type": "task"}
+{"text": "ضيف مهمه buy a gift for mom 3 ساعات قبل النهارده", "type": "task"}
+{"text": "عاوز اراجع عقد الايجار 20 دقيقه الساعه 3 بالليل الاسبوع الجاي ومهم", "type": "task"}
+{"text": "ضيف تاسك اترجم الايميل للانجليزي قبل الاربع ساعتين ضروري", "type": "task"}
+{"text": "لازم احدث سكريبتات البايثون لغايه الخميس ومهم", "type": "task"}
+{"text": "عايز اذاكر الفصل التاني في كورس الجافا سكريبت", "type": "lesson", "course": "الجافا سكريبت", "lesson": "الفصل التاني"}
+{"text": "JavaScript lesson 2 one hour and a half", "type": "lesson", "course": "JavaScript", "lesson": "lesson 2"}
+{"text": "عندي الدرس الاول من كورس الفلاتر الخميس", "type": "lesson", "course": "الفلاتر", "lesson": "الدرس الاول"}
+{"text": "Android the next lesson 20 mins", "type": "lesson", "course": "Android", "lesson": "the next lesson"}
+{"text": "عندي الدرس 5 من كورس البايثون السبت", "type": "lesson", "course": "البايثون", "lesson": "الدرس 5"}
+{"text": "مهمه من 1:00 مساء ل 6 م اجهز العرض للعميل", "type": "task"}
+{"text": "task: read chapter three before Saturday", "type": "task"}
+{"text": "الفصل التاني من كورس الجافا سكريبت 20 دقيقه", "type": "lesson", "course": "الجافا سكريبت", "lesson": "الفصل التاني"}
+{"text": "write a LinkedIn post tomorrow 90 minutes urgent", "type": "task"}
+{"text": "حط مهمه اظبط السي في بحد اقصى الاسبوع الجاي الساعه اربعه المغرب ٤٥ دقيقه", "type": "task"}
+{"text": "حط وقت ثابت الشغل بين 9 الفجر و سبعه ص بكره", "type": "fixed", "name": "الشغل"}
+{"text": "sleep من واحده مساء الى 8:30 بعد الضهر كل يوم ما عدا الجمعه", "type": "fixed", "name": "sleep"}
+{"text": "class من 7 م الى سبعه بعد الضهر كل اتنين وخميس", "type": "fixed", "name": "class"}
+{"text": "the next lesson of the Flutter course 30 min", "type": "lesson", "course": "Flutter", "lesson": "the next lesson"}
+{"text": "ورايا اعمل تيست للموديول ساعه ونص ومهم", "type": "task"}
+{"text": "I have to send the proposal one hour and a half at six in the evening asap", "type": "task"}
+{"text": "عندي زياره ماما من 6 الصبح ل ٨ الفجر كل يوم", "type": "fixed", "name": "زياره ماما"}
+{"text": "todo fix the React bug 3 hours due Sunday", "type": "task"}
+{"text": "عندي السيكشن 2 من كورس الداتا ساينس الخميس", "type": "lesson", "course": "الداتا ساينس", "lesson": "السيكشن 2"}
+{"text": "عندي الدرس الاول من كورس الاندرويد بكره", "type": "lesson", "course": "الاندرويد", "lesson": "الدرس الاول"}
+{"text": "ثبت اجتماع الفريق بين تلاته بعد الضهر و اتناشر المغرب من الحد للخميس", "type": "fixed", "name": "اجتماع الفريق"}
+{"text": "عاوز اصلح باج الدفع تلت ساعه الاسبوع الجاي ومستعجل", "type": "task"}
+{"text": "React course episode 5", "type": "lesson", "course": "React", "lesson": "episode 5"}
+{"text": "عايز اذاكر الحلقه 7 في كورس الاودو ساعه ونص", "type": "lesson", "course": "الاودو", "lesson": "الحلقه 7"}
+{"text": "study module 2 in JavaScript course", "type": "lesson", "course": "JavaScript", "lesson": "module 2"}
+{"text": "add a task to draft the contract from two pm till 6:15 PM 20 mins", "type": "task"}
+{"text": "fixed time lecture from three in the evening to 10:00 PM every day", "type": "fixed", "name": "lecture"}
+{"text": "ضيف زياره ماما من الساعه 10 المغرب للساعه ٩ بالليل بكره", "type": "fixed", "name": "زياره ماما"}
+{"text": "كورس الجافا سكريبت الدرس 5 ساعه ونص", "type": "lesson", "course": "الجافا سكريبت", "lesson": "الدرس 5"}
+{"text": "ضيف السيكشن 2 لكورس المحاسبه 90 دقيقه", "type": "lesson", "course": "المحاسبه", "lesson": "السيكشن 2"}
+{"text": "فكرني اجيب طلبات البيت 20 دقيقه في موعد اقصاه الجمعه", "type": "task"}
+{"text": "فكرني اشتري هديه لماما النهارده ساعه ومستعجل", "type": "task"}
+{"text": "football من ١٠ الصبح لـ ٥ الفجر", "type": "fixed", "name": "football"}
+{"text": "task: fix the React bug 90 minutes urgent", "type": "task"}
+{"text": "upgrade the Python scripts 90 دقيقه بحد اقصى بعد بكره", "type": "task"}
+{"text": "انا الجيم من عشره صباحا لـ 1 الصبح كل اتنين وخميس", "type": "fixed", "name": "الجيم"}
+{"text": "lunch eleven to eleven today", "type": "fixed", "name": "lunch"}
+{"text": "احجز تذكره القطر 20 دقيقه لغايه بكره", "type": "task"}
+{"text": "حط وقت ثابت اجتماع الفريق من ٧:30 الصبح لـ 11 صباحا كل سبت", "type": "fixed", "name": "اجتماع الفريق"}
+{"text": "عايز اذاكر الدرس الرابع في كورس الريأكت ٤٥ دقيقه", "type": "lesson", "course": "الريأكت", "lesson": "الدرس الرابع"}
+{"text": "task 5:00 AM - 5:15 am bump Python3 version", "type": "task"}
+{"text": "football from twelve to 6 Monday to Friday", "type": "fixed", "name": "football"}
+{"text": "لازم اخلص تقرير الضريبه", "type": "task"}
+{"text": "Kotlin course 1 hour lesson 1", "type": "lesson", "course": "Kotlin", "lesson": "lesson 1"}
+{"text": "data science course lesson 1 30 min", "type": "lesson", "course": "data science", "lesson": "lesson 1"}
+{"text": "عايز deploy the new version نص ساعه لغايه السبت", "type": "task"}
+{"text": "every day standup from one till 8:15", "type": "fixed", "name": "standup"}
+{"text": "I have to upgrade the Python scripts 20 mins by Wednesday high priority", "type": "task"}
+{"text": "محتاج اصلح باج الريأكت لغايه يوم التلات ٤٥ دقيقه", "type": "task"}
+{"text": "كورس الداتا ساينس 45 دقيقه الدرس الجاي", "type": "lesson", "course": "الداتا ساينس", "lesson": "الدرس الجاي"}
+{"text": "fixed time tomorrow work from six to 6:30", "type": "fixed", "name": "work"}
+{"text": "مهمه ارد على ايميلات العملا تلت ساعه لحد الجمعه", "type": "task"}
+{"text": "I have to fix the payment bug one hour and a half due today important", "type": "task"}
+{"text": "the gym من اتناشر لحد 8 كل يوم", "type": "fixed", "name": "gym"}
+{"text": "I have church from 2:00 in the evening till seven tonight daily", "type": "fixed", "name": "church"}
+{"text": "ثبت بنام من 9 الصبح الى اتناشر الصبح كل اتنين وخميس", "type": "fixed", "name": "النوم"}
+{"text": "lesson three of the Odoo course one hour and a half", "type": "lesson", "course": "Odoo", "lesson": "lesson three"}
+{"text": "كورس الجافا سكريبت السيكشن 2", "type": "lesson", "course": "الجافا سكريبت", "lesson": "السيكشن 2"}
+{"text": "school run من 10 بعد الضهر لحد 6 م ايام الشغل", "type": "fixed", "name": "school run"}
+{"text": "لازم ادفع فاتوره النور ٤٥ دقيقه الاسبوع الجاي", "type": "task"}
+{"text": "polish the Android screen half an hour tomorrow", "type": "task"}
+{"text": "block church 2:30 pm - four pm daily", "type": "fixed", "name": "church"}
+{"text": "عندي كل يوم الشغل من البيت من خمسه ونص العصر ل تلاته ونص بعد الضهر", "type": "fixed", "name": "الشغل من البيت"}
+{"text": "I have school run from four tonight to 10 tonight tomorrow", "type": "fixed", "name": "school run"}
+{"text": "ورايا translate the email to English 3 ساعات لغايه بعد بكره", "type": "task"}
+{"text": "my the gym between four in the morning and seven am", "type": "fixed", "name": "gym"}
+{"text": "حط وقت ثابت الكليه من ٩:30 ص الى عشره الصبح يوميا", "type": "fixed", "name": "الكليه"}
+{"text": "حط مهمه اظبط صلاحيات اليوزرز لغايه يوم التلات 90 دقيقه", "type": "task"}
+{"text": "ضيف الدرس الجاي لكورس الانجليزي ساعه", "type": "lesson", "course": "الانجليزي", "lesson": "الدرس الجاي"}
+{"text": "gym from 1 p.m. to 4:00 p.m. Monday to Friday", "type": "fixed", "name": "gym"}
+{"text": "todo upgrade the Python scripts 20 mins", "type": "task"}
+{"text": "حط مهمه اكتب تيست الفلاتر 45 دقيقه لحد الاسبوع الجاي مش مهم اوي", "type": "task"}
+{"text": "كل يوم ما عدا الجمعه التمرين من 5:00 الصبح ل ٨:00 الفجر", "type": "fixed", "name": "التمرين"}
+{"text": "migrate the data two hours urgent", "type": "task"}
+{"text": "prepare the client demo 2 hours low priority", "type": "task"}
+{"text": "todo four - three renew my passport", "type": "task"}
+{"text": "ضيف مهمه من ٨ صباحا لحد 11 الفجر اظبط صلاحيات اليوزرز", "type": "task"}
+{"text": "standup from 9:00 p.m. till nine tonight every day", "type": "fixed", "name": "standup"}
+{"text": "JavaScript course lesson 2 3 hours", "type": "lesson", "course": "JavaScript", "lesson": "lesson 2"}
+{"text": "ورايا اكتب بوست لينكدان ٤٥ دقيقه", "type": "task"}
+{"text": "add lesson 2 to my Kotlin course an hour", "type": "lesson", "course": "Kotlin", "lesson": "lesson 2"}
+{"text": "block gym between 8 and eight Monday to Friday", "type": "fixed", "name": "gym"}
+{"text": "السكشن من ٨ بالليل ل اتنين بالليل كل سبت", "type": "fixed", "name": "السكشن"}
+{"text": "ضيف الدرس الجاي لكورس الداتا ساينس ساعه ونص", "type": "lesson", "course": "الداتا ساينس", "lesson": "الدرس الجاي"}
+{"text": "reply to client emails 45 دقيقه لغايه الخميس", "type": "task"}
+{"text": "عندي الميتنج من الساعه ١٠:00 للساعه ٥ بكره", "type": "fixed", "name": "الميتنج"}
+{"text": "finish the payroll module by Thursday 3 hours", "type": "task"}
+{"text": "lunch 11:00 am to 7:00 am today", "type": "fixed", "name": "lunch"}
+{"text": "reply to client emails تلت ساعه قبل الاسبوع الجاي", "type": "task"}
+{"text": "my church four pm - 4 pm every day", "type": "fixed", "name": "church"}
+{"text": "لازم اخلص تاسك الكوتلن نص ساعه قبل بكره", "type": "task"}
+{"text": "اجتماع الفريق من 11 الفجر الى حداشر الصبح كل يوم ما عدا الجمعه", "type": "fixed", "name": "اجتماع الفريق"}
+{"text": "block church from two in the evening to 10 pm", "type": "fixed", "name": "church"}
+{"text": "لازم upgrade the Python scripts 90 دقيقه قبل النهارده", "type": "task"}
+{"text": "حط مهمه do a code review ٤٥ دقيقه بحد اقصى بكره", "type": "task"}
+{"text": "درس SQL الدرس الجاي ساعه ونص", "type": "lesson", "course": "SQL", "lesson": "الدرس الجاي"}
+{"text": "chapter 4 of the React course 1 hour", "type": "lesson", "course": "React", "lesson": "chapter 4"}
+{"text": "add a task from twelve in the evening till 5:15 pm", "type": "task"}
+{"text": "ضيف الموديول 4 لكورس الاندرويد 3 ساعات", "type": "lesson", "course": "الاندرويد", "lesson": "الموديول 4"}
+{"text": "عندي الحلقه 7 من كورس الجافا سكريبت الاسبوع الجاي", "type": "lesson", "course": "الجافا سكريبت", "lesson": "الحلقه 7"}
+{"text": "اخلص تقرير الضريبه يوم التلات مش مهم اوي", "type": "task"}
+{"text": "عايز اعمل ريفيو للكود ٤٥ دقيقه في موعد اقصاه يوم الاتنين ضروري", "type": "task"}
+{"text": "add task update the JavaScript bundle on Wednesday 45 minutes high priority", "type": "task"}
+{"text": "عندي الدرس 5 من كورس الفلاتر بكره", "type": "lesson", "course": "الفلاتر", "lesson": "الدرس 5"}
+{"text": "I need to fix the Kotlin build before Wednesday 45 minutes", "type": "task"}
+{"text": "حط وقت ثابت السواقه من سبعه لحد ٥ ايام الشغل", "type": "fixed", "name": "السواقه"}
+{"text": "ضيف الدرس التالت لكورس الداتا ساينس 3 ساعات", "type": "lesson", "course": "الداتا ساينس", "lesson": "الدرس التالت"}
+{"text": "مهمه اظبط صلاحيات اليوزرز 20 دقيقه بحد اقصى بكره من اتنين ونص ص لحد ٩:00 الفجر", "type": "task"}
+{"text": "عاوز اشتري هديه لماما ٤٥ دقيقه يوم الحد", "type": "task"}
+{"text": "عايز اصلح باج الريأكت بين 2:30 الفجر و ٥:00 الفجر تلت ساعه بحد اقصى الخميس ضروري", "type": "task"}
+{"text": "study module 2 in Android course 90 minutes", "type": "lesson", "course": "Android", "lesson": "module 2"}
+{"text": "حط وقت ثابت الغدا بين 2 م و تسعه مساء النهارده", "type": "fixed", "name": "الغدا"}
+{"text": "لازم read chapter three 3 ساعات في موعد اقصاه السبت", "type": "task"}
+{"text": "lecture 10:30 in the morning - eleven AM every weekend", "type": "fixed", "name": "lecture"}
+{"text": "remind me to fix the Kotlin build half an hour before Friday low priority", "type": "task"}
+{"text": "ضيف تاسك انقل موديول الاودو لفيرجن 19 بحد اقصى يوم الاتنين ومستعجل", "type": "task"}
+{"text": "test the zatca invoice 3 hours important", "type": "task"}
+{"text": "كورس الاودو الموديول 4", "type": "lesson", "course": "الاودو", "lesson": "الموديول 4"}
+{"text": "study unit 6 in JavaScript course an hour", "type": "lesson", "course": "JavaScript", "lesson": "unit 6"}
+{"text": "task 5 in the morning to four a.m.", "type": "task"}
+{"text": "fixed time work from 6:15 to 11:30 every day", "type": "fixed", "name": "work"}
+{"text": "add a task to deploy the new version two hours from twelve till two asap", "type": "task"}
+{"text": "add task fix the React bug Saturday 90 minutes", "type": "task"}
+{"text": "Flutter course unit 6 90 minutes", "type": "lesson", "course": "Flutter", "lesson": "unit 6"}
+{"text": "add football from five tonight to seven p.m. on weekdays", "type": "fixed", "name": "football"}
+{"text": "fixed time gym two in the morning to six am daily", "type": "fixed", "name": "gym"}
+{"text": "كورس Python الحلقه 7 تلت ساعه", "type": "lesson", "course": "Python", "lesson": "الحلقه 7"}
+{"text": "my daily class between 10:15 and one", "type": "fixed", "name": "class"}
+{"text": "عايز اظبط صلاحيات اليوزرز في موعد اقصاه يوم الحد ومهم", "type": "task"}
+{"text": "كورس SQL الموديول 4", "type": "lesson", "course": "SQL", "lesson": "الموديول 4"}
+{"text": "add a task to update my CV by Wednesday", "type": "task"}
+{"text": "ثبت الميتنج من 11 لـ 7:00 ايام الشغل", "type": "fixed", "name": "الميتنج"}
+{"text": "standup بين 1 الصبح و 12 صباحا كل يوم ما عدا الجمعه", "type": "fixed", "name": "standup"}
+{"text": "I have tomorrow lecture two to six", "type": "fixed", "name": "lecture"}
+{"text": "SQL course lecture 7 30 min", "type": "lesson", "course": "SQL", "lesson": "lecture 7"}
+{"text": "كورس الاندرويد الدرس الجاي", "type": "lesson", "course": "الاندرويد", "lesson": "الدرس الجاي"}
+{"text": "لازم احجز تذكره القطر ساعه ونص من 6:00 م الى 3 العصر ضروري", "type": "task"}
+{"text": "محتاج اظبط شاشه الاندرويد ساعتين الساعه 6:30 العصر قبل يوم التلات ومستعجل", "type": "task"}
+{"text": "عندي المواصلات من الساعه 7 للساعه 1", "type": "fixed", "name": "المواصلات"}
+{"text": "كورس ادارة المشاريع الجزء الاول ساعتين", "type": "lesson", "course": "ادارة المشاريع", "lesson": "الجزء الاول"}
+{"text": "عايز test the zatca invoice نص ساعه في موعد اقصاه يوم التلات", "type": "task"}
+{"text": "I need to upgrade the Python scripts due Saturday 20 mins low priority", "type": "task"}
+{"text": "ثبت السكشن من ٩:30 الصبح ل 3:00 ص كل يوم ما عدا الجمعه", "type": "fixed", "name": "السكشن"}
+{"text": "الدرس الجاي من كورس الفلاتر نص ساعه", "type": "lesson", "course": "الفلاتر", "lesson": "الدرس الجاي"}
+{"text": "study lesson 2 in JavaScript course 20 mins", "type": "lesson", "course": "JavaScript", "lesson": "lesson 2"}
+{"text": "درس ادارة المشاريع الدرس 5", "type": "lesson", "course": "ادارة المشاريع", "lesson": "الدرس 5"}
+{"text": "I have gym from four pm till 8 PM", "type": "fixed", "name": "gym"}
+{"text": "عايز اراجع الفواتير 20 دقيقه مش مهم اوي", "type": "task"}
+{"text": "add work between four in the morning and 5 am every day", "type": "fixed", "name": "work"}
+{"text": "كورس الاودو الدرس 5", "type": "lesson", "course": "الاودو", "lesson": "الدرس 5"}
+{"text": "section 3 of the Python course 45 minutes", "type": "lesson", "course": "Python", "lesson": "section 3"}
+{"text": "lunch من 9 صباحا لحد 8:00 الفجر ايام الشغل", "type": "fixed", "name": "lunch"}
+{"text": "football four in the morning to 4 in the morning", "type": "fixed", "name": "football"}
+{"text": "ادفع فاتوره النور لغايه يوم التلات ساعه ونص ومستعجل", "type": "task"}
+{"text": "add task fix the React bug two hours", "type": "task"}
+{"text": "gym between two AM and four a.m. every day", "type": "fixed", "name": "gym"}
+{"text": "كورس Android الدرس التاني 90 دقيقه", "type": "lesson", "course": "Android", "lesson": "الدرس التاني"}
+{"text": "Odoo course the next lesson half an hour", "type": "lesson", "course": "Odoo", "lesson": "the next lesson"}
+{"text": "standup from 11:00 PM till two pm", "type": "fixed", "name": "standup"}
+{"text": "ضيف الدرس التالت لكورس الاودو 90 دقيقه", "type": "lesson", "course": "الاودو", "lesson": "الدرس التالت"}
+{"text": "عاوز انقل موديول الاودو لفيرجن 19 20 دقيقه في موعد اقصاه بعد بكره ضروري", "type": "task"}
+{"text": "مهمه من ٩:00 صباحا الى 3 الفجر اظبط السي في", "type": "task"}
+{"text": "درس الكوتلن الدرس الجاي ساعه", "type": "lesson", "course": "الكوتلن", "lesson": "الدرس الجاي"}
+{"text": "I want to bump Python3 version before today an hour asap", "type": "task"}
+{"text": "كورس الاندرويد الحلقه 7", "type": "lesson", "course": "الاندرويد", "lesson": "الحلقه 7"}
+{"text": "عايز اغير زيت العربيه يوم الحد ساعتين من الساعه تلاته للساعه ١٠:30 ضروري", "type": "task"}
+{"text": "حط وقت ثابت السكشن بين عشره الفجر و سته الصبح", "type": "fixed", "name": "السكشن"}
+{"text": "I have to test the zatca invoice 45 minutes high priority", "type": "task"}
+{"text": "ضيف يوميا درس القران بين 4 و ٨:30", "type": "fixed", "name": "درس القران"}
+{"text": "sleep من 10 الى واحده كل سبت", "type": "fixed", "name": "sleep"}
+{"text": "انا السواقه من ١٠ م الى عشره مساء كل سبت", "type": "fixed", "name": "السواقه"}
+{"text": "زياره ماما من الساعه 5 الصبح للساعه اربعه الفجر من الحد للخميس", "type": "fixed", "name": "زياره ماما"}
+{"text": "الدرس التاني SQL", "type": "lesson", "course": "SQL", "lesson": "الدرس التاني"}
+{"text": "study part one in SQL course 20 mins", "type": "lesson", "course": "SQL", "lesson": "part one"}
+{"text": "sleep من 12 المغرب لـ ٧:00 المغرب", "type": "fixed", "name": "sleep"}
+{"text": "todo pay the electricity bill until Thursday important", "type": "task"}
+{"text": "accounting episode 5", "type": "lesson", "course": "accounting", "lesson": "episode 5"}
+{"text": "ضيف درس القران من ١٠:00 بعد الضهر ل 9 بعد الضهر ايام الشغل", "type": "fixed", "name": "درس القران"}
+{"text": "عندي الدرس الرابع من كورس الجافا سكريبت بعد بكره", "type": "lesson", "course": "الجافا سكريبت", "lesson": "الدرس الرابع"}
+{"text": "ضيف الدرس التاني لكورس الداتا ساينس 45 دقيقه", "type": "lesson", "course": "الداتا ساينس", "lesson": "الدرس التاني"}
+{"text": "block dentist from 2:30 in the morning till 10:15 in the morning daily", "type": "fixed", "name": "dentist"}
+{"text": "course Android the next lesson next week", "type": "lesson", "course": "Android", "lesson": "the next lesson"}
+{"text": "عايز اراجع شيت المحاسبه تلت ساعه", "type": "task"}
+{"text": "بشتغل من الساعه تلاته الصبح للساعه ٨ صباحا كل سبت", "type": "fixed", "name": "الشغل"}
+{"text": "ورايا اظبط السي في 3 ساعات بين تسعه و ١٠ في موعد اقصاه بعد بكره مش مهم اوي", "type": "task"}
+{"text": "add lecture 7 to my Kotlin course half an hour", "type": "lesson", "course": "Kotlin", "lesson": "lecture 7"}
+{"text": "محتاج ادفع فاتوره النور ساعتين ونص مش مهم اوي", "type": "task"}
+{"text": "فكرني write the SQL query ٤٥ دقيقه لغايه النهارده", "type": "task"}
+{"text": "ضيف مهمه من اتناشر المغرب ل 12:00 مساء انقل موديول الاودو لفيرجن 19", "type": "task"}
+{"text": "I have class from 6:15 till 8 today", "type": "fixed", "name": "class"}
+{"text": "study module 2 in Android course", "type": "lesson", "course": "Android", "lesson": "module 2"}
+{"text": "standup من ٩ العصر الى تمانيه م بكره", "type": "fixed", "name": "standup"}
+{"text": "حط وقت ثابت السكشن من اتناشر بعد الضهر الى 3:30 بالليل كل يوم ما عدا الجمعه", "type": "fixed", "name": "السكشن"}
+{"text": "I have to update my CV until Sunday 1 hour", "type": "task"}
+{"text": "course Python module 2 Saturday", "type": "lesson", "course": "Python", "lesson": "module 2"}
+{"text": "add a task to upgrade the Python scripts before Saturday", "type": "task"}
+{"text": "ورايا ادفع فاتوره النور من الساعه تسعه الصبح للساعه خمسه صباحا ساعتين يوم الحد اولويه عاليه", "type": "task"}
+{"text": "project management course part one", "type": "lesson", "course": "project management", "lesson": "part one"}
+{"text": "accounting course 90 minutes unit 6", "type": "lesson", "course": "accounting", "lesson": "unit 6"}
+{"text": "الدرس التاني الفلاتر 45 دقيقه", "type": "lesson", "course": "الفلاتر", "lesson": "الدرس التاني"}
+{"text": "الشغل من البيت من اتنين ل تسعه بكره", "type": "fixed", "name": "الشغل من البيت"}
+{"text": "ضيف الموديول 4 لكورس الفلاتر", "type": "lesson", "course": "الفلاتر", "lesson": "الموديول 4"}
+{"text": "add task do a code review two hours", "type": "task"}
+{"text": "حط وقت ثابت السكشن من ١٠:30 لحد ٨ يوميا", "type": "fixed", "name": "السكشن"}
+{"text": "task two tonight - ten in the evening", "type": "task"}
+{"text": "حط مهمه deploy the new version ربع ساعه في موعد اقصاه الاسبوع الجاي", "type": "task"}
+{"text": "Python course chapter 4", "type": "lesson", "course": "Python", "lesson": "chapter 4"}
+{"text": "انا الكورس من 6:00 ص الى ٨:30 الفجر يوميا", "type": "fixed", "name": "الكورس"}
+{"text": "عايز اذاكر الدرس التاني في كورس الداتا ساينس ربع ساعه", "type": "lesson", "course": "الداتا ساينس", "lesson": "الدرس التاني"}
+{"text": "add lesson 1 to my Flutter course 30 min", "type": "lesson", "course": "Flutter", "lesson": "lesson 1"}
+{"text": "محتاج اجهز العرض للعميل لحد بعد بكره الساعه 3 الفجر ضروري", "type": "task"}
+{"text": "المحاضره من 8:30 الفجر الى 8 الصبح يوميا", "type": "fixed", "name": "المحاضره"}
+{"text": "حط مهمه اشتري هديه لماما يوم الحد ساعه ونص", "type": "task"}
+{"text": "sleep من اتنين م لحد 12:00 المغرب", "type": "fixed", "name": "sleep"}
+{"text": "school run from eight till 2 today", "type": "fixed", "name": "school run"}
+{"text": "كورس الكوتلن الدرس التاني", "type": "lesson", "course": "الكوتلن", "lesson": "الدرس التاني"}
+{"text": "add team meeting between 11 and 12:00 every weekend", "type": "fixed", "name": "team meeting"}
+{"text": "buy a gift for mom 45 minutes due Friday urgent", "type": "task"}
+{"text": "my dentist five pm to eight tonight tomorrow", "type": "fixed", "name": "dentist"}
+{"text": "عايز اذاكر السيكشن 2 في كورس الداتا ساينس تلت ساعه", "type": "lesson", "course": "الداتا ساينس", "lesson": "السيكشن 2"}
+{"text": "الدرس التاني الاودو ساعتين", "type": "lesson", "course": "الاودو", "lesson": "الدرس التاني"}
+{"text": "كورس Flutter الدرس 5 ساعتين", "type": "lesson", "course": "Flutter", "lesson": "الدرس 5"}
+{"text": "Flutter module 2 2 hours", "type": "lesson", "course": "Flutter", "lesson": "module 2"}
+{"text": "فكرني انضف الشقه ساعه ونص من الساعه اربعه الصبح للساعه خمسه ص ومهم", "type": "task"}
+{"text": "عندي المواصلات من ٨:00 المغرب لحد اربعه بعد الضهر", "type": "fixed", "name": "المواصلات"}
+{"text": "لازم ادفع فاتوره النور من عشره ونص لـ 6 90 دقيقه ومستعجل", "type": "task"}
+{"text": "add a task to fix the Kotlin build by Friday", "type": "task"}
+{"text": "ضيف مهمه من تسعه ونص ل 10 اكتب الكونتراكت", "type": "task"}
+{"text": "كورس الجافا سكريبت ساعتين ونص الدرس التالت", "type": "lesson", "course": "الجافا سكريبت", "lesson": "الدرس التالت"}
+{"text": "كورس الكوتلن السيكشن 2 تلت ساعه", "type": "lesson", "course": "الكوتلن", "lesson": "السيكشن 2"}
+{"text": "ورايا اكتب كويري SQL للتقرير 20 دقيقه الاربع", "type": "task"}
+{"text": "مهمه deploy the new version 3 ساعات بحد اقصى الخميس", "type": "task"}
+{"text": "write the SQL query by Sunday", "type": "task"}
+{"text": "الحلقه 7 ادارة المشاريع", "type": "lesson", "course": "ادارة المشاريع", "lesson": "الحلقه 7"}
+{"text": "task: migrate the data one hour and a half by next week", "type": "task"}
+{"text": "درس القران بين خمسه ونص و ٩ النهارده", "type": "fixed", "name": "درس القران"}
+{"text": "ضيف الجيم بين 5 و تسعه كل يوم", "type": "fixed", "name": "الجيم"}
+{"text": "حط مهمه من حداشر ل تسعه", "type": "task"}
+{"text": "I have to write the monthly report 20 mins 7 am to six am urgent", "type": "task"}
+{"text": "add team meeting from 4 pm to four PM every day", "type": "fixed", "name": "team meeting"}
+{"text": "block every weekend work ten tonight to 5:30 PM", "type": "fixed", "name": "work"}
+{"text": "add lecture 7 to my Python course 45 minutes", "type": "lesson", "course": "Python", "lesson": "lecture 7"}
+{"text": "fixed time class from ten AM to nine in the morning tomorrow", "type": "fixed", "name": "class"}
+{"text": "Flutter lesson 1 one hour and a half", "type": "lesson", "course": "Flutter", "lesson": "lesson 1"}
+{"text": "update my CV 1 hour", "type": "task"}
+{"text": "ضيف الفصل التاني لكورس الكوتلن ٤٥ دقيقه", "type": "lesson", "course": "الكوتلن", "lesson": "الفصل التاني"}
+{"text": "fixed time the gym 10 tonight - 2:30 pm every day", "type": "fixed", "name": "gym"}
+{"text": "SQL part one 20 mins", "type": "lesson", "course": "SQL", "lesson": "part one"}
+{"text": "عندي درس القران بين سبعه و 10:30 يوميا", "type": "fixed", "name": "درس القران"}

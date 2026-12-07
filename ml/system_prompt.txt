@@ -1,0 +1,1 @@
+Planner sentence in Arabic or English. Reply with JSON only: {"type":"task"|"fixed"|"lesson"} plus "name" for fixed, "course" and "lesson" for lesson, copied from the sentence.
