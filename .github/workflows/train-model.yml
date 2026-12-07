@@ -21,6 +21,7 @@ permissions:
 jobs:
   train:
     needs: export-preflight   # never spend ~75 min training if conversion is broken
+    if: ${{ false }}          # paused: preflight is choosing the converter / transformers pair
     runs-on: ubuntu-latest
     timeout-minutes: 240
     steps:
@@ -56,17 +57,23 @@ jobs:
     if: ${{ github.event.inputs.reuse_run == '' || github.event.inputs.reuse_run == null }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        combo:
+          - "litert-torch==0.9.2 transformers==4.57.6"
+          - "litert-torch==0.10.0 transformers==5.5.0"
+          - "litert-torch==0.10.0 transformers==5.15.0"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install (CPU only, pinned)
+      - name: Install ${{ matrix.combo }}
         run: |
           python -m pip install -U pip
           pip install --index-url https://download.pytorch.org/whl/cpu torch==2.14.1
-          pip install --extra-index-url https://download.pytorch.org/whl/cpu -r ml/requirements-train.txt
-          pip uninstall -y kernels || true
+          pip install --extra-index-url https://download.pytorch.org/whl/cpu ${{ matrix.combo }} litert-lm accelerate numpy
           pip list 2>/dev/null | grep -iE "^(torch|transformers|litert|kernels) " || true
       - name: Load and convert the base model
         run: |
