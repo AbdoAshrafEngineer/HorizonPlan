@@ -77,13 +77,17 @@ class RoomScheduleRepository @Inject constructor(
     }
 
     private suspend fun completeLocked(blockId: Long) {
+        // Finished before its planned end? It moves to when it was really done, freeing its slot (see EarlyFinish).
+        var freedSlot = false
         withContext(io) {
             db.withTransaction {
                 val block = scheduleDao.getById(blockId) ?: return@withTransaction
                 if (block.status == BlockStatus.DONE) return@withTransaction
                 // A missed block can be marked done too (the user did it anyway); its moved copy is trimmed below.
                 val wasMissed = block.status == BlockStatus.MISSED
-                scheduleDao.update(block.copy(status = BlockStatus.DONE))
+                val early = com.abdelrahmanashraf.horizonplan.domain.planning.EarlyFinish.moved(block.toDomain(), time.today().toEpochDay(), time.nowMinute())
+                freedSlot = early != null
+                scheduleDao.update(early?.toEntity() ?: block.copy(status = BlockStatus.DONE))
                 when (block.type) {
                     BlockType.TASK -> block.taskId?.let { taskId ->
                         val task = taskDao.getById(taskId) ?: return@let
@@ -121,6 +125,8 @@ class RoomScheduleRepository @Inject constructor(
                 Unit
             }
         }
+        // The freed time is used at once: later work moves up into it, and a task added later can still take it.
+        if (freedSlot) planWeekLocked()
     }
 
     /** Caller is inside a transaction. Removes planned minutes beyond what is left, latest blocks first. */
