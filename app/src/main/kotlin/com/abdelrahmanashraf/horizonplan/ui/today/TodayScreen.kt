@@ -400,6 +400,21 @@ private fun BlockActionsSheet(block: ScheduledBlock, nowMinute: Int, actions: To
                 modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
             )
             val actionable = block.status == BlockStatus.PLANNED
+            // Missed blocks can still be marked done: the app may have marked them missed (time passed, or the
+            // phone was in use) while the user actually did the work.
+            if (block.status == BlockStatus.MISSED && block.type != BlockType.BREAK) {
+                Text(
+                    stringResource(R.string.block_missed_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 12.dp),
+                )
+                Button(onClick = { actions.onComplete(block) }, modifier = Modifier.fillMaxWidth().testTag("mark_done")) {
+                    Icon(Icons.Outlined.CheckCircle, contentDescription = null)
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.block_did_it_anyway))
+                }
+            }
             if (actionable && block.type != BlockType.BREAK) {
                 Button(onClick = { actions.onComplete(block) }, modifier = Modifier.fillMaxWidth().testTag("mark_done")) {
                     Icon(Icons.Outlined.CheckCircle, contentDescription = null)

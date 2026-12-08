@@ -523,4 +523,6 @@
     <string name="ai_corrections">You corrected %1$d sentences. They stay on this phone and can train the next model.</string>
     <string name="ai_corrections_share">Share corrections</string>
     <string name="timeline_back_to_now">Now</string>
+    <string name="block_missed_note">Marked missed because its time passed without “done”, or the phone was in use most of it. Its work was moved to a later slot.</string>
+    <string name="block_did_it_anyway">I did it, mark done</string>
 </resources>

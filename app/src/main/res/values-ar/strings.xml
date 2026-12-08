@@ -518,4 +518,6 @@
     <string name="ai_corrections">صححت %1$d جملة. بتفضل على الموبايل وممكن تدرّب بيها الموديل الجاي.</string>
     <string name="ai_corrections_share">شارك التصحيحات</string>
     <string name="timeline_back_to_now">دلوقتي</string>
+    <string name="block_missed_note">اتعلّمت فاتت لأن وقتها عدّى من غير ما تدوس “خلصت”، أو الموبايل كان شغال معظم الوقت. شغلها اتنقل لوقت بعدين.</string>
+    <string name="block_did_it_anyway">عملتها، علّمها خلصت</string>
 </resources>

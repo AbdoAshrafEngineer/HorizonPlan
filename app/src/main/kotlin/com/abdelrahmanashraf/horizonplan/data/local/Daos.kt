@@ -116,6 +116,18 @@ interface ScheduleDao {
     @Query("DELETE FROM scheduled_blocks WHERE epochDay < :epochDay AND status = 'PLANNED' AND type = 'BREAK'")
     suspend fun deletePlannedBreaksBefore(epochDay: Long)
 
+    @Query("SELECT * FROM scheduled_blocks WHERE taskId = :taskId AND status = 'PLANNED'")
+    suspend fun getPlannedForTask(taskId: Long): List<ScheduledBlockEntity>
+
+    @Query("SELECT * FROM scheduled_blocks WHERE moduleId = :moduleId AND status = 'PLANNED'")
+    suspend fun getPlannedForModule(moduleId: Long): List<ScheduledBlockEntity>
+
+    @Query("SELECT * FROM scheduled_blocks WHERE goalId = :goalId AND status = 'PLANNED' AND epochDay BETWEEN :from AND :to")
+    suspend fun getPlannedForGoal(goalId: Long, from: Long, to: Long): List<ScheduledBlockEntity>
+
+    @Query("DELETE FROM scheduled_blocks WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>)
+
     @Query("DELETE FROM scheduled_blocks WHERE taskId = :taskId AND status = 'PLANNED'")
     suspend fun deletePlannedForTask(taskId: Long)
 

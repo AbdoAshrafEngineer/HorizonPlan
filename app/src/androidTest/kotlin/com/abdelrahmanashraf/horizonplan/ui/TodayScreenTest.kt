@@ -66,4 +66,21 @@ class TodayScreenTest {
         compose.onNodeWithTag("mark_done").performClick()
         assertTrue(completed)
     }
+
+    /** A block the app marked missed (time passed / phone in use) can still be completed. */
+    @Test
+    fun missedBlockCanStillBeMarkedDone() {
+        var completed: ScheduledBlock? = null
+        val missed = block.copy(status = com.abdelrahmanashraf.horizonplan.domain.model.BlockStatus.MISSED)
+        compose.setContent {
+            HorizonTheme(dynamicColor = false) {
+                TodayScreen(
+                    state = TodayUiState(date = LocalDate.of(2026, 12, 6), nowMinute = 20 * 60, blocks = listOf(missed), selectedBlock = missed),
+                    actions = TodayActions(onComplete = { completed = it }),
+                )
+            }
+        }
+        compose.onNodeWithTag("mark_done").performClick()
+        assertTrue(completed?.id == missed.id)
+    }
 }

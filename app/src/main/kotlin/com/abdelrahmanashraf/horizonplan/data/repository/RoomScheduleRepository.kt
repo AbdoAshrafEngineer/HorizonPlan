@@ -81,6 +81,8 @@ class RoomScheduleRepository @Inject constructor(
             db.withTransaction {
                 val block = scheduleDao.getById(blockId) ?: return@withTransaction
                 if (block.status == BlockStatus.DONE) return@withTransaction
+                // A missed block can be marked done too (the user did it anyway); its moved copy is trimmed below.
+                val wasMissed = block.status == BlockStatus.MISSED
                 scheduleDao.update(block.copy(status = BlockStatus.DONE))
                 when (block.type) {
                     BlockType.TASK -> block.taskId?.let { taskId ->
@@ -89,6 +91,7 @@ class RoomScheduleRepository @Inject constructor(
                         val done = remaining == 0
                         taskDao.update(task.copy(remainingMinutes = remaining, isCompleted = done))
                         if (done) scheduleDao.deletePlannedForTask(taskId)
+                        else trimPlanned(scheduleDao.getPlannedForTask(taskId), remaining)
                     }
                     BlockType.LEARNING -> {
                         block.moduleId?.let { moduleId ->
@@ -96,6 +99,7 @@ class RoomScheduleRepository @Inject constructor(
                             val completed = (module.completedMinutes + block.durationMinutes).coerceAtMost(module.totalMinutes)
                             learningDao.updateModule(module.copy(completedMinutes = completed))
                             if (completed >= module.totalMinutes) scheduleDao.deletePlannedForModule(moduleId)
+                            else trimPlanned(scheduleDao.getPlannedForModule(moduleId), module.totalMinutes - completed)
                         }
                         block.goalId?.let { goalId ->
                             val goal = learningDao.getGoal(goalId) ?: return@let
@@ -105,6 +109,11 @@ class RoomScheduleRepository @Inject constructor(
                             learningDao.updateGoal(
                                 goal.copy(completedMinutesThisWeek = base + block.durationMinutes, weekStartEpochDay = weekStart),
                             )
+                            if (wasMissed) {
+                                // The missed session was re-planned this week; done now, so that copy is no longer needed.
+                                val planned = scheduleDao.getPlannedForGoal(goalId, weekStart, weekStart + 6)
+                                trimPlanned(planned, planned.sumOf { it.durationMinutes } - block.durationMinutes)
+                            }
                         }
                     }
                     BlockType.BREAK -> Unit
@@ -112,6 +121,13 @@ class RoomScheduleRepository @Inject constructor(
                 Unit
             }
         }
+    }
+
+    /** Caller is inside a transaction. Removes planned minutes beyond what is left, latest blocks first. */
+    private suspend fun trimPlanned(planned: List<com.abdelrahmanashraf.horizonplan.data.local.ScheduledBlockEntity>, remainingMinutes: Int) {
+        val result = com.abdelrahmanashraf.horizonplan.domain.planning.PlanTrim.trim(planned.map { it.toDomain() }, remainingMinutes)
+        if (result.delete.isNotEmpty()) scheduleDao.deleteByIds(result.delete)
+        result.shorten.forEach { scheduleDao.update(it.toEntity()) }
     }
 
     override suspend fun setPinned(blockId: Long, pinned: Boolean) {
