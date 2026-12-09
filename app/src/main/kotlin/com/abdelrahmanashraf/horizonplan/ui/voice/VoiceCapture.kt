@@ -304,7 +304,7 @@ fun VoiceBar() {
 fun TypeButton(viewModel: VoiceViewModel = hiltViewModel()) {
     var open by rememberSaveable { mutableStateOf(false) }
     FilledTonalIconButton(
-        onClick = { open = true; viewModel.warmUpAi() },
+        onClick = { open = true },
         modifier = Modifier.size(48.dp).testTag("voice_type"),
     ) {
         Icon(Icons.Rounded.Keyboard, contentDescription = stringResource(R.string.type_instead))
@@ -365,7 +365,7 @@ private fun SpokenLanguage(arabic: Boolean, content: @Composable () -> Unit) {
 private fun VoiceSheet(ui: VoiceUi, viewModel: VoiceViewModel) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
-        onDismissRequest = { if (ui !is VoiceUi.Listening && ui !is VoiceUi.Saving && ui !is VoiceUi.Thinking) viewModel.dismiss() },
+        onDismissRequest = { if (ui !is VoiceUi.Listening && ui !is VoiceUi.Saving) viewModel.dismiss() },
         sheetState = sheet,
     ) {
         Column(
@@ -385,14 +385,6 @@ private fun VoiceSheet(ui: VoiceUi, viewModel: VoiceViewModel) {
                     CircularProgressIndicator(Modifier.size(24.dp))
                     Spacer(Modifier.width(12.dp))
                     Text(stringResource(R.string.voice_saving))
-                }
-                is VoiceUi.Thinking -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("“${ui.transcript}”", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(24.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Text(stringResource(R.string.voice_ai_thinking))
-                    }
                 }
                 is VoiceUi.Done -> DoneContent(ui, viewModel)
                 is VoiceUi.Problem -> ProblemContent(ui, viewModel)

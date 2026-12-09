@@ -1,12 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-
-    <!-- Planning is 100% offline. INTERNET is used only when you tap "Download" for the optional on-device AI model. -->
-    <!-- LiteRT-LM may declare a higher minSdk; the AI is optional and fails safely on older phones. -->
-    <uses-sdk tools:overrideLibrary="com.google.ai.edge.litertlm" />
-
-    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 100% offline: no INTERNET permission on purpose. -->
     <!-- Optional, approximate only: used once to calculate prayer times for your area. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Phone-time tracking: special "usage access" the user grants in system Settings. Data stays on device. -->

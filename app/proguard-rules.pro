@@ -13,6 +13,3 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 
-# LiteRT-LM is driven from native code over JNI: keep its classes and members as they are.
--keep class com.google.ai.edge.litertlm.** { *; }
--dontwarn com.google.ai.edge.litertlm.**

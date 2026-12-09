@@ -45,19 +45,6 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "cmake;3.22.1" "ndk;29.0.14206865"
-      - name: Put the on-device AI model inside the APK
-        run: |
-          mkdir -p ai-bundle/models
-          F=HorizonPlan-understand-350M.litertlm
-          # Until the training workflow has published the model, build without it (the app then uses the classifier).
-          if curl -fL --retry 5 -o "ai-bundle/models/$F" "https://github.com/${{ github.repository }}/releases/download/ai-model/$F" \
-             && curl -fL --retry 5 -o "ai-bundle/models/$F.sha256" "https://github.com/${{ github.repository }}/releases/download/ai-model/$F.sha256"; then
-            (cd ai-bundle/models && sha256sum -c "$F.sha256") && rm "ai-bundle/models/$F.sha256"
-          else
-            echo "::warning::$F is not published yet; building without the on-device model"
-            rm -f "ai-bundle/models/$F"
-          fi
-          ls -l ai-bundle/models
       - name: Build debug APK
         run: |
           chmod +x gradlew

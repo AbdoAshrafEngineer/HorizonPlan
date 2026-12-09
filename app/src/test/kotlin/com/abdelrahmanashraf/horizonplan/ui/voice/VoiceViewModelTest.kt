@@ -64,10 +64,9 @@ class VoiceViewModelTest {
         }
     }
 
-    private val ai = com.abdelrahmanashraf.horizonplan.testing.FakeVoiceAi()
     private var guess: com.abdelrahmanashraf.horizonplan.domain.voice.TypeClassifier.Guess? = null
     private fun vm() = VoiceViewModel(
-        tasks, schedule, anchors, learning, settings, voice, FakeTimeProvider(today, 8 * 60), ai,
+        tasks, schedule, anchors, learning, settings, voice, FakeTimeProvider(today, 8 * 60),
         com.abdelrahmanashraf.horizonplan.domain.voice.TypeGuesser { guess },
         corrections,
     )
@@ -107,31 +106,13 @@ class VoiceViewModelTest {
 
     @Test
     fun `a sure classifier decides the type at once, without the model`() = runTest(main.dispatcher) {
-        ai.ready = true
         guess = com.abdelrahmanashraf.horizonplan.domain.voice.TypeClassifier.Guess(
             com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.LESSON, 0.97f,
         )
         val vm = vm()
         vm.onFinal("call mom", 1f)
         advanceUntilIdle()
-        assertTrue(ai.asked.isEmpty())
         assertEquals(com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.LESSON, (vm.ui.value as VoiceUi.Review).drafts.single().type)
-    }
-
-    @Test
-    fun `an unsure classifier hands the sentence to the model`() = runTest(main.dispatcher) {
-        ai.ready = true
-        guess = com.abdelrahmanashraf.horizonplan.domain.voice.TypeClassifier.Guess(
-            com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.TASK, 0.55f,
-        )
-        ai.reading = com.abdelrahmanashraf.horizonplan.domain.voice.AiReading(type = com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.ANCHOR, name = "Gym")
-        val vm = vm()
-        vm.onFinal("Gym 6 to 7 pm daily", 1f)
-        advanceUntilIdle()
-        assertEquals(listOf("Gym 6 to 7 pm daily"), ai.asked)
-        val d = (vm.ui.value as VoiceUi.Review).drafts.single()
-        assertEquals(com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.ANCHOR, d.type)
-        assertEquals("Gym", d.title)
     }
 
     @Test
@@ -142,26 +123,10 @@ class VoiceViewModelTest {
         val vm = vm()
         vm.onFinal("Gym 6 to 7 pm daily", 1f)
         advanceUntilIdle()
-        assertTrue(ai.asked.isEmpty())
         assertEquals(com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.ANCHOR, (vm.ui.value as VoiceUi.Review).drafts.single().type)
     }
 
     // ------------------------------------------------------------------ on-device AI
-    @Test
-    fun `with the AI on, every sentence is read by it and the card always opens`() = runTest(main.dispatcher) {
-        planEverything()
-        ai.ready = true
-        val vm = vm()
-        val s = "عايز اخلص البيرول موديول ساعتين لحد يوم الأحد ومهم"
-        vm.onFinal(s, 0.9f)
-        advanceUntilIdle()
-        assertEquals(listOf(s), ai.asked)
-        val d = (vm.ui.value as VoiceUi.Review).drafts.single()
-        assertEquals(s, d.title)
-        assertEquals(120, d.minutes)
-        assertTrue(tasks.tasks.value.isEmpty())   // nothing saved before the user taps Add
-    }
-
     @Test
     fun `typed text goes through the same understanding`() = runTest(main.dispatcher) {
         planEverything()
@@ -172,59 +137,6 @@ class VoiceViewModelTest {
         vm.onTyped("عايز اخلص البيرول موديول ساعتين لحد يوم الأحد ومهم")
         advanceUntilIdle()
         assertTrue(vm.ui.value is VoiceUi.Done)   // AI off: a clear sentence is saved with Undo, as with voice
-    }
-
-    @Test
-    fun `AI gives a fixed time its short name`() = runTest(main.dispatcher) {
-        ai.ready = true
-        ai.reading = com.abdelrahmanashraf.horizonplan.domain.voice.AiReading(
-            type = com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.ANCHOR, start = 18 * 60, end = 19 * 60, name = "Gym",
-        )
-        val vm = vm()
-        vm.onFinal("Gym 6 to 7 pm daily", 1f)
-        advanceUntilIdle()
-        assertEquals("Gym", (vm.ui.value as VoiceUi.Review).drafts.single().title)
-    }
-
-    @Test
-    fun `AI can turn an unsure task into a fixed time, and it always asks first`() = runTest(main.dispatcher) {
-        ai.ready = true
-        ai.reading = com.abdelrahmanashraf.horizonplan.domain.voice.AiReading(
-            type = com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.ANCHOR, start = 18 * 60, end = 19 * 60, everyDay = true,
-        )
-        val vm = vm()
-        vm.onFinal("Gym 6 to 7 pm daily", 1f)
-        advanceUntilIdle()
-        val d = (vm.ui.value as VoiceUi.Review).drafts.single()
-        assertEquals(com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.ANCHOR, d.type)
-        assertEquals(18 * 60, d.anchorStart)
-        assertEquals(19 * 60, d.anchorEnd)
-        assertTrue(d.aiUsed)
-        assertEquals(listOf("Gym 6 to 7 pm daily"), ai.asked)
-    }
-
-    @Test
-    fun `numbers the AI invents are ignored`() = runTest(main.dispatcher) {
-        ai.ready = true
-        ai.reading = com.abdelrahmanashraf.horizonplan.domain.voice.AiReading(
-            type = com.abdelrahmanashraf.horizonplan.domain.voice.VoiceItemType.TASK, minutes = 45, start = 9 * 60,
-        )
-        val vm = vm()
-        vm.onFinal("call mom", 1f)
-        advanceUntilIdle()
-        val d = (vm.ui.value as VoiceUi.Review).drafts.single()
-        assertEquals("call mom", d.title)
-        assertTrue("45 was never said", d.minutes != 45)
-        assertEquals(null, d.start)
-    }
-
-    @Test
-    fun `AI off or missing changes nothing`() = runTest(main.dispatcher) {
-        val vm = vm()
-        vm.onFinal("call mom", 1f)
-        advanceUntilIdle()
-        assertTrue(ai.asked.isEmpty())
-        assertTrue(!(vm.ui.value as VoiceUi.Review).drafts.single().aiUsed)
     }
 
     @Test

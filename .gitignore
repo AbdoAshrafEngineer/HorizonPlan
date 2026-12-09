@@ -12,5 +12,3 @@
 *.apk
 *.aab
 
-# On-device AI model fetched by CI into the APK (736 MB)
-ai-bundle/

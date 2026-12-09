@@ -109,8 +109,6 @@ sealed interface VoiceUi {
     data class Listening(val text: String = "", val preview: List<VoiceItem> = emptyList()) : VoiceUi
     data class Review(val transcript: String, val drafts: List<VoiceDraft>) : VoiceUi
     data object Saving : VoiceUi
-    /** The on-device model is reading the sentence. */
-    data class Thinking(val transcript: String) : VoiceUi
     data class Done(val placements: List<VoicePlacement>, val canUndo: Boolean = true) : VoiceUi
     data class Problem(val transcript: String, val kind: Kind) : VoiceUi {
         enum class Kind { NO_MATCH, NO_TASKS, OFFLINE_UNAVAILABLE, MIC_DENIED, NOT_AVAILABLE, FAILED, HOLD_HINT }
@@ -126,7 +124,6 @@ class VoiceViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val voice: VoiceRepository,
     private val time: TimeProvider,
-    private val ai: com.abdelrahmanashraf.horizonplan.domain.voice.VoiceAi,
     private val types: com.abdelrahmanashraf.horizonplan.domain.voice.TypeGuesser,
     private val corrections: com.abdelrahmanashraf.horizonplan.domain.voice.CorrectionLog,
 ) : ViewModel() {
@@ -156,12 +153,6 @@ class VoiceViewModel @Inject constructor(
 
     fun onListening() {
         _ui.value = VoiceUi.Listening()
-        warmUpAi()
-    }
-
-    /** Start loading the model while the user is still talking/typing, so it is ready when they finish. */
-    fun warmUpAi() {
-        viewModelScope.launch { runCatching { if (ai.isReady()) ai.warmUp() } }
     }
 
     /** Typed instead of spoken: same understanding, same review card. */
@@ -191,10 +182,9 @@ class VoiceViewModel @Inject constructor(
             val open = tasks.observeTasks().first()
             val anchorList = anchors.observePlanningAnchors().first()
             var drafts = items.mapIndexed { i, item -> draftOf(i, item, open, anchorList, settings) }
-            val aiReady = runCatching { ai.isReady() }.getOrDefault(false)
-            if (aiReady || types.guess(text) != null) {
-                // Understanding: instant classifier first, the trained model only when it is unsure. Card always opens.
-                drafts = understand(text, drafts, aiReady).map { it.copy(understoodType = it.type) }
+            if (types.guess(text) != null) {
+                // Understanding: the instant classifier names the type; the card always opens for a check.
+                drafts = understand(text, drafts).map { it.copy(understoodType = it.type) }
                 _ui.value = VoiceUi.Review(text, drafts)
             } else if (drafts.all { confident(it) }) save(drafts) else _ui.value = VoiceUi.Review(text, drafts)
         }
@@ -227,34 +217,11 @@ class VoiceViewModel @Inject constructor(
         }
     }
 
-    /**
-     * The rules read first (instant, exact numbers). Then the tiny classifier names the type; only when it is
-     * unsure (< [com.abdelrahmanashraf.horizonplan.domain.voice.TypeClassifier.SURE]) is the trained model asked.
-     */
-    private suspend fun understand(text: String, drafts: List<VoiceDraft>, aiReady: Boolean): List<VoiceDraft> {
-        val today = time.today()
-        val now = time.nowMinute()
-        return drafts.map { d ->
-            if (d.type == VoiceItemType.SETTING) return@map d
-            val sentence = d.parsed.spoken.ifBlank { text }
-            val guess = types.guess(sentence)
-            if (guess != null && guess.confidence >= com.abdelrahmanashraf.horizonplan.domain.voice.TypeClassifier.SURE) {
-                return@map if (guess.type == d.type) d else AiMerge.convert(d, guess.type).copy(aiUsed = true)
-            }
-            val reading = if (aiReady) {
-                _ui.value = VoiceUi.Thinking(text)
-                kotlinx.coroutines.withTimeoutOrNull(AI_TIMEOUT_MS) { runCatching { ai.read(sentence, today, now) }.getOrNull() }
-            } else null
-            when {
-                reading != null -> AiMerge.apply(
-                    d,
-                    com.abdelrahmanashraf.horizonplan.domain.voice.AiPrompt.trusted(reading.copy(type = reading.type ?: guess?.type), sentence),
-                    today, now,
-                )
-                guess != null && guess.type != d.type -> AiMerge.convert(d, guess.type).copy(aiUsed = true)
-                else -> d
-            }
-        }
+    /** The rules read first (instant, exact numbers); then the tiny classifier names the type of each item. */
+    private fun understand(text: String, drafts: List<VoiceDraft>): List<VoiceDraft> = drafts.map { d ->
+        if (d.type == VoiceItemType.SETTING) return@map d
+        val guess = types.guess(d.parsed.spoken.ifBlank { text }) ?: return@map d
+        if (guess.type == d.type) d else AiMerge.convert(d, guess.type).copy(aiUsed = true)
     }
 
     private fun minutesBetween(start: Int, end: Int) = if (end > start) end - start else end + 24 * 60 - start
@@ -573,8 +540,6 @@ class VoiceViewModel @Inject constructor(
     }
 
     private companion object {
-        /** First use loads the model (can take ~10 s); later reads take a second or two. */
-        const val AI_TIMEOUT_MS = 30_000L
         val CAIRO = PrayerLocation("Cairo", 30.0444, 31.2357, "Africa/Cairo", "EG")
     }
 }
