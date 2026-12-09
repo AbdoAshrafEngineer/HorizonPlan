@@ -126,8 +126,14 @@ data class ScheduledBlock(
     val taskId: Long? = null,
     val goalId: Long? = null,
     val moduleId: Long? = null,
+    /** Done work only: minutes it really took (from the planned start to the Done tap). */
+    val actualMinutes: Int? = null,
+    /** Done work only: minutes that were planned, when the block was cut short on the timeline. */
+    val plannedMinutes: Int? = null,
 ) {
     val endMinute: Int get() = startMinute + durationMinutes
+    /** What was planned for this block, even after it was cut to the real time. */
+    val plannedOrDuration: Int get() = plannedMinutes ?: durationMinutes
 }
 
 enum class EnergyPreset { MORNING_LARK, NIGHT_OWL, CUSTOM }

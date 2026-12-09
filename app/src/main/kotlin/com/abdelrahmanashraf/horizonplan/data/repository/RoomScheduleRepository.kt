@@ -76,6 +76,11 @@ class RoomScheduleRepository @Inject constructor(
         planningMutex.withLock { completeLocked(blockId) }
     }
 
+    override suspend fun paceByCategory(): Map<com.abdelrahmanashraf.horizonplan.domain.model.Category, Double> = withContext(io) {
+        val today = time.today().toEpochDay()
+        com.abdelrahmanashraf.horizonplan.domain.planning.ActualTime.paceByCategory(scheduleDao.getDoneWithActual(today - 30, today).map { it.toDomain() })
+    }
+
     private suspend fun completeLocked(blockId: Long) {
         // Finished before its planned end? It moves to when it was really done, freeing its slot (see EarlyFinish).
         var freedSlot = false
@@ -85,9 +90,12 @@ class RoomScheduleRepository @Inject constructor(
                 if (block.status == BlockStatus.DONE) return@withTransaction
                 // A missed block can be marked done too (the user did it anyway); its moved copy is trimmed below.
                 val wasMissed = block.status == BlockStatus.MISSED
-                val early = com.abdelrahmanashraf.horizonplan.domain.planning.EarlyFinish.moved(block.toDomain(), time.today().toEpochDay(), time.nowMinute())
+                val todayDay = time.today().toEpochDay()
+                val now = time.nowMinute()
+                val actual = com.abdelrahmanashraf.horizonplan.domain.planning.ActualTime.of(block.toDomain(), todayDay, now)
+                val early = com.abdelrahmanashraf.horizonplan.domain.planning.EarlyFinish.moved(block.toDomain(), todayDay, now)
                 freedSlot = early != null
-                scheduleDao.update(early?.toEntity() ?: block.copy(status = BlockStatus.DONE))
+                scheduleDao.update((early?.toEntity() ?: block.copy(status = BlockStatus.DONE)).copy(actualMinutes = actual))
                 when (block.type) {
                     BlockType.TASK -> block.taskId?.let { taskId ->
                         val task = taskDao.getById(taskId) ?: return@let

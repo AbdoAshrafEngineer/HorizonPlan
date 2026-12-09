@@ -125,6 +125,9 @@ interface ScheduleDao {
     @Query("SELECT * FROM scheduled_blocks WHERE goalId = :goalId AND status = 'PLANNED' AND epochDay BETWEEN :from AND :to")
     suspend fun getPlannedForGoal(goalId: Long, from: Long, to: Long): List<ScheduledBlockEntity>
 
+    @Query("SELECT * FROM scheduled_blocks WHERE status = 'DONE' AND actualMinutes IS NOT NULL AND epochDay BETWEEN :from AND :to")
+    suspend fun getDoneWithActual(from: Long, to: Long): List<ScheduledBlockEntity>
+
     @Query("DELETE FROM scheduled_blocks WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<Long>)
 

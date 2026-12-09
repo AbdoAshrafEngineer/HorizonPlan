@@ -104,6 +104,8 @@ data class ScheduledBlockEntity(
     val taskId: Long?,
     val goalId: Long?,
     val moduleId: Long?,
+    val actualMinutes: Int? = null,
+    val plannedMinutes: Int? = null,
 )
 
 /** Single-row table holding diagnostics of the last "Plan My Week" run. */

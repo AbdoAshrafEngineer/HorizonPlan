@@ -81,6 +81,9 @@ data class VoiceDraft(
     /** The fixed start moved out of an anchor/prayer: the range it avoided. */
     val movedFrom: Int? = null,
     val avoided: MinuteRange? = null,
+    /** You are usually slower on this kind of work: [paceMinutes] is the longer time to suggest (or already used when [paceUsed]). */
+    val paceMinutes: Int? = null,
+    val paceUsed: Boolean = false,
     /** The on-device model filled or changed something: always shown for a check, never auto-saved. */
     val aiUsed: Boolean = false,
     /** What the app understood before the user touched the card; a different final type is a correction to learn from. */
@@ -181,7 +184,17 @@ class VoiceViewModel @Inject constructor(
             }
             val open = tasks.observeTasks().first()
             val anchorList = anchors.observePlanningAnchors().first()
-            var drafts = items.mapIndexed { i, item -> draftOf(i, item, open, anchorList, settings) }
+            // Room left today, for tasks said without a deadline (today if it fits, else tomorrow).
+            val today = time.today()
+            val busyToday = AnchorExpander.merge(
+                blockedOn(today, anchorList, settings) +
+                    runCatching { schedule.observeDay(today).first() }.getOrDefault(emptyList())
+                        .filter { it.status != com.abdelrahmanashraf.horizonplan.domain.model.BlockStatus.MISSED }
+                        .map { MinuteRange(it.startMinute, it.endMinute) },
+            )
+            val freeToday = VoiceCapturePlanner.freeMinutes(busyToday, time.nowMinute())
+            val pace = runCatching { schedule.paceByCategory() }.getOrDefault(emptyMap())
+            var drafts = items.mapIndexed { i, item -> draftOf(i, item, open, anchorList, settings, freeToday, pace) }
             if (types.guess(text) != null) {
                 // Understanding: the instant classifier names the type; the card always opens for a check.
                 drafts = understand(text, drafts).map { it.copy(understoodType = it.type) }
@@ -190,12 +203,21 @@ class VoiceViewModel @Inject constructor(
         }
     }
 
-    private fun draftOf(i: Int, item: VoiceItem, open: List<Task>, anchorList: List<Anchor>, settings: UserSettings): VoiceDraft {
+    private fun draftOf(i: Int, item: VoiceItem, open: List<Task>, anchorList: List<Anchor>, settings: UserSettings, freeToday: Int, pace: Map<com.abdelrahmanashraf.horizonplan.domain.model.Category, Double> = emptyMap()): VoiceDraft {
         val stub = { title: String, minutes: Int -> ParsedVoiceTask(title, item.spoken, minutes, true, time.today(), true, category = VoiceCategory.ADMIN) }
         return when (item) {
             is VoiceItem.TaskItem -> {
                 val p = item.task
                 var draft = VoiceDraft(key = i, parsed = p, similar = VoiceCapturePlanner.similarTask(p.core, open))
+                // Learned pace: not said -> use the longer time; said -> suggest it on the card.
+                com.abdelrahmanashraf.horizonplan.domain.planning.ActualTime.longerSuggestion(
+                    p.durationMinutes, pace[com.abdelrahmanashraf.horizonplan.domain.model.Category.valueOf(p.category.name)],
+                )?.let { longer ->
+                    draft = if (p.durationSaid) draft.copy(paceMinutes = longer) else draft.copy(minutes = longer, paceMinutes = longer, paceUsed = true)
+                }
+                if (!p.deadlineSaid && p.fixedStartMinute == null) {
+                    draft = draft.copy(deadline = VoiceCapturePlanner.defaultDeadline(time.today(), draft.minutes, freeToday))
+                }
                 p.fixedStartMinute?.let { start ->
                     val (moved, avoided) = VoiceCapturePlanner.avoidClash(start, p.durationMinutes, blockedOn(p.deadline, anchorList, settings))
                     if (avoided != null) draft = draft.copy(start = moved, movedFrom = start, avoided = avoided)

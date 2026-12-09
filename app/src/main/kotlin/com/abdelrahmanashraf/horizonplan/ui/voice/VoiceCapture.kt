@@ -563,6 +563,18 @@ private fun TaskDraftBody(d: VoiceDraft, unsure: Set<VoiceField>, viewModel: Voi
             viewModel.updateDraft(d.key) { it.copy(category = VoiceCategory.entries[(it.category.ordinal + 1) % VoiceCategory.entries.size]) }
         }
     }
+    d.paceMinutes?.let { longer ->
+        if (d.paceUsed || d.minutes == longer) {
+            Notice(stringResource(R.string.voice_pace_used, longer))
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.voice_pace_tip), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                TextButton(onClick = { viewModel.updateDraft(d.key) { it.copy(minutes = longer, paceUsed = true) } }) {
+                    Text(stringResource(R.string.voice_pace_use, longer))
+                }
+            }
+        }
+    }
     d.avoided?.let { avoided -> Notice(stringResource(R.string.voice_moved, clock(d.movedFrom ?: avoided.start), clock(d.start ?: avoided.end))) }
     d.similar?.let { similar ->
         Text(stringResource(R.string.voice_similar, similar.title), style = MaterialTheme.typography.bodySmall)

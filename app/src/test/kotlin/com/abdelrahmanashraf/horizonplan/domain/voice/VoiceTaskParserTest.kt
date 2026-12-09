@@ -95,7 +95,7 @@ class VoiceTaskParserTest {
         val t = one("Buy groceries")
         assertEquals("Buy groceries", t.core)
         assertEquals(30, t.durationMinutes)
-        assertEquals(day(8), t.deadline)
+        assertEquals(day(6), t.deadline)   // no deadline said: today (the app moves it to tomorrow if today is full)
         assertFalse(t.durationSaid)
         assertFalse(t.deadlineSaid)
         assertFalse(t.isConfident)

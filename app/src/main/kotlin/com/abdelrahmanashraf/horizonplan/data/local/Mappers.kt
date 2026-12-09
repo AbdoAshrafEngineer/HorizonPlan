@@ -56,12 +56,14 @@ fun ScheduledBlockEntity.toDomain() = ScheduledBlock(
     id = id, epochDay = epochDay, startMinute = startMinute, durationMinutes = durationMinutes, type = type,
     title = title, category = category, cognitiveLoad = cognitiveLoad, priority = priority, status = status,
     isPinned = isPinned, itemKey = itemKey, taskId = taskId, goalId = goalId, moduleId = moduleId,
+    actualMinutes = actualMinutes, plannedMinutes = plannedMinutes,
 )
 
 fun ScheduledBlock.toEntity() = ScheduledBlockEntity(
     id = id, epochDay = epochDay, startMinute = startMinute, durationMinutes = durationMinutes, type = type,
     title = title, category = category, cognitiveLoad = cognitiveLoad, priority = priority, status = status,
     isPinned = isPinned, itemKey = itemKey, taskId = taskId, goalId = goalId, moduleId = moduleId,
+    actualMinutes = actualMinutes, plannedMinutes = plannedMinutes,
 )
 
 fun PlanRunEntity.toDomain() = PlanDiagnostics(

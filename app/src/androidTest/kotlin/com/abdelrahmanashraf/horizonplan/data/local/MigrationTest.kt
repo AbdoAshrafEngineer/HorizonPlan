@@ -25,7 +25,7 @@ class MigrationTest {
     }
 
     @Test
-    fun migrate1To4KeepsTasksAndAddsNewColumns() = runBlocking {
+    fun migrate1To5KeepsTasksAndAddsNewColumns() = runBlocking {
         // 1. Build a current database, then turn it back into a v1 file with one task in it.
         Room.databaseBuilder(context, HorizonDatabase::class.java, name).build().apply {
             taskDao().upsert(TaskEntity(title = "Keep me", durationMinutes = 60, remainingMinutes = 60, deadlineEpochDay = 20_000, priority = 3, cognitiveLoad = 2, category = com.abdelrahmanashraf.horizonplan.domain.model.Category.CODE, isCompleted = false, isPinned = false, pinnedStartMinute = null, pinnedEpochDay = null, createdAtMillis = 0))
@@ -33,11 +33,13 @@ class MigrationTest {
             db.execSQL("DROP TABLE phone_sessions")
             db.execSQL("ALTER TABLE tasks DROP COLUMN allowSplit")  // back to the v1 shape
             db.execSQL("ALTER TABLE tasks DROP COLUMN voiceNote")
+            db.execSQL("ALTER TABLE scheduled_blocks DROP COLUMN actualMinutes")
+            db.execSQL("ALTER TABLE scheduled_blocks DROP COLUMN plannedMinutes")
             db.version = 1
             close()
         }
         // 2. Open with the real migration: Room runs MIGRATION_1_2 and validates the schema.
-        val migrated = Room.databaseBuilder(context, HorizonDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+        val migrated = Room.databaseBuilder(context, HorizonDatabase::class.java, name).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
         assertEquals(listOf("Keep me"), migrated.taskDao().getAll().map { it.title })
         assertEquals(listOf(true), migrated.taskDao().getAll().map { it.allowSplit })  // existing tasks may be split
         assertEquals(listOf<String?>(null), migrated.taskDao().getAll().map { it.voiceNote })

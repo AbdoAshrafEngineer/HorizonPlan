@@ -40,6 +40,13 @@ data class DayStats(
     val hasActivity: Boolean get() = doneMinutes > 0 || missedMinutes > 0
 }
 
+/** Planned against real minutes for one task or category (done work only). */
+data class PlanVsActual(val label: String, val category: Category, val planned: Int, val actual: Int) {
+    val diff: Int get() = actual - planned
+    /** Real time as a percent of the plan (100 = on plan). */
+    val percent: Int get() = if (planned == 0) 100 else Math.round(100.0 * actual / planned).toInt()
+}
+
 data class Insights(
     val range: InsightsRange,
     val days: List<DayStats>,          // oldest -> newest, one entry per day of the period
@@ -57,7 +64,19 @@ data class Insights(
     val learningMinutes: Int,
     /** Change in done minutes vs the previous period of the same length, in percent; null if no data. */
     val trendPercent: Int?,
+    /** Everything that was due: planned minutes of done and missed work. */
+    val plannedMinutes: Int = 0,
+    /** Real minutes spent on done work. */
+    val actualMinutes: Int = 0,
+    /** Planned minutes of the done work only (to compare speed with [actualMinutes]). */
+    val donePlannedMinutes: Int = 0,
+    /** Done tasks, the biggest gap between plan and reality first. */
+    val byTask: List<PlanVsActual> = emptyList(),
+    /** Done work per category, most time first. */
+    val categoryPace: List<PlanVsActual> = emptyList(),
 ) {
+    /** Real time of done work vs its plan, in percent (120 = took 20% longer); null when nothing is done. */
+    val pacePercent: Int? get() = if (donePlannedMinutes == 0) null else Math.round(100.0 * actualMinutes / donePlannedMinutes).toInt()
     val bestHour: Int? get() = byHour.indices.maxByOrNull { byHour[it] }?.takeIf { byHour[it] > 0 }
     val isEmpty: Boolean get() = doneMinutes == 0 && missedMinutes == 0
 }
@@ -127,8 +146,20 @@ object InsightsCalculator {
             missedByHour = missedHours.toList(),
             learningMinutes = doneBlocks.filter { it.type == BlockType.LEARNING }.sumOf { it.durationMinutes },
             trendPercent = if (previousDone == 0) null else Math.round(100.0 * (done - previousDone) / previousDone).toInt(),
+            plannedMinutes = doneBlocks.sumOf { it.plannedOrDuration } + days.sumOf { d -> d.missedBlocks.sumOf { it.plannedOrDuration } },
+            actualMinutes = doneBlocks.sumOf { actualOf(it) },
+            donePlannedMinutes = doneBlocks.sumOf { it.plannedOrDuration },
+            byTask = doneBlocks.groupBy { it.taskId?.let { id -> "T$id" } ?: it.moduleId?.let { id -> "M$id" } ?: it.title }
+                .map { (_, l) -> PlanVsActual(l.last().title, l.first().category, l.sumOf { it.plannedOrDuration }, l.sumOf { actualOf(it) }) }
+                .sortedWith(compareByDescending<PlanVsActual> { kotlin.math.abs(it.diff) }.thenByDescending { it.actual }),
+            categoryPace = doneBlocks.groupBy { it.category }
+                .map { (c, l) -> PlanVsActual(c.name, c, l.sumOf { it.plannedOrDuration }, l.sumOf { actualOf(it) }) }
+                .sortedWith(compareByDescending<PlanVsActual> { it.actual }.thenBy { it.category.ordinal }),
         )
     }
+
+    /** Real minutes of a done block; older history without a record counts as its timeline length. */
+    private fun actualOf(b: ScheduledBlock): Int = b.actualMinutes ?: b.durationMinutes
 
     /** Consecutive days with finished work ending today (or yesterday, if today has none yet). */
     private fun currentStreak(byDay: Map<Long, List<ScheduledBlock>>, today: LocalDate): Int {

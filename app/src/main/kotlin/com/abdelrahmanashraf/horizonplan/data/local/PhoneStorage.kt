@@ -45,6 +45,14 @@ interface PhoneUsageDao {
     }
 }
 
+/** v4 -> v5: real time spent on done work, and what was planned for it. */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `scheduled_blocks` ADD COLUMN `actualMinutes` INTEGER")
+        db.execSQL("ALTER TABLE `scheduled_blocks` ADD COLUMN `plannedMinutes` INTEGER")
+    }
+}
+
 /** v3 -> v4: transcript of tasks added by voice. */
 val MIGRATION_3_4 = object : Migration(3, 4) {
     override fun migrate(db: SupportSQLiteDatabase) {

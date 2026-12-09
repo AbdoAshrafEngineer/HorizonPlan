@@ -46,6 +46,22 @@ object VoiceCapturePlanner {
         return s.coerceAtMost(24 * 60 - minutes) to hit
     }
 
+    /** Free minutes from [fromMinute] to midnight that no fixed time, prayer or planned work already uses. */
+    fun freeMinutes(busy: List<MinuteRange>, fromMinute: Int): Int {
+        var free = 0
+        var cursor = fromMinute.coerceIn(0, 24 * 60)
+        for (r in busy.filter { it.end > cursor }.sortedBy { it.start }) {
+            if (r.start > cursor) free += r.start - cursor
+            cursor = maxOf(cursor, r.end)
+            if (cursor >= 24 * 60) break
+        }
+        return free + (24 * 60 - cursor).coerceAtLeast(0)
+    }
+
+    /** No deadline said: today when it still fits, otherwise tomorrow. */
+    fun defaultDeadline(today: LocalDate, minutes: Int, freeToday: Int): LocalDate =
+        if (freeToday >= minutes) today else today.plusDays(1)
+
     /** A later deadline that leaves room for [lateMinutes] more work (about 2 focused hours per day). */
     fun suggestDeadline(deadline: LocalDate, lateMinutes: Int): LocalDate =
         deadline.plusDays(maxOf(1, ceil(lateMinutes / 120.0).toInt()).toLong())

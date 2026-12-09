@@ -62,6 +62,7 @@ import com.abdelrahmanashraf.horizonplan.R
 import com.abdelrahmanashraf.horizonplan.domain.insights.DayStats
 import com.abdelrahmanashraf.horizonplan.domain.insights.Insights
 import com.abdelrahmanashraf.horizonplan.domain.insights.InsightsPeriod
+import com.abdelrahmanashraf.horizonplan.domain.insights.PlanVsActual
 import com.abdelrahmanashraf.horizonplan.ui.common.SectionTitle
 import com.abdelrahmanashraf.horizonplan.ui.common.SegmentedChoice
 import com.abdelrahmanashraf.horizonplan.ui.common.categoryIcon
@@ -131,15 +132,21 @@ fun InsightsScreen(
             if (insights.isEmpty) {
                 item { EmptyInsights() }
             } else {
-                item { SummaryGrid(insights) }
-                item { DailyChartCard(insights) }
-                if (insights.byCategory.isNotEmpty()) item { CategoryCard(insights) }
-                insights.bestHour?.let { hour -> item { BestTimeCard(insights, hour) } }
+                // 1. The headline: planned vs what really happened.
+                item { HeadlineCard(insights) }
+                // 2. Per task and per category: planned vs real time.
+                if (insights.byTask.isNotEmpty()) item { TaskPaceCard(insights) }
+                if (insights.categoryPace.isNotEmpty()) item { CategoryPaceCard(insights) }
             }
+            // 3. Phone time against the work time.
             if (phone != null) {
-                item { SectionTitle(stringResource(R.string.phone_section_title)) }
-                item { PhoneSummary(phone) }
+                item { PhoneCard(phone, insights.actualMinutes) }
                 if (phone.apps.isNotEmpty()) item { PhoneAppsCard(phone) }
+            }
+            if (!insights.isEmpty) {
+                // 4. Best focus hours, then the day-by-day chart.
+                insights.bestHour?.let { hour -> item { BestTimeCard(insights, hour) } }
+                item { DailyChartCard(insights) }
             }
             val history = insights.days.filter { it.hasActivity || (phone?.stats?.minutesByDay?.get(it.date.toEpochDay()) ?: 0) > 0 }.asReversed()
             if (history.isNotEmpty()) {
@@ -150,60 +157,132 @@ fun InsightsScreen(
     }
 }
 
-// ---------------------------------------------------------------------------- summary
+// ---------------------------------------------------------------------------- headline
+/** "Planned 6h · Did 7h" with two small bars and one or two short sentences. */
 @Composable
-private fun SummaryGrid(i: Insights) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatTile(
-                label = stringResource(R.string.stat_focus_time),
-                value = durationText(i.doneMinutes),
-                note = i.trendPercent?.let { stringResource(if (it >= 0) R.string.stat_trend_up else R.string.stat_trend_down, kotlin.math.abs(it)) },
-                highlight = true,
-                modifier = Modifier.weight(1f),
-            )
-            StatTile(
-                label = stringResource(R.string.stat_completion),
-                value = i.completionPercent?.let { "$it%" } ?: "—",
-                note = stringResource(R.string.stat_missed, durationText(i.missedMinutes)),
-                modifier = Modifier.weight(1f),
-            )
+private fun HeadlineCard(i: Insights) {
+    val shape = MaterialTheme.shapes.large
+    val pace = i.pacePercent
+    val sentence = when {
+        pace == null -> null
+        pace >= 105 -> stringResource(R.string.pace_longer, pace - 100)
+        pace <= 95 -> stringResource(R.string.pace_faster, 100 - pace)
+        else -> stringResource(R.string.pace_on_plan)
+    }
+    val max = maxOf(i.plannedMinutes, i.actualMinutes, 1).toFloat()
+    Column(
+        Modifier.fillMaxWidth().background(Brush.linearGradient(BrandGradient), shape).padding(16.dp).semantics(mergeDescendants = true) {},
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            HeadlineNumber(stringResource(R.string.headline_planned), durationText(i.plannedMinutes), Modifier.weight(1f))
+            HeadlineNumber(stringResource(R.string.headline_did), durationText(i.actualMinutes), Modifier.weight(1f))
+            if (i.plannedMinutes > 0) {
+                Text(
+                    "${Math.round(100.0 * i.actualMinutes / i.plannedMinutes)}%",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Color.White,
+                )
+            }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatTile(
-                label = stringResource(R.string.stat_streak),
-                value = stringResource(R.string.stat_days, i.currentStreak),
-                note = stringResource(R.string.stat_best_streak, i.bestStreak),
-                modifier = Modifier.weight(1f),
-            )
-            StatTile(
-                label = stringResource(R.string.stat_daily_average),
-                value = durationText(i.dailyAverageMinutes),
-                note = stringResource(R.string.stat_active_days, i.activeDays, i.range.days),
-                modifier = Modifier.weight(1f),
-            )
+        SmallBar(i.plannedMinutes / max, Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.15f))
+        SmallBar(i.actualMinutes / max, Color.White, Color.White.copy(alpha = 0.15f))
+        sentence?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Color.White) }
+        if (i.missedMinutes > 0) {
+            Text(stringResource(R.string.headline_missed, durationText(i.missedMinutes)), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
+        }
+        if (i.currentStreak > 1) {
+            Text(stringResource(R.string.headline_streak, i.currentStreak), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
         }
     }
 }
 
 @Composable
-private fun StatTile(label: String, value: String, note: String?, modifier: Modifier = Modifier, highlight: Boolean = false) {
-    val shape = MaterialTheme.shapes.large
-    val content = if (highlight) Color.White else MaterialTheme.colorScheme.onSurface
-    val background = if (highlight) {
-        Modifier.background(Brush.linearGradient(BrandGradient), shape)
-    } else {
-        Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow, shape)
+private fun HeadlineNumber(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.8f))
+        Text(value, style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 1)
     }
-    Column(
-        modifier.then(background).padding(16.dp).semantics(mergeDescendants = true) {},
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = content.copy(alpha = 0.8f))
-        Text(value, style = MaterialTheme.typography.headlineSmall, color = content, maxLines = 1)
-        if (note != null) {
-            Text(note, style = MaterialTheme.typography.bodySmall, color = content.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/** A thin rounded bar filled to [fraction]. */
+@Composable
+private fun SmallBar(fraction: Float, color: Color, track: Color, modifier: Modifier = Modifier.fillMaxWidth()) {
+    LinearProgressIndicator(
+        progress = { fraction.coerceIn(0f, 1f) },
+        color = color,
+        trackColor = track,
+        strokeCap = StrokeCap.Round,
+        drawStopIndicator = {},
+        gapSize = 0.dp,
+        modifier = modifier.height(6.dp),
+    )
+}
+
+/** "+15m", "−10m" or "on plan" for one row. */
+@Composable
+private fun diffText(diff: Int): String = when {
+    diff > 0 -> stringResource(R.string.diff_over, durationText(diff))
+    diff < 0 -> stringResource(R.string.diff_under, durationText(-diff))
+    else -> stringResource(R.string.diff_on_plan)
+}
+
+/** One row: name, "1h of 45m planned", the gap, and planned/real bars. */
+@Composable
+private fun PaceRow(row: PlanVsActual, label: String, max: Float) {
+    val colors = LocalHorizonPalette.current.of(row.category)
+    val diffColor = when {
+        row.diff > 0 -> MaterialTheme.colorScheme.tertiary
+        row.diff < 0 -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(categoryIcon(row.category), contentDescription = null, tint = colors.accent, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(diffText(row.diff), style = MaterialTheme.typography.labelLarge, color = diffColor)
         }
+        Text(
+            stringResource(R.string.pace_row, durationText(row.actual), durationText(row.planned)),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        SmallBar(row.planned / max, colors.accent.copy(alpha = 0.35f), colors.container)
+        SmallBar(row.actual / max, colors.accent, colors.container)
+    }
+}
+
+@Composable
+private fun TaskPaceCard(i: Insights) {
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    val rows = if (showAll) i.byTask else i.byTask.take(5)
+    val max = i.byTask.maxOf { maxOf(it.planned, it.actual) }.coerceAtLeast(1).toFloat()
+    ChartCard(stringResource(R.string.pace_tasks_title)) {
+        Text(stringResource(R.string.pace_legend), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        rows.forEach { PaceRow(it, it.label, max) }
+        if (i.byTask.size > 5) {
+            androidx.compose.material3.TextButton(onClick = { showAll = !showAll }) {
+                Text(if (showAll) stringResource(R.string.phone_show_less) else stringResource(R.string.pace_show_all, i.byTask.size))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryPaceCard(i: Insights) {
+    val max = i.categoryPace.maxOf { maxOf(it.planned, it.actual) }.coerceAtLeast(1).toFloat()
+    // The one sentence worth reading: the kind of work furthest from its plan.
+    val off = i.categoryPace.filter { it.planned >= 30 }.maxByOrNull { kotlin.math.abs(it.percent - 100) }?.takeIf { kotlin.math.abs(it.percent - 100) >= 10 }
+    ChartCard(stringResource(R.string.chart_category_title)) {
+        off?.let { c ->
+            Text(
+                if (c.percent > 100) stringResource(R.string.pace_category_longer, categoryLabel(c.category), c.percent - 100)
+                else stringResource(R.string.pace_category_faster, categoryLabel(c.category), 100 - c.percent),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        i.categoryPace.forEach { PaceRow(it, categoryLabel(it.category), max) }
     }
 }
 
@@ -298,38 +377,6 @@ private fun Legend(brush: Brush, label: String) {
         Box(Modifier.size(10.dp).background(brush, RoundedCornerShape(3.dp)))
         Spacer(Modifier.width(6.dp))
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun CategoryCard(i: Insights) {
-    val palette = LocalHorizonPalette.current
-    val top = i.byCategory.first().second.toFloat()
-    ChartCard(stringResource(R.string.chart_category_title)) {
-        i.byCategory.forEach { (category, minutes) ->
-            val colors = palette.of(category)
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) {}) {
-                Box(Modifier.size(32.dp).background(colors.container, MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
-                    Icon(categoryIcon(category), contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Row {
-                        Text(categoryLabel(category), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        Text(durationText(minutes), style = MaterialTheme.typography.labelLarge)
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    LinearProgressIndicator(
-                        progress = { minutes / top },
-                        color = colors.accent,
-                        trackColor = colors.container,
-                        strokeCap = StrokeCap.Round,
-                        drawStopIndicator = {},
-                        modifier = Modifier.fillMaxWidth().height(6.dp),
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -441,38 +488,35 @@ private fun EmptyInsights() {
 }
 
 // ---------------------------------------------------------------------------- phone time
+/** Phone time in two sentences and two bars: phone vs real work time. */
 @Composable
-private fun PhoneSummary(phone: PhoneInsightsUi) {
+private fun PhoneCard(phone: PhoneInsightsUi, workMinutes: Int) {
     val s = phone.stats
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatTile(
-                label = stringResource(R.string.phone_total),
-                value = durationText(s.totalMinutes),
-                note = stringResource(R.string.phone_tracked_days, s.trackedDays),
-                modifier = Modifier.weight(1f),
-            )
-            StatTile(
-                label = stringResource(R.string.stat_daily_average),
-                value = durationText(s.dailyAverageMinutes),
-                note = if (s.goalMinutes > 0) stringResource(R.string.phone_within_goal, s.daysWithinGoal, s.trackedDays) else null,
-                modifier = Modifier.weight(1f),
-            )
+    val accent = MaterialTheme.colorScheme.tertiary
+    val max = maxOf(s.totalMinutes, workMinutes, 1).toFloat()
+    ChartCard(stringResource(R.string.phone_section_title)) {
+        Text(
+            if (workMinutes > 0) stringResource(R.string.phone_vs_work, durationText(s.totalMinutes), Math.round(100.0 * s.totalMinutes / workMinutes).toInt())
+            else stringResource(R.string.phone_only, durationText(s.totalMinutes)),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.phone_bar_phone), style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(56.dp))
+            SmallBar(s.totalMinutes / max, accent, accent.copy(alpha = 0.15f), Modifier.weight(1f))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.phone_bar_work), style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(56.dp))
+            SmallBar(workMinutes / max, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primary.copy(alpha = 0.15f), Modifier.weight(1f))
         }
         if (s.duringPlannedWork > 0) {
-            Text(
-                stringResource(R.string.phone_during_work, durationText(s.duringPlannedWork)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.tertiary,
-            )
+            Text(stringResource(R.string.phone_during_work, durationText(s.duringPlannedWork)), style = MaterialTheme.typography.bodySmall, color = accent)
         }
-        s.byHour.indices.maxByOrNull { s.byHour[it] }?.takeIf { s.byHour[it] > 0 }?.let { peak ->
-            Text(
-                stringResource(R.string.phone_peak_hour, clock(peak * 60)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(
+            stringResource(R.string.phone_avg_line, durationText(s.dailyAverageMinutes)) +
+                if (s.goalMinutes > 0) " · " + stringResource(R.string.phone_within_goal, s.daysWithinGoal, s.trackedDays) else "",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

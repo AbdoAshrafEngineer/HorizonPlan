@@ -525,7 +525,8 @@ class VoiceTaskParser(
 
     companion object {
         const val DEFAULT_MINUTES = 30
-        const val DEFAULT_DEADLINE_DAYS = 2L
+        /** No deadline said: today (the app moves it to tomorrow when today has no room left). */
+        const val DEFAULT_DEADLINE_DAYS = 0L
 
         /** Matching form: lower case, Western digits, no diacritics, unified alef/yaa/taa marbuta. */
         fun normalize(s: String): String {

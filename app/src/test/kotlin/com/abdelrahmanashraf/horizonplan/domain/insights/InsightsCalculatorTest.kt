@@ -143,4 +143,24 @@ class InsightsCalculatorTest {
         assertEquals(InsightsRange.MAX_DAYS, huge.days)
         assertEquals(1, InsightsRange.of(InsightsPeriod.DAY, today).days)
     }
+
+    @Test
+    fun `planned vs actual uses the real minutes`() {
+        val blocks = listOf(
+            block(0, 60, BlockStatus.DONE).copy(actualMinutes = 90, taskId = 1, title = "Report"),
+            block(1, 60, BlockStatus.DONE, start = 600).copy(actualMinutes = 60, taskId = 2, title = "Email", category = Category.ADMIN),
+            block(1, 30, BlockStatus.DONE, start = 700).copy(actualMinutes = 20, taskId = 1, title = "Report"),
+            block(2, 30, BlockStatus.MISSED),
+            // Finished early and cut short on the timeline: the plan is kept separately.
+            block(0, 20, BlockStatus.DONE, start = 800).copy(plannedMinutes = 45, actualMinutes = 20, taskId = 3, title = "Bug"),
+        )
+        val i = InsightsCalculator.compute(blocks, today, InsightsPeriod.WEEK)
+        assertEquals(60 + 60 + 30 + 30 + 45, i.plannedMinutes)
+        assertEquals(90 + 60 + 20 + 20, i.actualMinutes)
+        assertEquals(195, i.donePlannedMinutes)
+        assertEquals(97, i.pacePercent)
+        assertEquals(listOf("Bug", "Report", "Email"), i.byTask.map { it.label })   // biggest gaps first: -25, +20, 0
+        assertEquals(20, i.byTask[1].diff)
+        assertEquals(Category.CODE, i.categoryPace.first().category)
+    }
 }

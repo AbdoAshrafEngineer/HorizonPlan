@@ -30,9 +30,11 @@ class EarlyFinishTest {
         assertEquals(90, m.durationMinutes)
     }
 
-    @Test fun stillRunningEndsNow() {
+    @Test fun stillRunningKeepsItsStartAndEndsNow() {
         val m = EarlyFinish.moved(b(today, 14 * 60, 120), today, 15 * 60)!!
+        assertEquals(14 * 60, m.startMinute)
         assertEquals(15 * 60, m.endMinute)
+        assertEquals(120, m.plannedMinutes)
     }
 
     @Test fun finishedOnTimeOrLateStaysPut() {
@@ -45,5 +47,57 @@ class EarlyFinishTest {
         val m = EarlyFinish.moved(b(today, 10 * 60, 120), today, 30)!!
         assertEquals(0, m.startMinute)
         assertEquals(30, m.endMinute)
+    }
+}
+
+class DefaultDeadlineTest {
+    private val today = java.time.LocalDate.of(2026, 12, 9)
+    private fun r(a: Int, b: Int) = com.abdelrahmanashraf.horizonplan.domain.engine.MinuteRange(a, b)
+
+    @Test fun freeTimeSkipsBusyRangesAndThePast() {
+        val busy = listOf(r(9 * 60, 17 * 60), r(18 * 60, 19 * 60), r(23 * 60, 24 * 60))
+        // from 16:00: 17-18 (60) + 19-23 (240) = 300
+        assertEquals(300, com.abdelrahmanashraf.horizonplan.domain.voice.VoiceCapturePlanner.freeMinutes(busy, 16 * 60))
+        assertEquals(0, com.abdelrahmanashraf.horizonplan.domain.voice.VoiceCapturePlanner.freeMinutes(listOf(r(0, 24 * 60)), 600))
+        assertEquals(60, com.abdelrahmanashraf.horizonplan.domain.voice.VoiceCapturePlanner.freeMinutes(emptyList(), 23 * 60))
+    }
+
+    @Test fun todayWhenItFitsElseTomorrow() {
+        val p = com.abdelrahmanashraf.horizonplan.domain.voice.VoiceCapturePlanner
+        assertEquals(today, p.defaultDeadline(today, 120, 300))
+        assertEquals(today, p.defaultDeadline(today, 300, 300))
+        assertEquals(today.plusDays(1), p.defaultDeadline(today, 301, 300))
+    }
+}
+
+class ActualTimeTest {
+    private val today = 20_000L
+    private fun b(day: Long, start: Int, dur: Int, cat: com.abdelrahmanashraf.horizonplan.domain.model.Category = com.abdelrahmanashraf.horizonplan.domain.model.Category.CODE, actual: Int? = null) =
+        com.abdelrahmanashraf.horizonplan.domain.model.ScheduledBlock(epochDay = day, startMinute = start, durationMinutes = dur, type = com.abdelrahmanashraf.horizonplan.domain.model.BlockType.TASK, title = "t", category = cat, cognitiveLoad = 2, priority = 3, itemKey = "T1#0", actualMinutes = actual)
+
+    @Test fun fromPlannedStartToTheTap() {
+        assertEquals(75, ActualTime.of(b(today, 9 * 60, 60), today, 10 * 60 + 15))   // 15 min over
+        assertEquals(40, ActualTime.of(b(today, 9 * 60, 60), today, 9 * 60 + 40))    // early
+    }
+
+    @Test fun usesThePlanWhenThereIsNoClearStart() {
+        assertEquals(60, ActualTime.of(b(today, 18 * 60, 60), today, 9 * 60))        // not started yet
+        assertEquals(60, ActualTime.of(b(today - 1, 9 * 60, 60), today, 12 * 60))     // missed, done later
+        assertEquals(60, ActualTime.of(b(today + 1, 9 * 60, 60), today, 12 * 60))     // future day
+        assertEquals(60, ActualTime.of(b(today, 9 * 60, 60), today, 12 * 60))         // tapped 2 h after the end: forgot
+    }
+
+    @Test fun paceNeedsThreeSamplesPerCategory() {
+        val code = com.abdelrahmanashraf.horizonplan.domain.model.Category.CODE
+        val pace = ActualTime.paceByCategory(listOf(b(today, 0, 60, actual = 90), b(today, 0, 60, actual = 75), b(today, 0, 60, actual = 75), b(today, 0, 60, com.abdelrahmanashraf.horizonplan.domain.model.Category.ADMIN, actual = 120)))
+        assertEquals(133, Math.round(pace[code]!! * 100).toInt())
+        assertNull(pace[com.abdelrahmanashraf.horizonplan.domain.model.Category.ADMIN])
+    }
+
+    @Test fun suggestsLongerOnlyWhenSlower() {
+        assertEquals(40, ActualTime.longerSuggestion(30, 1.33))
+        assertNull(ActualTime.longerSuggestion(30, 1.05))
+        assertNull(ActualTime.longerSuggestion(30, 0.8))
+        assertNull(ActualTime.longerSuggestion(30, null))
     }
 }
