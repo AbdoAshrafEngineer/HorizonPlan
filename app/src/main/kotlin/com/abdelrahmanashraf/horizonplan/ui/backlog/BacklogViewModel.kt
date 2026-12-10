@@ -68,6 +68,8 @@ data class GoalDraft(
 sealed interface BacklogMessage {
     data object Replanned : BacklogMessage
     data class Failure(val detail: String) : BacklogMessage
+    /** A task or goal was deleted with its history; the snackbar offers Undo. */
+    data object Deleted : BacklogMessage
 }
 
 data class BacklogUiState(
@@ -190,9 +192,19 @@ class BacklogViewModel @Inject constructor(
         }
     }
 
+    /** Undo for the last delete (cleared when the snackbar goes away). */
+    private var lastUndo: com.abdelrahmanashraf.horizonplan.domain.repository.Undo? = null
+
     fun deleteTask(taskId: Long) {
         local.update { it.copy(taskDraft = null) }
-        mutateAndReplan { tasks.delete(taskId) }
+        mutateAndReplan(BacklogMessage.Deleted) { lastUndo = tasks.delete(taskId) }
+    }
+
+    /** Puts the deleted task or goal back, with its done and missed history, and re-plans. */
+    fun undoDelete() {
+        val undo = lastUndo ?: return
+        lastUndo = null
+        mutateAndReplan { undo() }
     }
 
     fun toggleCompleted(task: Task) = mutateAndReplan {
@@ -257,19 +269,19 @@ class BacklogViewModel @Inject constructor(
 
     fun deleteGoal(goalId: Long) {
         local.update { it.copy(goalDraft = null) }
-        mutateAndReplan { learning.delete(goalId) }
+        mutateAndReplan(BacklogMessage.Deleted) { lastUndo = learning.delete(goalId) }
     }
 
     fun messageShown() = local.update { it.copy(message = null) }
 
     /** Saves, then re-plans the week so Today/Week reflect the change immediately. */
-    private fun mutateAndReplan(block: suspend () -> Unit) {
+    private fun mutateAndReplan(done: BacklogMessage = BacklogMessage.Replanned, block: suspend () -> Unit) {
         viewModelScope.launch {
             local.update { it.copy(isBusy = true) }
             try {
                 block()
                 schedule.planWeek()
-                local.update { it.copy(message = BacklogMessage.Replanned) }
+                local.update { it.copy(message = done) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

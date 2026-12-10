@@ -60,10 +60,22 @@ class RoomTaskRepository @Inject constructor(
         }
     }
 
-    override suspend fun delete(taskId: Long) = withContext(io) {
+    override suspend fun delete(taskId: Long): com.abdelrahmanashraf.horizonplan.domain.repository.Undo = withContext(io) {
         db.withTransaction {
-            scheduleDao.deletePlannedForTask(taskId)
+            val task = taskDao.getById(taskId)
+            // Planned time is rebuilt by the next plan; done and missed time is history to put back on Undo.
+            val history = scheduleDao.getAllForTask(taskId).filter { it.status != com.abdelrahmanashraf.horizonplan.domain.model.BlockStatus.PLANNED }
+            scheduleDao.deleteAllForTask(taskId)
             taskDao.delete(taskId)
+            val undo: com.abdelrahmanashraf.horizonplan.domain.repository.Undo = {
+                withContext(io) {
+                    db.withTransaction {
+                        task?.let { taskDao.upsert(it) }
+                        if (history.isNotEmpty()) scheduleDao.insertAll(history)
+                    }
+                }
+            }
+            undo
         }
     }
 }
@@ -102,10 +114,26 @@ class RoomLearningRepository @Inject constructor(
         }
     }
 
-    override suspend fun delete(goalId: Long) = withContext(io) {
+    override suspend fun delete(goalId: Long): com.abdelrahmanashraf.horizonplan.domain.repository.Undo = withContext(io) {
         db.withTransaction {
-            scheduleDao.deletePlannedForGoal(goalId)
-            learningDao.deleteGoal(goalId)
+            val goal = learningDao.getGoals().firstOrNull { it.goal.id == goalId }
+            val modules = goal?.modules.orEmpty()
+            val history = scheduleDao.getAllForGoal(goalId, modules.map { it.id })
+                .filter { it.status != com.abdelrahmanashraf.horizonplan.domain.model.BlockStatus.PLANNED }
+            scheduleDao.deleteAllForGoal(goalId, modules.map { it.id })
+            learningDao.deleteGoal(goalId)  // lessons go with it (cascade)
+            val undo: com.abdelrahmanashraf.horizonplan.domain.repository.Undo = {
+                withContext(io) {
+                    db.withTransaction {
+                        goal?.let { g ->
+                            learningDao.upsertGoal(g.goal)
+                            g.modules.forEach { learningDao.upsertModule(it) }
+                        }
+                        if (history.isNotEmpty()) scheduleDao.insertAll(history)
+                    }
+                }
+            }
+            undo
         }
     }
 }

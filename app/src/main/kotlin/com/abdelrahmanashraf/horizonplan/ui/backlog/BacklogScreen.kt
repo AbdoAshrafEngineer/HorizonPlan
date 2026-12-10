@@ -72,13 +72,43 @@ fun BacklogRoute(viewModel: BacklogViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val snackbar = remember { SnackbarHostState() }
+    // Delete removes history too, so it is confirmed first (and can still be undone from the snackbar).
+    var confirmDelete by remember { androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null) }
+    confirmDelete?.let { doDelete ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmDelete = null },
+            title = { Text(stringResource(R.string.delete_history_title)) },
+            text = { Text(stringResource(R.string.delete_history_text)) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        confirmDelete = null
+                        doDelete()
+                    },
+                    modifier = Modifier.testTag("confirm_delete"),
+                ) { Text(stringResource(R.string.delete), color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     val resources = androidx.compose.ui.platform.LocalResources.current
     LaunchedEffect(state.message) {
         val message = state.message ?: return@LaunchedEffect
+        if (message == BacklogMessage.Deleted) {
+            viewModel.messageShown()
+            val result = snackbar.showSnackbar(
+                resources.getString(R.string.deleted_with_history),
+                actionLabel = resources.getString(R.string.voice_undo),
+                duration = androidx.compose.material3.SnackbarDuration.Long,
+            )
+            if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) viewModel.undoDelete()
+            return@LaunchedEffect
+        }
         snackbar.showSnackbar(
             when (message) {
                 BacklogMessage.Replanned -> resources.getString(R.string.replanned)
                 is BacklogMessage.Failure -> resources.getString(R.string.error_generic, message.detail)
+                BacklogMessage.Deleted -> ""
             },
         )
         viewModel.messageShown()
@@ -117,7 +147,7 @@ fun BacklogRoute(viewModel: BacklogViewModel = hiltViewModel()) {
             today = state.today,
             onChange = viewModel::updateTaskDraft,
             onSave = viewModel::saveTask,
-            onDelete = { viewModel.deleteTask(draft.id) },
+            onDelete = { confirmDelete = { viewModel.deleteTask(draft.id) } },
             onDismiss = viewModel::closeTaskEditor,
         )
     }
@@ -126,7 +156,7 @@ fun BacklogRoute(viewModel: BacklogViewModel = hiltViewModel()) {
             draft = draft,
             onChange = viewModel::updateGoalDraft,
             onSave = viewModel::saveGoal,
-            onDelete = { viewModel.deleteGoal(draft.id) },
+            onDelete = { confirmDelete = { viewModel.deleteGoal(draft.id) } },
             onDismiss = viewModel::closeGoalEditor,
         )
     }

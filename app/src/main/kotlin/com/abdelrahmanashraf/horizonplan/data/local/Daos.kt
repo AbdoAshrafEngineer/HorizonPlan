@@ -131,6 +131,18 @@ interface ScheduleDao {
     @Query("DELETE FROM scheduled_blocks WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<Long>)
 
+    @Query("SELECT * FROM scheduled_blocks WHERE taskId = :taskId")
+    suspend fun getAllForTask(taskId: Long): List<ScheduledBlockEntity>
+
+    @Query("DELETE FROM scheduled_blocks WHERE taskId = :taskId")
+    suspend fun deleteAllForTask(taskId: Long)
+
+    @Query("SELECT * FROM scheduled_blocks WHERE goalId = :goalId OR moduleId IN (:moduleIds)")
+    suspend fun getAllForGoal(goalId: Long, moduleIds: List<Long>): List<ScheduledBlockEntity>
+
+    @Query("DELETE FROM scheduled_blocks WHERE goalId = :goalId OR moduleId IN (:moduleIds)")
+    suspend fun deleteAllForGoal(goalId: Long, moduleIds: List<Long>)
+
     @Query("DELETE FROM scheduled_blocks WHERE taskId = :taskId AND status = 'PLANNED'")
     suspend fun deletePlannedForTask(taskId: Long)
 

@@ -307,6 +307,9 @@
     <string name="overdue_row">متأخرة %1$d أيام · %2$s</string>
     <string name="overdue_row_one">متأخرة يومًا واحدًا · %1$s</string>
     <string name="overdue_summary">%1$d مهام انتهت متأخرة، بوقت إضافي %2$s.</string>
+    <string name="delete_history_title">حذفه مع سجله؟</string>
+    <string name="delete_history_text">سيُحذف كل وقته، المنجز والفائت، من الإحصاءات والتقويم أيضًا.</string>
+    <string name="deleted_with_history">تم الحذف مع السجل.</string>
     <string name="headline_planned">المخطط</string>
     <string name="headline_did">المنجز</string>
     <string name="headline_missed">فاتك %1$s من العمل المخطط.</string>

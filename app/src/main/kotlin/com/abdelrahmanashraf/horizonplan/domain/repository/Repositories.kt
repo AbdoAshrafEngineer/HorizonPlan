@@ -17,14 +17,19 @@ import kotlinx.coroutines.flow.Flow
 interface TaskRepository {
     fun observeTasks(): Flow<List<Task>>
     suspend fun save(task: Task): Long
-    suspend fun delete(taskId: Long)
+    /** Deletes the task and all of its time, done and missed included (gone from Insights and the calendar). Returns Undo. */
+    suspend fun delete(taskId: Long): Undo
 }
+
+/** Puts back what a delete removed. */
+typealias Undo = suspend () -> Unit
 
 interface LearningRepository {
     fun observeGoals(): Flow<List<LearningGoal>>
     /** Saves the goal and replaces its module list (modules keep ids when present). */
     suspend fun save(goal: LearningGoal): Long
-    suspend fun delete(goalId: Long)
+    /** Deletes the goal, its lessons and all their sessions, done and missed included. Returns Undo. */
+    suspend fun delete(goalId: Long): Undo
 }
 
 interface AnchorRepository {

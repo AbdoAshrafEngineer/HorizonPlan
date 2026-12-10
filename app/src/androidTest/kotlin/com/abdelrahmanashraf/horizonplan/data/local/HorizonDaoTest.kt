@@ -81,4 +81,26 @@ class HorizonDaoTest {
         assertEquals("A", run.deferred.single().title)
         assertEquals(1, run.deferred.single().reason)
     }
+
+    @Test
+    fun deletingATaskRemovesItsHistoryAndUndoBringsItBack() = runTest {
+        val time = object : com.abdelrahmanashraf.horizonplan.domain.repository.TimeProvider {
+            override fun today() = java.time.LocalDate.of(2026, 12, 10)
+            override fun nowMinute() = 600
+            override fun millis() = 0L
+        }
+        val repo = com.abdelrahmanashraf.horizonplan.data.repository.RoomTaskRepository(db, db.taskDao(), db.scheduleDao(), time, kotlinx.coroutines.Dispatchers.IO)
+        val taskId = db.taskDao().upsert(
+            TaskEntity(title = "Old", durationMinutes = 90, remainingMinutes = 0, deadlineEpochDay = 20_000, priority = 3, cognitiveLoad = 2, category = Category.CODE, isCompleted = true, isPinned = false, pinnedStartMinute = null, pinnedEpochDay = null, createdAtMillis = 1),
+        )
+        db.scheduleDao().insertAll(
+            listOf(block(20_000, 540, BlockStatus.DONE, taskId = taskId), block(20_001, 540, BlockStatus.MISSED, taskId = taskId), block(20_002, 540, taskId = taskId), block(20_000, 600, BlockStatus.DONE, taskId = 99)),
+        )
+        val undo = repo.delete(taskId)
+        assertNull(db.taskDao().getById(taskId))
+        assertEquals(listOf(99L), db.scheduleDao().getRange(0, 30_000).map { it.taskId })   // other work stays
+        undo()
+        assertEquals("Old", db.taskDao().getById(taskId)?.title)
+        assertEquals(setOf(BlockStatus.DONE, BlockStatus.MISSED), db.scheduleDao().getAllForTask(taskId).map { it.status }.toSet())
+    }
 }

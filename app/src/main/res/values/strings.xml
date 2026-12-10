@@ -316,6 +316,9 @@
     <string name="overdue_row">%1$d days late · %2$s</string>
     <string name="overdue_row_one">1 day late · %1$s</string>
     <string name="overdue_summary">%1$d tasks finished late, with %2$s extra time.</string>
+    <string name="delete_history_title">Delete it and its history?</string>
+    <string name="delete_history_text">All its time, done and missed, is removed from Insights and the calendar too.</string>
+    <string name="deleted_with_history">Deleted, with its history.</string>
     <string name="headline_planned">Planned</string>
     <string name="headline_did">Did</string>
     <string name="headline_missed">%1$s of planned work was missed.</string>

@@ -164,7 +164,11 @@ class FakeTaskRepository : TaskRepository {
         tasks.update { list -> list.filterNot { it.id == id } + task.copy(id = id) }
         return id
     }
-    override suspend fun delete(taskId: Long) = tasks.update { list -> list.filterNot { it.id == taskId } }
+    override suspend fun delete(taskId: Long): com.abdelrahmanashraf.horizonplan.domain.repository.Undo {
+        val removed = tasks.value.filter { it.id == taskId }
+        tasks.update { list -> list.filterNot { it.id == taskId } }
+        return { tasks.update { it + removed } }
+    }
 }
 
 class FakeLearningRepository : LearningRepository {
@@ -176,7 +180,11 @@ class FakeLearningRepository : LearningRepository {
         goals.update { list -> list.filterNot { it.id == id } + goal.copy(id = id) }
         return id
     }
-    override suspend fun delete(goalId: Long) = goals.update { list -> list.filterNot { it.id == goalId } }
+    override suspend fun delete(goalId: Long): com.abdelrahmanashraf.horizonplan.domain.repository.Undo {
+        val removed = goals.value.filter { it.id == goalId }
+        goals.update { list -> list.filterNot { it.id == goalId } }
+        return { goals.update { it + removed } }
+    }
 }
 
 class FakeAnchorRepository(initial: List<Anchor> = emptyList()) : AnchorRepository {
