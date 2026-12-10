@@ -89,7 +89,7 @@ class TodayScreenTest {
         var said: Int? = null
         compose.setContent {
             HorizonTheme(dynamicColor = false) {
-                HowLongDialog(block = block, initialMinutes = 210, onDismiss = {}, onConfirm = { said = it })
+                com.abdelrahmanashraf.horizonplan.ui.today.HowLongDialog(block = block, initialMinutes = 210, onDismiss = {}, onConfirm = { said = it })
             }
         }
         compose.onNodeWithTag("how_long_done").performClick()
