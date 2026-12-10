@@ -78,6 +78,8 @@ import com.abdelrahmanashraf.horizonplan.ui.theme.LocalHorizonPalette
 @Composable
 fun InsightsRoute(viewModel: InsightsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // Every visit opens on Today; the other ranges are one tap away.
+    androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.selectPeriod(InsightsPeriod.DAY) }
     InsightsScreen(state, viewModel::selectPeriod, viewModel::selectCustom)
 }
 

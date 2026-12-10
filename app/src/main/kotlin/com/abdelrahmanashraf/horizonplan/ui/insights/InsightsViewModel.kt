@@ -46,7 +46,7 @@ class InsightsViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val today = time.today()
-    private val range = MutableStateFlow(InsightsRange.of(InsightsPeriod.WEEK, today))
+    private val range = MutableStateFlow(InsightsRange.of(InsightsPeriod.DAY, today))  // opens on Today
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val blocks = range.flatMapLatest { r ->
