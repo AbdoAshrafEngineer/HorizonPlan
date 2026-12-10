@@ -72,8 +72,8 @@ class RoomScheduleRepository @Inject constructor(
         reoptimizeLocked(day)
     }
 
-    override suspend fun completeBlock(blockId: Long) {
-        planningMutex.withLock { completeLocked(blockId) }
+    override suspend fun completeBlock(blockId: Long, actualMinutes: Int?) {
+        planningMutex.withLock { completeLocked(blockId, actualMinutes) }
     }
 
     override suspend fun paceByCategory(): Map<com.abdelrahmanashraf.horizonplan.domain.model.Category, Double> = withContext(io) {
@@ -81,7 +81,7 @@ class RoomScheduleRepository @Inject constructor(
         com.abdelrahmanashraf.horizonplan.domain.planning.ActualTime.paceByCategory(scheduleDao.getDoneWithActual(today - 30, today).map { it.toDomain() })
     }
 
-    private suspend fun completeLocked(blockId: Long) {
+    private suspend fun completeLocked(blockId: Long, givenActual: Int? = null) {
         // Finished before its planned end? It moves to when it was really done, freeing its slot (see EarlyFinish).
         var freedSlot = false
         withContext(io) {
@@ -92,10 +92,15 @@ class RoomScheduleRepository @Inject constructor(
                 val wasMissed = block.status == BlockStatus.MISSED
                 val todayDay = time.today().toEpochDay()
                 val now = time.nowMinute()
-                val actual = com.abdelrahmanashraf.horizonplan.domain.planning.ActualTime.of(block.toDomain(), todayDay, now)
-                val early = com.abdelrahmanashraf.horizonplan.domain.planning.EarlyFinish.moved(block.toDomain(), todayDay, now)
-                freedSlot = early != null
-                scheduleDao.update((early?.toEntity() ?: block.copy(status = BlockStatus.DONE)).copy(actualMinutes = actual))
+                val actual = givenActual?.coerceIn(1, 24 * 60)
+                    ?: com.abdelrahmanashraf.horizonplan.domain.planning.ActualTime.of(block.toDomain(), todayDay, now)
+                val early = if (givenActual != null) null else com.abdelrahmanashraf.horizonplan.domain.planning.EarlyFinish.moved(block.toDomain(), todayDay, now)
+                val doneBlock = early ?: com.abdelrahmanashraf.horizonplan.domain.planning.ActualTime.stretched(
+                    block.toDomain().copy(status = BlockStatus.DONE), actual, todayDay, now,
+                )
+                // Ran over today: later work it now covers is moved to the next free time.
+                freedSlot = early != null || (block.epochDay == todayDay && doneBlock.endMinute > block.startMinute + block.durationMinutes)
+                scheduleDao.update(doneBlock.toEntity().copy(actualMinutes = actual))
                 when (block.type) {
                     BlockType.TASK -> block.taskId?.let { taskId ->
                         val task = taskDao.getById(taskId) ?: return@let

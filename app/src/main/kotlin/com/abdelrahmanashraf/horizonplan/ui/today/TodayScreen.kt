@@ -94,6 +94,19 @@ fun TodayRoute(onOpenInsights: () -> Unit = {}, viewModel: TodayViewModel = hilt
         viewModel.refreshPhone()
         onPauseOrDispose { }
     }
+    // Late or missed work: ask how long it really took (prefilled) before marking it done.
+    var asking by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<ScheduledBlock?>(null) }
+    asking?.let { block ->
+        HowLongDialog(
+            block = block,
+            initialMinutes = com.abdelrahmanashraf.horizonplan.domain.planning.ActualTime.prefill(block, state.date.toEpochDay(), state.nowMinute),
+            onDismiss = { asking = null },
+            onConfirm = { minutes ->
+                asking = null
+                viewModel.complete(block.id, minutes)
+            },
+        )
+    }
     TodayScreen(
         state = state,
         actions = TodayActions(
@@ -102,7 +115,14 @@ fun TodayRoute(onOpenInsights: () -> Unit = {}, viewModel: TodayViewModel = hilt
             onQuickWindow = viewModel::openQuickWindow,
             onBlockClick = { viewModel.selectBlock(it.id) },
             onDismissBlock = { viewModel.selectBlock(null) },
-            onComplete = { viewModel.complete(it.id) },
+            onComplete = { block ->
+                if (com.abdelrahmanashraf.horizonplan.domain.planning.ActualTime.askOnDone(block, state.date.toEpochDay(), state.nowMinute)) {
+                    viewModel.selectBlock(null)
+                    asking = block
+                } else {
+                    viewModel.complete(block.id)
+                }
+            },
             onStartNow = viewModel::startNow,
             onTogglePin = viewModel::togglePin,
             onShift = viewModel::shift,
@@ -114,6 +134,48 @@ fun TodayRoute(onOpenInsights: () -> Unit = {}, viewModel: TodayViewModel = hilt
             onOpenInsights = onOpenInsights,
             onAllowUsageAccess = { com.abdelrahmanashraf.horizonplan.ui.common.openUsageAccessSettings(context) },
         ),
+    )
+}
+
+/** "How long did it take?": the real time for late or missed work, prefilled, with the plan shown for comparison. */
+@Composable
+internal fun HowLongDialog(block: ScheduledBlock, initialMinutes: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
+    var minutes by androidx.compose.runtime.saveable.rememberSaveable(block.id) {
+        androidx.compose.runtime.mutableIntStateOf(initialMinutes.coerceIn(5, 16 * 60))
+    }
+    val planned = block.plannedOrDuration
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.how_long_title)) },
+        text = {
+            androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(block.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                com.abdelrahmanashraf.horizonplan.ui.common.DurationStepper(
+                    label = stringResource(R.string.how_long_label),
+                    minutes = minutes,
+                    onChange = { minutes = it },
+                    modifier = Modifier.testTag("how_long_minutes"),
+                )
+                val diff = minutes - planned
+                Text(
+                    when {
+                        diff > 0 -> stringResource(R.string.how_long_over, durationText(planned), durationText(diff))
+                        diff < 0 -> stringResource(R.string.how_long_under, durationText(planned), durationText(-diff))
+                        else -> stringResource(R.string.how_long_same, durationText(planned))
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (diff > 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { onConfirm(minutes) }, modifier = Modifier.testTag("how_long_done")) {
+                Text(stringResource(R.string.block_mark_done))
+            }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+        },
     )
 }
 

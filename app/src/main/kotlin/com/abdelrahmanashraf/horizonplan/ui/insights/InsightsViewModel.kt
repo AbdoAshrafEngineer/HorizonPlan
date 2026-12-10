@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /** An app row with its display name resolved. */
@@ -41,6 +42,7 @@ class InsightsViewModel @Inject constructor(
     time: TimeProvider,
     phoneUsage: com.abdelrahmanashraf.horizonplan.domain.repository.PhoneUsageRepository,
     settings: com.abdelrahmanashraf.horizonplan.domain.repository.SettingsRepository,
+    tasks: com.abdelrahmanashraf.horizonplan.domain.repository.TaskRepository,
 ) : ViewModel() {
 
     private val today = time.today()
@@ -56,7 +58,10 @@ class InsightsViewModel @Inject constructor(
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val sessions = range.flatMapLatest { r -> phoneUsage.observeSessions(r.from, r.to) }
 
-    val uiState: StateFlow<InsightsUiState> = combine(blocks, range, sessions, settings.settings) { blockList, r, sessionList, s ->
+    /** Deadlines of finished tasks, to list the ones done late. */
+    private val deadlines = tasks.observeTasks().map { list -> list.filter { it.isCompleted }.associate { it.id to it.deadlineEpochDay } }
+
+    val uiState: StateFlow<InsightsUiState> = combine(blocks, range, sessions, settings.settings, deadlines) { blockList, r, sessionList, s, due ->
         val phone = if (s.phone.enabled && phoneUsage.hasAccess()) {
             val stats = com.abdelrahmanashraf.horizonplan.domain.phone.PhoneUsageCalculator
                 .period(sessionList, blockList, r.from, r.to, s.phone.dailyGoalMinutes)
@@ -64,7 +69,7 @@ class InsightsViewModel @Inject constructor(
         } else {
             null
         }
-        InsightsUiState(r, InsightsCalculator.compute(blockList, r, today), phone, today)
+        InsightsUiState(r, InsightsCalculator.compute(blockList, r, today, due), phone, today)
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InsightsUiState())

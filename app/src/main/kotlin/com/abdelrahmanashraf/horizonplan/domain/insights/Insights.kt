@@ -47,6 +47,11 @@ data class PlanVsActual(val label: String, val category: Category, val planned: 
     val percent: Int get() = if (planned == 0) 100 else Math.round(100.0 * actual / planned).toInt()
 }
 
+/** A task finished after its deadline: how late, and planned vs real time. */
+data class OverdueTask(val title: String, val category: Category, val daysLate: Int, val planned: Int, val actual: Int) {
+    val extra: Int get() = (actual - planned).coerceAtLeast(0)
+}
+
 data class Insights(
     val range: InsightsRange,
     val days: List<DayStats>,          // oldest -> newest, one entry per day of the period
@@ -74,6 +79,8 @@ data class Insights(
     val byTask: List<PlanVsActual> = emptyList(),
     /** Done work per category, most time first. */
     val categoryPace: List<PlanVsActual> = emptyList(),
+    /** Finished tasks whose last work came after their deadline, latest first. */
+    val overdue: List<OverdueTask> = emptyList(),
 ) {
     /** Real time of done work vs its plan, in percent (120 = took 20% longer); null when nothing is done. */
     val pacePercent: Int? get() = if (donePlannedMinutes == 0) null else Math.round(100.0 * actualMinutes / donePlannedMinutes).toInt()
@@ -96,7 +103,7 @@ object InsightsCalculator {
      * Statistics for [range]. The streak always counts back from [today]; the trend compares with
      * the same number of days just before the range.
      */
-    fun compute(blocks: List<ScheduledBlock>, range: InsightsRange, today: LocalDate): Insights {
+    fun compute(blocks: List<ScheduledBlock>, range: InsightsRange, today: LocalDate, deadlines: Map<Long, Long> = emptyMap()): Insights {
         val work = blocks.filter { it.type != BlockType.BREAK }
         val byDay = work.groupBy { it.epochDay }
         val start = range.from
@@ -155,6 +162,12 @@ object InsightsCalculator {
             categoryPace = doneBlocks.groupBy { it.category }
                 .map { (c, l) -> PlanVsActual(c.name, c, l.sumOf { it.plannedOrDuration }, l.sumOf { actualOf(it) }) }
                 .sortedWith(compareByDescending<PlanVsActual> { it.actual }.thenBy { it.category.ordinal }),
+            overdue = doneBlocks.filter { it.taskId != null && it.taskId in deadlines }.groupBy { it.taskId!! }
+                .mapNotNull { (id, l) ->
+                    val late = (l.maxOf { it.epochDay } - deadlines.getValue(id)).toInt()
+                    if (late <= 0) null else OverdueTask(l.maxBy { it.epochDay }.title, l.first().category, late, l.sumOf { it.plannedOrDuration }, l.sumOf { actualOf(it) })
+                }
+                .sortedWith(compareByDescending<OverdueTask> { it.daysLate }.thenByDescending { it.actual }),
         )
     }
 

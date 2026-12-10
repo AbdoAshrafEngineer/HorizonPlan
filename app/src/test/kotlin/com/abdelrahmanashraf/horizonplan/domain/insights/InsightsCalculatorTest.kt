@@ -163,4 +163,18 @@ class InsightsCalculatorTest {
         assertEquals(20, i.byTask[1].diff)
         assertEquals(Category.CODE, i.categoryPace.first().category)
     }
+
+    @Test
+    fun `tasks finished after their deadline are listed with the extra time`() {
+        val blocks = listOf(
+            block(0, 60, BlockStatus.DONE).copy(actualMinutes = 150, taskId = 7, title = "Thesis"),
+            block(1, 60, BlockStatus.DONE, start = 600).copy(actualMinutes = 60, taskId = 8, title = "On time"),
+        )
+        val deadlines = mapOf(7L to today.toEpochDay() - 3, 8L to today.toEpochDay())
+        val i = InsightsCalculator.compute(blocks, InsightsRange.of(InsightsPeriod.WEEK, today), today, deadlines)
+        assertEquals(1, i.overdue.size)
+        assertEquals("Thesis", i.overdue[0].title)
+        assertEquals(3, i.overdue[0].daysLate)
+        assertEquals(90, i.overdue[0].extra)
+    }
 }

@@ -78,7 +78,8 @@ interface ScheduleRepository {
     suspend fun planWeek(): PlanDiagnostics
     /** Warm-start re-optimisation of one day (today: from now onward). */
     suspend fun reoptimizeDay(day: LocalDate): PlanDiagnostics
-    suspend fun completeBlock(blockId: Long)
+    /** Marks work done. [actualMinutes] is what the user said it took; null works it out from the time of the tap. */
+    suspend fun completeBlock(blockId: Long, actualMinutes: Int? = null)
     /** Real time / planned time per category over the last 30 days (only categories with enough done work). */
     suspend fun paceByCategory(): Map<com.abdelrahmanashraf.horizonplan.domain.model.Category, Double> = emptyMap()
     suspend fun setPinned(blockId: Long, pinned: Boolean)

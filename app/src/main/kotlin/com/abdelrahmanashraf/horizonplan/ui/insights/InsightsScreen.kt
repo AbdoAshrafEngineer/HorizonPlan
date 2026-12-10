@@ -137,6 +137,7 @@ fun InsightsScreen(
                 // 2. Per task and per category: planned vs real time.
                 if (insights.byTask.isNotEmpty()) item { TaskPaceCard(insights) }
                 if (insights.categoryPace.isNotEmpty()) item { CategoryPaceCard(insights) }
+                if (insights.overdue.isNotEmpty()) item { OverdueCard(insights) }
             }
             // 3. Phone time against the work time.
             if (phone != null) {
@@ -264,6 +265,36 @@ private fun TaskPaceCard(i: Insights) {
         if (i.byTask.size > 5) {
             androidx.compose.material3.TextButton(onClick = { showAll = !showAll }) {
                 Text(if (showAll) stringResource(R.string.phone_show_less) else stringResource(R.string.pace_show_all, i.byTask.size))
+            }
+        }
+    }
+}
+
+/** Tasks finished after their deadline: how late, and the extra time they took. */
+@Composable
+private fun OverdueCard(i: Insights) {
+    val accent = MaterialTheme.colorScheme.tertiary
+    val maxDays = i.overdue.maxOf { it.daysLate }.toFloat()
+    ChartCard(stringResource(R.string.overdue_title)) {
+        Text(
+            stringResource(R.string.overdue_summary, i.overdue.size, durationText(i.overdue.sumOf { it.extra })),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        i.overdue.take(8).forEach { t ->
+            Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(categoryIcon(t.category), contentDescription = null, tint = LocalHorizonPalette.current.of(t.category).accent, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(t.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (t.extra > 0) Text(diffText(t.extra), style = MaterialTheme.typography.labelLarge, color = accent)
+                }
+                val real = stringResource(R.string.pace_row, durationText(t.actual), durationText(t.planned))
+                Text(
+                    if (t.daysLate == 1) stringResource(R.string.overdue_row_one, real) else stringResource(R.string.overdue_row, t.daysLate, real),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                SmallBar(t.daysLate / maxDays, accent, accent.copy(alpha = 0.15f))
             }
         }
     }

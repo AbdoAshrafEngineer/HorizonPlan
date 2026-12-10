@@ -100,4 +100,26 @@ class ActualTimeTest {
         assertNull(ActualTime.longerSuggestion(30, 0.8))
         assertNull(ActualTime.longerSuggestion(30, null))
     }
+
+    @Test fun asksOnlyForLateOrMissedWork() {
+        assertEquals(false, ActualTime.askOnDone(b(today, 9 * 60, 60), today, 10 * 60 + 10))   // 10 min after the end: no
+        assertEquals(true, ActualTime.askOnDone(b(today, 9 * 60, 60), today, 12 * 60 + 30))    // 2.5 h after the end
+        assertEquals(true, ActualTime.askOnDone(b(today - 1, 9 * 60, 60), today, 8 * 60))      // from yesterday
+        assertEquals(false, ActualTime.askOnDone(b(today + 1, 9 * 60, 60), today, 8 * 60))     // future: early finish
+        assertEquals(210, ActualTime.prefill(b(today, 9 * 60, 60), today, 12 * 60 + 30))       // 9:00 -> 12:30
+        assertEquals(60, ActualTime.prefill(b(today - 1, 9 * 60, 60), today, 12 * 60))
+    }
+
+    @Test fun stretchesToTheRealTime() {
+        val s = ActualTime.stretched(b(today, 9 * 60, 60), 210, today, 12 * 60 + 30)
+        assertEquals(9 * 60, s.startMinute)
+        assertEquals(12 * 60 + 30, s.endMinute)
+        assertEquals(60, s.plannedMinutes)
+        // Said more than the time since the start: it began earlier, never ends after now.
+        val e = ActualTime.stretched(b(today, 9 * 60, 60), 240, today, 12 * 60 + 30)
+        assertEquals(12 * 60 + 30, e.endMinute)
+        // A missed block from yesterday grows within its own day.
+        val y = ActualTime.stretched(b(today - 1, 23 * 60, 30), 120, today, 9 * 60)
+        assertEquals(24 * 60, y.endMinute)
+    }
 }

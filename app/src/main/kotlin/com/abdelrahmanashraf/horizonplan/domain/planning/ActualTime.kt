@@ -20,6 +20,31 @@ object ActualTime {
         return (nowMinute - block.startMinute).coerceAtLeast(1)
     }
 
+    /** Done tapped more than this after the planned end: ask how long it really took. */
+    const val ASK_AFTER_MINUTES = 15
+
+    /** Late (well past its end) or missed work: the user is asked for the real time instead of guessing. */
+    fun askOnDone(block: ScheduledBlock, todayEpochDay: Long, nowMinute: Int): Boolean =
+        block.status == com.abdelrahmanashraf.horizonplan.domain.model.BlockStatus.MISSED ||
+            block.epochDay < todayEpochDay ||
+            (block.epochDay == todayEpochDay && nowMinute > block.endMinute + ASK_AFTER_MINUTES)
+
+    /** What the "how long did it take?" sheet starts with: planned start to now for today, else the plan. */
+    fun prefill(block: ScheduledBlock, todayEpochDay: Long, nowMinute: Int): Int =
+        if (block.epochDay == todayEpochDay && nowMinute > block.startMinute) nowMinute - block.startMinute else block.plannedOrDuration
+
+    /**
+     * The done block drawn at its real length: same start (moved earlier if it would end after now today),
+     * kept inside its day. The plan is remembered in plannedMinutes.
+     */
+    fun stretched(block: ScheduledBlock, actual: Int, todayEpochDay: Long, nowMinute: Int): ScheduledBlock {
+        if (actual == block.durationMinutes) return block
+        var start = block.startMinute
+        if (block.epochDay == todayEpochDay && start + actual > nowMinute) start = (nowMinute - actual).coerceAtLeast(0)
+        val duration = actual.coerceAtMost(24 * 60 - start).coerceAtLeast(1)
+        return block.copy(startMinute = start, durationMinutes = duration, plannedMinutes = block.plannedOrDuration)
+    }
+
     const val MIN_SAMPLES = 3
 
     /** actual / planned per category, from done work that has both. Needs [MIN_SAMPLES] blocks; kept within 0.5..2. */

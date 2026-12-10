@@ -149,9 +149,9 @@ class TodayViewModel @Inject constructor(
 
     fun selectBlock(blockId: Long?) = local.update { it.copy(selectedBlockId = blockId) }
 
-    fun complete(blockId: Long) {
+    fun complete(blockId: Long, actualMinutes: Int? = null) {
         selectBlock(null)
-        runBusy { schedule.completeBlock(blockId) }
+        runBusy { schedule.completeBlock(blockId, actualMinutes) }
     }
 
     fun togglePin(block: ScheduledBlock) {
