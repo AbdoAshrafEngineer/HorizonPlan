@@ -20,6 +20,8 @@ import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import com.abdelrahmanashraf.horizonplan.domain.model.BlockStatus
+import com.abdelrahmanashraf.horizonplan.domain.model.BlockType
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -56,8 +58,11 @@ data class TodayPhone(
 )
 
 data class TodayUiState(
+    /** The day on screen (today unless another day was picked). */
     val date: LocalDate,
     val nowMinute: Int,
+    /** The real today. */
+    val today: LocalDate = date,
     val blocks: List<ScheduledBlock> = emptyList(),
     val anchors: List<TimelineAnchor> = emptyList(),
     val energy: List<Int> = EnergyProfile.MORNING_LARK.hourly,
@@ -66,7 +71,22 @@ data class TodayUiState(
     val quick: QuickWindowState? = null,
     val message: TodayMessage? = null,
     val phone: TodayPhone? = null,
-)
+) {
+    val isToday: Boolean get() = date == today
+    val isPast: Boolean get() = date < today
+    /**
+     * Planned minutes as Insights counts them (done + missed work, so both screens agree);
+     * a day ahead shows what is planned on it.
+     */
+    val plannedMinutes: Int get() = blocks.filter { it.type != BlockType.BREAK }.sumOf {
+        when {
+            it.status != BlockStatus.PLANNED -> it.plannedOrDuration
+            date > today -> it.durationMinutes
+            else -> 0
+        }
+    }
+    val didMinutes: Int get() = blocks.filter { it.type != BlockType.BREAK && it.status == BlockStatus.DONE }.sumOf { it.actualMinutes ?: it.durationMinutes }
+}
 
 private data class LocalState(
     val isBusy: Boolean = false,
@@ -82,7 +102,12 @@ class TodayViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val time: TimeProvider,
     private val phoneUsage: com.abdelrahmanashraf.horizonplan.domain.repository.PhoneUsageRepository,
+    tasks: com.abdelrahmanashraf.horizonplan.domain.repository.TaskRepository,
 ) : ViewModel() {
+
+    /** Tasks to pick from when adding work done on a day (open ones first). */
+    val taskChoices: StateFlow<List<com.abdelrahmanashraf.horizonplan.domain.model.Task>> =
+        tasks.observeTasks().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val local = MutableStateFlow(LocalState())
 
@@ -94,7 +119,11 @@ class TodayViewModel @Inject constructor(
         }
     }.distinctUntilChanged()
 
-    private val dayBlocks = clock.map { it.first }.distinctUntilChanged().flatMapLatest { schedule.observeDay(it) }
+    /** Picked day; null follows today. */
+    private val picked = MutableStateFlow<LocalDate?>(null)
+    private val viewDate = combine(clock.map { it.first }.distinctUntilChanged(), picked) { today, p -> p ?: today }.distinctUntilChanged()
+
+    private val dayBlocks = viewDate.flatMapLatest { schedule.observeDay(it) }
 
     private val phoneSessions = clock.map { it.first }.distinctUntilChanged().flatMapLatest { day ->
         phoneUsage.observeSessions(day.minusDays(com.abdelrahmanashraf.horizonplan.domain.phone.PhoneUsageCalculator.RECLAIM_LOOKBACK_DAYS.toLong()), day)
@@ -102,15 +131,18 @@ class TodayViewModel @Inject constructor(
 
     private val settingsWithPhone = combine(settingsRepository.settings, phoneSessions) { s, p -> s to p }
 
+    private val clockAndDay = combine(clock, viewDate) { (today, now), day -> Triple(today, now, day) }
+
     val uiState: StateFlow<TodayUiState> = combine(
-        clock,
+        clockAndDay,
         dayBlocks,
         anchors.observePlanningAnchors(),
         settingsWithPhone,
         local,
-    ) { (date, now), blocks, anchorList, (userSettings, sessions), l ->
+    ) { (today, now, date), blocks, anchorList, (userSettings, sessions), l ->
         TodayUiState(
             date = date,
+            today = today,
             nowMinute = now,
             blocks = blocks,
             anchors = AnchorExpander.spansOn(anchorList + PrayerAnchors.forRange(userSettings.prayer, date.minusDays(1), 2), date).map {
@@ -121,7 +153,7 @@ class TodayViewModel @Inject constructor(
             selectedBlock = blocks.firstOrNull { it.id == l.selectedBlockId },
             quick = l.quick,
             message = l.message,
-            phone = phoneState(userSettings.phone, sessions, date, now, blocks),
+            phone = if (date == today) phoneState(userSettings.phone, sessions, date, now, blocks) else null,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -145,6 +177,32 @@ class TodayViewModel @Inject constructor(
         selectBlock(null)
         val start = ((time.nowMinute() + 4) / 5) * 5
         runBusy { schedule.shiftBlock(block.id, start) }
+    }
+
+    /** Shows another day (any past day, or one of the planned days ahead). */
+    fun showDay(date: LocalDate) {
+        selectBlock(null)
+        picked.value = date.takeIf { it != time.today() }
+    }
+
+    fun undoDone(blockId: Long) {
+        selectBlock(null)
+        runBusy { schedule.undoDone(blockId) }
+    }
+
+    fun deleteBlock(blockId: Long) {
+        selectBlock(null)
+        runBusy { schedule.deleteBlock(blockId) }
+    }
+
+    fun editDone(blockId: Long, startMinute: Int, actualMinutes: Int) {
+        selectBlock(null)
+        runBusy { schedule.editDone(blockId, startMinute, actualMinutes) }
+    }
+
+    fun logWork(startMinute: Int, minutes: Int, taskId: Long?, title: String, category: com.abdelrahmanashraf.horizonplan.domain.model.Category) {
+        val day = uiState.value.date
+        runBusy { schedule.logWork(day, startMinute, minutes, taskId, title, category) }
     }
 
     fun selectBlock(blockId: Long?) = local.update { it.copy(selectedBlockId = blockId) }

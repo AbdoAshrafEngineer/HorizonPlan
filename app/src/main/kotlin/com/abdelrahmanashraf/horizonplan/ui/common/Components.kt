@@ -170,9 +170,16 @@ fun DatePickerSheet(
     initial: LocalDate,
     onDismiss: () -> Unit,
     onConfirm: (LocalDate) -> Unit,
+    /** Last day that can be picked (null: any). */
+    latest: LocalDate? = null,
 ) {
     val state = rememberDatePickerState(
         initialSelectedDateMillis = initial.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
+        selectableDates = object : androidx.compose.material3.SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                latest == null || Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate() <= latest
+            override fun isSelectableYear(year: Int): Boolean = latest == null || year <= latest.year
+        },
     )
     DatePickerDialog(
         onDismissRequest = onDismiss,

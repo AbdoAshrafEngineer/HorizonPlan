@@ -92,6 +92,8 @@ fun DayTimeline(
     modifier: Modifier = Modifier,
     /** Phone-use ranges (minute of day) drawn as a thin lane at the end edge. */
     phoneLane: List<Pair<Int, Int>> = emptyList(),
+    /** Another day: no "now" line, no dimming; opens at its first block. */
+    showNow: Boolean = true,
 ) {
     val scroll = rememberScrollState()
     val density = LocalDensity.current
@@ -100,14 +102,15 @@ fun DayTimeline(
     val scope = rememberCoroutineScope()
     var viewportPx by remember { mutableIntStateOf(0) }
     // Where "now" should sit when we jump to it: about a quarter from the top, so the next hours are visible.
-    fun nowTarget() = (topPx + nowMinute * minutePx - viewportPx / 4f).toInt().coerceAtLeast(0)
+    val anchorMinute = if (showNow) nowMinute else (blocks.minOfOrNull { it.startMinute }?.minus(30) ?: 8 * 60)
+    fun nowTarget() = (topPx + anchorMinute * minutePx - viewportPx / 4f).toInt().coerceAtLeast(0)
     LaunchedEffect(viewportPx > 0) {
         if (viewportPx > 0) scroll.scrollTo(nowTarget())
     }
     val nowVisible by remember(nowMinute, viewportPx) {
         derivedStateOf {
             val y = topPx + nowMinute * minutePx
-            viewportPx == 0 || (y >= scroll.value && y <= scroll.value + viewportPx)
+            !showNow || viewportPx == 0 || (y >= scroll.value && y <= scroll.value + viewportPx)
         }
     }
     val palette = LocalHorizonPalette.current
@@ -129,7 +132,7 @@ fun DayTimeline(
                 Modifier
                     .padding(start = HourLabelWidth)
                     .fillMaxWidth()
-                    .height(MinuteHeight * nowMinute.coerceIn(0, MINUTES_IN_DAY))
+                    .height(MinuteHeight * (if (showNow) nowMinute.coerceIn(0, MINUTES_IN_DAY) else 0))
                     .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.035f)),
             )
 
@@ -245,6 +248,7 @@ fun DayTimeline(
             }
 
             // Now: time chip in the label column + a dot and line across the day.
+            if (showNow) {
             val nowLabel = stringResource(R.string.now_label)
             val nowY = (nowMinute.coerceIn(0, MINUTES_IN_DAY) * minutePx).toInt()
             val chipHalf = with(density) { 8.dp.roundToPx() }
@@ -271,6 +275,7 @@ fun DayTimeline(
                     .background(nowColor)
                     .semantics { contentDescription = nowLabel },
             )
+            }
         }
 
         // Back to now, when it has scrolled out of view.

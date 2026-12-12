@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -99,7 +100,7 @@ fun TodayRoute(onOpenInsights: () -> Unit = {}, viewModel: TodayViewModel = hilt
     asking?.let { block ->
         HowLongDialog(
             block = block,
-            initialMinutes = com.abdelrahmanashraf.horizonplan.domain.planning.ActualTime.prefill(block, state.date.toEpochDay(), state.nowMinute),
+            initialMinutes = com.abdelrahmanashraf.horizonplan.domain.planning.ActualTime.prefill(block, state.today.toEpochDay(), state.nowMinute),
             onDismiss = { asking = null },
             onConfirm = { minutes ->
                 asking = null
@@ -107,16 +108,49 @@ fun TodayRoute(onOpenInsights: () -> Unit = {}, viewModel: TodayViewModel = hilt
             },
         )
     }
+    // Fix done work, or add work done that was never planned.
+    var editing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<ScheduledBlock?>(null) }
+    editing?.let { block ->
+        EditDoneDialog(block, onDismiss = { editing = null }, onSave = { start, minutes ->
+            editing = null
+            viewModel.editDone(block.id, start, minutes)
+        })
+    }
+    var logging by rememberSaveable { mutableStateOf(false) }
+    if (logging) {
+        val tasks by viewModel.taskChoices.collectAsStateWithLifecycle()
+        LogWorkDialog(
+            tasks = tasks,
+            initialStart = if (state.isToday) ((state.nowMinute - 60).coerceAtLeast(0) / 5) * 5 else 9 * 60,
+            onDismiss = { logging = false },
+            onSave = { start, minutes, taskId, title, category ->
+                logging = false
+                viewModel.logWork(start, minutes, taskId, title, category)
+            },
+        )
+    }
     TodayScreen(
         state = state,
         actions = TodayActions(
+            onPickDay = viewModel::showDay,
+            onUndoDone = { viewModel.undoDone(it.id) },
+            onDeleteBlock = { viewModel.deleteBlock(it.id) },
+            onEditDone = { block ->
+                viewModel.selectBlock(null)
+                editing = block
+            },
+            onLogWork = { logging = true },
+            onOpenDayInsights = { day ->
+                com.abdelrahmanashraf.horizonplan.ui.insights.InsightsDayRequest.day = day
+                onOpenInsights()
+            },
             onReoptimize = viewModel::reoptimize,
             onPlanWeek = viewModel::planWeek,
             onQuickWindow = viewModel::openQuickWindow,
             onBlockClick = { viewModel.selectBlock(it.id) },
             onDismissBlock = { viewModel.selectBlock(null) },
             onComplete = { block ->
-                if (com.abdelrahmanashraf.horizonplan.domain.planning.ActualTime.askOnDone(block, state.date.toEpochDay(), state.nowMinute)) {
+                if (com.abdelrahmanashraf.horizonplan.domain.planning.ActualTime.askOnDone(block, state.today.toEpochDay(), state.nowMinute)) {
                     viewModel.selectBlock(null)
                     asking = block
                 } else {
@@ -197,6 +231,12 @@ data class TodayActions(
     val onMessageShown: () -> Unit = {},
     val onOpenInsights: () -> Unit = {},
     val onAllowUsageAccess: () -> Unit = {},
+    val onPickDay: (java.time.LocalDate) -> Unit = {},
+    val onUndoDone: (ScheduledBlock) -> Unit = {},
+    val onDeleteBlock: (ScheduledBlock) -> Unit = {},
+    val onEditDone: (ScheduledBlock) -> Unit = {},
+    val onLogWork: () -> Unit = {},
+    val onOpenDayInsights: (java.time.LocalDate) -> Unit = {},
 )
 
 /** Derived, read-only view of today used by the header card. */
@@ -242,20 +282,54 @@ fun TodayScreen(
     }
     val hasWork = state.blocks.any { it.type != BlockType.BREAK }
     val focus = focusOf(state)
+    var pickDay by rememberSaveable { mutableStateOf(false) }
+    if (pickDay) {
+        com.abdelrahmanashraf.horizonplan.ui.common.DatePickerSheet(
+            initial = state.date,
+            latest = state.today.plusDays(com.abdelrahmanashraf.horizonplan.domain.planning.HORIZON_DAYS - 1L),
+            onDismiss = { pickDay = false },
+            onConfirm = {
+                pickDay = false
+                actions.onPickDay(it)
+            },
+        )
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
+                // Tap the date to open any day: past days to review and fix, the planned days ahead to adjust.
                 title = {
-                    Column {
-                        Text(stringResource(R.string.today_title))
-                        Text(
-                            formatDate(state.date, currentLocale(), "EEEE d MMMM"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    Column(
+                        Modifier
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable(onClickLabel = stringResource(R.string.pick_day)) { pickDay = true }
+                            .padding(end = 8.dp)
+                            .testTag("pick_day"),
+                    ) {
+                        Text(if (state.isToday) stringResource(R.string.today_title) else formatDate(state.date, currentLocale(), "EEEE"))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                formatDate(state.date, currentLocale(), if (state.isToday) "EEEE d MMMM" else "d MMMM yyyy"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Icon(
+                                Icons.Outlined.ArrowDropDown,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    if (!state.isToday) {
+                        TextButton(onClick = { actions.onPickDay(state.today) }, modifier = Modifier.testTag("back_to_today")) {
+                            Text(stringResource(R.string.back_to_today))
+                        }
                     }
                 },
             )
@@ -263,7 +337,7 @@ fun TodayScreen(
         floatingActionButton = {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 voiceButton()
-                if (hasWork) {
+                if (hasWork && state.isToday) {
                     SmallFloatingActionButton(onClick = actions.onQuickWindow, modifier = Modifier.testTag("quick_window")) {
                         Icon(Icons.Outlined.Bolt, contentDescription = stringResource(R.string.quick_window_cd))
                     }
@@ -279,10 +353,27 @@ fun TodayScreen(
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             if (state.isBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (!hasWork) {
+            if (hasWork || !state.isToday) {
+                DaySummaryBar(
+                    planned = state.plannedMinutes,
+                    did = state.didMinutes,
+                    canLog = !state.date.isAfter(state.today),
+                    onOpenInsights = { actions.onOpenDayInsights(state.date) },
+                    onLogWork = actions.onLogWork,
+                )
+            }
+            if (!hasWork && state.isToday) {
                 EmptyToday(isBusy = state.isBusy, onPlanWeek = actions.onPlanWeek)
+            } else if (!hasWork) {
+                Text(
+                    stringResource(if (state.isPast) R.string.day_empty_past else R.string.day_empty_future),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(32.dp).fillMaxWidth(),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
             } else {
-                FocusCard(
+                if (state.isToday) FocusCard(
                     focus = focus,
                     energyNow = state.energy.getOrElse(state.nowMinute / 60) { 5 },
                     onComplete = actions.onComplete,
@@ -291,20 +382,25 @@ fun TodayScreen(
                     onQuickWindow = actions.onQuickWindow,
                 )
                 state.phone?.let { phone -> PhoneTodayCard(phone, actions) }
-                DayTimeline(
-                    phoneLane = state.phone?.lane.orEmpty(),
-                    blocks = state.blocks,
-                    anchors = state.anchors,
-                    energy = state.energy,
-                    nowMinute = state.nowMinute,
-                    onBlockClick = actions.onBlockClick,
-                    modifier = Modifier.weight(1f),
-                )
+                androidx.compose.runtime.key(state.date) {
+                    DayTimeline(
+                        phoneLane = state.phone?.lane.orEmpty(),
+                        blocks = state.blocks,
+                        anchors = state.anchors,
+                        energy = state.energy,
+                        nowMinute = state.nowMinute,
+                        showNow = state.isToday,
+                        onBlockClick = actions.onBlockClick,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }
 
-    state.selectedBlock?.let { block -> BlockActionsSheet(block = block, nowMinute = state.nowMinute, actions = actions) }
+    state.selectedBlock?.let { block ->
+        BlockActionsSheet(block = block, nowMinute = if (state.isToday) state.nowMinute else if (state.isPast) 24 * 60 else 0, canStartNow = state.isToday, actions = actions)
+    }
     state.quick?.let { quick -> QuickWindowSheet(quick = quick, actions = actions) }
 }
 
@@ -444,7 +540,7 @@ private fun FocusCard(
 }
 
 @Composable
-private fun BlockActionsSheet(block: ScheduledBlock, nowMinute: Int, actions: TodayActions) {
+private fun BlockActionsSheet(block: ScheduledBlock, nowMinute: Int, canStartNow: Boolean, actions: TodayActions) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var pickTime by rememberSaveable { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = actions.onDismissBlock, sheetState = sheetState) {
@@ -483,12 +579,36 @@ private fun BlockActionsSheet(block: ScheduledBlock, nowMinute: Int, actions: To
                     Spacer(Modifier.size(8.dp))
                     Text(stringResource(R.string.block_mark_done))
                 }
-                if (block.startMinute > nowMinute) {
+                if (canStartNow && block.startMinute > nowMinute) {
                     FilledTonalButton(onClick = { actions.onStartNow(block) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                         Icon(Icons.Outlined.PlayArrow, contentDescription = null)
                         Spacer(Modifier.size(8.dp))
                         Text(stringResource(R.string.quick_window_start))
                     }
+                }
+            }
+            // Done work: fix its time, undo it, or remove it.
+            if (block.status == BlockStatus.DONE && block.type != BlockType.BREAK) {
+                block.actualMinutes?.let { real ->
+                    Text(
+                        stringResource(R.string.pace_row, durationText(real), durationText(block.plannedOrDuration)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 12.dp),
+                    )
+                }
+                Button(onClick = { actions.onEditDone(block) }, modifier = Modifier.fillMaxWidth().testTag("edit_done")) {
+                    Icon(Icons.Outlined.Schedule, contentDescription = null)
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.edit_done_title))
+                }
+                OutlinedButton(onClick = { actions.onUndoDone(block) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("undo_done")) {
+                    Text(stringResource(R.string.undo_done))
+                }
+            }
+            if ((block.status == BlockStatus.DONE || block.status == BlockStatus.MISSED) && block.type != BlockType.BREAK) {
+                TextButton(onClick = { actions.onDeleteBlock(block) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("delete_block")) {
+                    Text(stringResource(R.string.delete_block), color = MaterialTheme.colorScheme.error)
                 }
             }
             if (actionable) {

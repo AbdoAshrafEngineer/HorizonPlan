@@ -91,6 +91,21 @@ interface ScheduleRepository {
      */
     suspend fun makeRoomForAnchor(anchorId: Long): AnchorRoom = AnchorRoom("", 0, emptyList())
 
+    /** Done -> not done: its work goes back to the plan (missed if its time has passed). */
+    suspend fun undoDone(blockId: Long) {}
+
+    /** Removes one block from its day. A done block gives its work back to the task or lesson. */
+    suspend fun deleteBlock(blockId: Long) {}
+
+    /** Corrects done work: when it started and how long it really took. */
+    suspend fun editDone(blockId: Long, startMinute: Int, actualMinutes: Int) {}
+
+    /** Records work done on [date] that was never planned: on an existing task ([taskId]) or a new finished one ([title]). */
+    suspend fun logWork(
+        date: java.time.LocalDate, startMinute: Int, minutes: Int, taskId: Long?, title: String,
+        category: com.abdelrahmanashraf.horizonplan.domain.model.Category,
+    ) {}
+
     /** Real time / planned time per category over the last 30 days (only categories with enough done work). */
     suspend fun paceByCategory(): Map<com.abdelrahmanashraf.horizonplan.domain.model.Category, Double> = emptyMap()
     suspend fun setPinned(blockId: Long, pinned: Boolean)

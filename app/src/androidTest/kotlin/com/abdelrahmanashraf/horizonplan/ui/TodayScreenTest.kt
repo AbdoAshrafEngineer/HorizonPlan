@@ -2,6 +2,7 @@ package com.abdelrahmanashraf.horizonplan.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -94,5 +95,53 @@ class TodayScreenTest {
         }
         compose.onNodeWithTag("how_long_done").performClick()
         assertTrue(said == 210)
+    }
+
+    @Test
+    fun pastDayShowsItsSummaryAndDoneWorkCanBeFixedUndoneOrDeleted() {
+        val done = block.copy(status = com.abdelrahmanashraf.horizonplan.domain.model.BlockStatus.DONE, actualMinutes = 90, plannedMinutes = 60, durationMinutes = 90)
+        var edited: ScheduledBlock? = null
+        var undone: ScheduledBlock? = null
+        var deleted: ScheduledBlock? = null
+        var backToToday: LocalDate? = null
+        var insightsDay: LocalDate? = null
+        val today = LocalDate.of(2026, 12, 13)
+        compose.setContent {
+            HorizonTheme(dynamicColor = false) {
+                TodayScreen(
+                    state = TodayUiState(date = LocalDate.of(2026, 12, 6), today = today, nowMinute = 10 * 60, blocks = listOf(done), selectedBlock = done),
+                    actions = TodayActions(
+                        onEditDone = { edited = it }, onUndoDone = { undone = it }, onDeleteBlock = { deleted = it },
+                        onPickDay = { backToToday = it }, onOpenDayInsights = { insightsDay = it },
+                    ),
+                )
+            }
+        }
+        compose.onNodeWithTag("edit_done").performClick()
+        compose.onNodeWithTag("undo_done").performClick()
+        compose.onNodeWithTag("delete_block").performClick()
+        assertEquals(42L, edited?.id)
+        assertEquals(42L, undone?.id)
+        assertEquals(42L, deleted?.id)
+        assertTrue(compose.onAllNodesWithTag("focus_card").fetchSemanticsNodes().isEmpty())   // no "do now" card on another day
+        compose.onNodeWithTag("back_to_today").performClick()
+        assertEquals(today, backToToday)
+    }
+
+    @Test
+    fun daySummaryOpensInsightsForThatDay() {
+        var insightsDay: LocalDate? = null
+        val day = LocalDate.of(2026, 12, 6)
+        compose.setContent {
+            HorizonTheme(dynamicColor = false) {
+                TodayScreen(
+                    state = TodayUiState(date = day, today = LocalDate.of(2026, 12, 13), nowMinute = 600, blocks = listOf(block.copy(status = com.abdelrahmanashraf.horizonplan.domain.model.BlockStatus.MISSED))),
+                    actions = TodayActions(onOpenDayInsights = { insightsDay = it }),
+                )
+            }
+        }
+        compose.onNodeWithTag("day_summary").performClick()
+        assertEquals(day, insightsDay)
+        compose.onNodeWithTag("log_work").assertIsDisplayed()
     }
 }

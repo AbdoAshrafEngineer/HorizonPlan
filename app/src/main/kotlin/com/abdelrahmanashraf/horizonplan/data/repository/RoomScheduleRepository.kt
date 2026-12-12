@@ -142,6 +142,133 @@ class RoomScheduleRepository @Inject constructor(
         if (freedSlot) planWeekLocked()
     }
 
+    override suspend fun undoDone(blockId: Long) {
+        planningMutex.withLock {
+            val changed = withContext(io) {
+                db.withTransaction {
+                    val block = scheduleDao.getById(blockId) ?: return@withTransaction false
+                    if (block.status != BlockStatus.DONE) return@withTransaction false
+                    giveBackWork(block)
+                    val planned = block.plannedMinutes ?: block.durationMinutes
+                    val today = time.today().toEpochDay()
+                    val passed = block.epochDay < today || (block.epochDay == today && block.startMinute + planned <= time.nowMinute())
+                    scheduleDao.update(
+                        block.copy(
+                            status = if (passed) BlockStatus.MISSED else BlockStatus.PLANNED,
+                            durationMinutes = planned.coerceAtMost(MINUTES_PER_DAY - block.startMinute),
+                            actualMinutes = null, plannedMinutes = null,
+                        ),
+                    )
+                    true
+                }
+            }
+            if (changed) planWeekLocked()
+        }
+    }
+
+    override suspend fun deleteBlock(blockId: Long) {
+        planningMutex.withLock {
+            val replan = withContext(io) {
+                db.withTransaction {
+                    val block = scheduleDao.getById(blockId) ?: return@withTransaction false
+                    if (block.status == BlockStatus.DONE) giveBackWork(block)
+                    scheduleDao.deleteByIds(listOf(blockId))
+                    block.status != BlockStatus.MISSED
+                }
+            }
+            if (replan) planWeekLocked()
+        }
+    }
+
+    override suspend fun editDone(blockId: Long, startMinute: Int, actualMinutes: Int) {
+        planningMutex.withLock {
+            val today = time.today().toEpochDay()
+            val now = time.nowMinute()
+            val onToday = withContext(io) {
+                val block = scheduleDao.getById(blockId) ?: return@withContext false
+                if (block.status != BlockStatus.DONE) return@withContext false
+                val actual = actualMinutes.coerceIn(1, MINUTES_PER_DAY)
+                var start = startMinute.coerceIn(0, MINUTES_PER_DAY - 1)
+                if (block.epochDay == today && start + actual > now) start = (now - actual).coerceAtLeast(0)
+                scheduleDao.update(
+                    block.copy(
+                        startMinute = start,
+                        durationMinutes = actual.coerceAtMost(MINUTES_PER_DAY - start),
+                        actualMinutes = actual,
+                        plannedMinutes = block.plannedMinutes ?: block.durationMinutes,
+                    ),
+                )
+                block.epochDay >= today
+            }
+            if (onToday) planWeekLocked()
+        }
+    }
+
+    override suspend fun logWork(
+        date: LocalDate, startMinute: Int, minutes: Int, taskId: Long?, title: String,
+        category: com.abdelrahmanashraf.horizonplan.domain.model.Category,
+    ) {
+        planningMutex.withLock {
+            val day = date.toEpochDay()
+            val mins = minutes.coerceIn(5, MINUTES_PER_DAY)
+            val start = startMinute.coerceIn(0, MINUTES_PER_DAY - mins)
+            withContext(io) {
+                db.withTransaction {
+                    val existing = taskId?.let { taskDao.getById(it) }
+                    val id = if (existing != null) {
+                        val remaining = (existing.remainingMinutes - mins).coerceAtLeast(0)
+                        taskDao.update(existing.copy(remainingMinutes = remaining, isCompleted = remaining == 0))
+                        if (remaining == 0) scheduleDao.deletePlannedForTask(existing.id)
+                        else trimPlanned(scheduleDao.getPlannedForTask(existing.id), remaining)
+                        existing.id
+                    } else {
+                        taskDao.upsert(
+                            com.abdelrahmanashraf.horizonplan.data.local.TaskEntity(
+                                title = title.trim(), durationMinutes = mins, remainingMinutes = 0, deadlineEpochDay = day,
+                                priority = 3, cognitiveLoad = 2, category = category, isCompleted = true, isPinned = false,
+                                pinnedStartMinute = null, pinnedEpochDay = null, createdAtMillis = time.millis(),
+                            ),
+                        )
+                    }
+                    scheduleDao.insert(
+                        ScheduledBlockEntity(
+                            epochDay = day, startMinute = start, durationMinutes = mins, type = BlockType.TASK,
+                            title = existing?.title ?: title.trim(), category = existing?.category ?: category,
+                            cognitiveLoad = existing?.cognitiveLoad ?: 2, priority = existing?.priority ?: 3,
+                            status = BlockStatus.DONE, isPinned = false, itemKey = "LOG${time.millis()}", taskId = id,
+                            goalId = null, moduleId = null, actualMinutes = mins, plannedMinutes = mins,
+                        ),
+                    )
+                }
+            }
+            if (day >= time.today().toEpochDay()) planWeekLocked()
+        }
+    }
+
+    /** Caller is inside a transaction. A done block no longer counts: its minutes go back to the task, lesson or goal. */
+    private suspend fun giveBackWork(block: com.abdelrahmanashraf.horizonplan.data.local.ScheduledBlockEntity) {
+        val planned = block.plannedMinutes ?: block.durationMinutes
+        when (block.type) {
+            BlockType.TASK -> block.taskId?.let { taskDao.getById(it) }?.let { task ->
+                taskDao.update(
+                    task.copy(remainingMinutes = (task.remainingMinutes + planned).coerceAtMost(task.durationMinutes), isCompleted = false),
+                )
+            }
+            BlockType.LEARNING -> {
+                block.moduleId?.let { learningDao.getModule(it) }?.let { m ->
+                    learningDao.updateModule(m.copy(completedMinutes = (m.completedMinutes - planned).coerceAtLeast(0)))
+                }
+                block.goalId?.let { learningDao.getGoal(it) }?.let { g ->
+                    val weekStart = PlanItemFactory.weekStart(time.today(), settingsRepository.current().weekStartDay).toEpochDay()
+                    if (g.weekStartEpochDay == weekStart && block.epochDay >= weekStart) {
+                        learningDao.updateGoal(g.copy(completedMinutesThisWeek = (g.completedMinutesThisWeek - planned).coerceAtLeast(0)))
+                    }
+                }
+            }
+            BlockType.BREAK -> Unit
+        }
+    }
+
     /** Caller is inside a transaction. Removes planned minutes beyond what is left, latest blocks first. */
     private suspend fun trimPlanned(planned: List<com.abdelrahmanashraf.horizonplan.data.local.ScheduledBlockEntity>, remainingMinutes: Int) {
         val result = com.abdelrahmanashraf.horizonplan.domain.planning.PlanTrim.trim(planned.map { it.toDomain() }, remainingMinutes)

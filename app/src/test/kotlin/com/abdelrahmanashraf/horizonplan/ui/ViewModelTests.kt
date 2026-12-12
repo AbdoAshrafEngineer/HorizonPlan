@@ -37,7 +37,7 @@ class TodayViewModelTest {
     private val schedule = FakeScheduleRepository()
     private val settingsRepo = FakeSettingsRepository()
     private val phoneRepo = FakePhoneUsageRepository()
-    private fun vm() = TodayViewModel(schedule, FakeAnchorRepository(), settingsRepo, time, phoneRepo)
+    private fun vm() = TodayViewModel(schedule, FakeAnchorRepository(), settingsRepo, time, phoneRepo, FakeTaskRepository())
 
     private val block = ScheduledBlock(
         id = 5, epochDay = time.date.toEpochDay(), startMinute = 600, durationMinutes = 45, type = BlockType.TASK,
