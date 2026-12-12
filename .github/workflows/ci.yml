@@ -124,3 +124,11 @@ jobs:
           name: screenshots
           path: screens/
           if-no-files-found: ignore
+      - name: Publish screenshots
+        if: always() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls screens/*.png >/dev/null 2>&1 || exit 0
+          gh release delete screens --yes --cleanup-tag || true
+          gh release create screens screens/*.png --prerelease --title "UI screenshots" --notes "Rendered on the CI emulator from ${GITHUB_SHA::7}."
