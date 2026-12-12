@@ -326,6 +326,18 @@ fun TodayScreen(
                     }
                 },
                 actions = {
+                    // Today's tools live up here so the timeline stays clear.
+                    if (state.isToday && hasWork) {
+                        androidx.compose.material3.IconButton(onClick = actions.onQuickWindow, modifier = Modifier.testTag("quick_window")) {
+                            Icon(Icons.Outlined.Bolt, contentDescription = stringResource(R.string.quick_window_cd))
+                        }
+                        androidx.compose.material3.IconButton(
+                            onClick = { if (!state.isBusy) actions.onReoptimize() },
+                            modifier = Modifier.testTag("reoptimize"),
+                        ) {
+                            Icon(Icons.Outlined.AutoAwesome, contentDescription = stringResource(if (state.isBusy) R.string.optimizing else R.string.reoptimize_today))
+                        }
+                    }
                     if (!state.isToday) {
                         TextButton(onClick = { actions.onPickDay(state.today) }, modifier = Modifier.testTag("back_to_today")) {
                             Text(stringResource(R.string.back_to_today))
@@ -335,33 +347,12 @@ fun TodayScreen(
             )
         },
         floatingActionButton = {
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                voiceButton()
-                if (hasWork && state.isToday) {
-                    SmallFloatingActionButton(onClick = actions.onQuickWindow, modifier = Modifier.testTag("quick_window")) {
-                        Icon(Icons.Outlined.Bolt, contentDescription = stringResource(R.string.quick_window_cd))
-                    }
-                    ExtendedFloatingActionButton(
-                        onClick = { if (!state.isBusy) actions.onReoptimize() },
-                        icon = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
-                        text = { Text(stringResource(if (state.isBusy) R.string.optimizing else R.string.reoptimize_today)) },
-                        modifier = Modifier.testTag("reoptimize"),
-                    )
-                }
-            }
+            voiceButton()
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             if (state.isBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (hasWork || !state.isToday) {
-                DaySummaryBar(
-                    planned = state.plannedMinutes,
-                    did = state.didMinutes,
-                    canLog = !state.date.isAfter(state.today),
-                    onOpenInsights = { actions.onOpenDayInsights(state.date) },
-                    onLogWork = actions.onLogWork,
-                )
-            }
+            if (hasWork || !state.isToday) DayHeader(state, focus.current, focus.next, actions)
             if (!hasWork && state.isToday) {
                 EmptyToday(isBusy = state.isBusy, onPlanWeek = actions.onPlanWeek)
             } else if (!hasWork) {
@@ -373,15 +364,6 @@ fun TodayScreen(
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
             } else {
-                if (state.isToday) FocusCard(
-                    focus = focus,
-                    energyNow = state.energy.getOrElse(state.nowMinute / 60) { 5 },
-                    onComplete = actions.onComplete,
-                    onStartNow = actions.onStartNow,
-                    onOpen = actions.onBlockClick,
-                    onQuickWindow = actions.onQuickWindow,
-                )
-                state.phone?.let { phone -> PhoneTodayCard(phone, actions) }
                 androidx.compose.runtime.key(state.date) {
                     DayTimeline(
                         phoneLane = state.phone?.lane.orEmpty(),
@@ -419,122 +401,6 @@ private fun EmptyToday(isBusy: Boolean, onPlanWeek: () -> Unit) {
             Icon(Icons.Outlined.AutoAwesome, contentDescription = null)
             Spacer(Modifier.size(8.dp))
             Text(stringResource(R.string.plan_my_week))
-        }
-    }
-}
-
-/** "What should I do now?": current or next block with one-tap actions, plus today's progress. */
-@Composable
-private fun FocusCard(
-    focus: DayFocus,
-    energyNow: Int,
-    onComplete: (ScheduledBlock) -> Unit,
-    onStartNow: (ScheduledBlock) -> Unit,
-    onOpen: (ScheduledBlock) -> Unit,
-    onQuickWindow: () -> Unit,
-) {
-    val haptics = LocalHapticFeedback.current
-    val block = focus.current ?: focus.next
-    val palette = LocalHorizonPalette.current
-    val colors = block?.let { palette.of(it.category) }
-    val heroButton = ButtonDefaults.buttonColors(
-        containerColor = androidx.compose.ui.graphics.Color.White,
-        contentColor = MaterialTheme.colorScheme.primary,
-    )
-    val heroTonal = ButtonDefaults.filledTonalButtonColors(
-        containerColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.2f),
-        contentColor = androidx.compose.ui.graphics.Color.White,
-    )
-    Card(
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = androidx.compose.ui.graphics.Color.Transparent,
-            contentColor = androidx.compose.ui.graphics.Color.White,
-        ),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("focus_card"),
-    ) {
-        Column(
-            Modifier
-                .background(androidx.compose.ui.graphics.Brush.linearGradient(com.abdelrahmanashraf.horizonplan.ui.theme.BrandGradient))
-                .padding(20.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(if (focus.current != null) R.string.today_in_progress else R.string.today_next_up),
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(stringResource(R.string.today_energy_now, energyNow), style = MaterialTheme.typography.labelMedium)
-            }
-            if (block == null) {
-                Text(
-                    stringResource(R.string.today_nothing_left),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(vertical = 8.dp),
-                )
-                FilledTonalButton(colors = heroTonal, onClick = onQuickWindow) {
-                    Icon(Icons.Outlined.Bolt, contentDescription = null)
-                    Spacer(Modifier.size(6.dp))
-                    FitText(stringResource(R.string.today_free_time))
-                }
-            } else {
-                val whenText = if (focus.current != null) {
-                    stringResource(R.string.today_until, clock(block.endMinute))
-                } else {
-                    stringResource(R.string.today_starts_at, clock(block.startMinute))
-                }
-                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(shape = MaterialTheme.shapes.small, color = colors!!.accent.copy(alpha = 0.95f), contentColor = androidx.compose.ui.graphics.Color.White) {
-                        Icon(categoryIcon(block.category), contentDescription = null, modifier = Modifier.padding(8.dp).size(24.dp))
-                    }
-                    Spacer(Modifier.size(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(block.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(durationText(block.durationMinutes) + " · " + whenText, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        colors = heroButton,
-                        onClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onComplete(block)
-                        },
-                        modifier = Modifier.weight(1f).testTag("focus_done"),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    ) {
-                        Icon(Icons.Outlined.CheckCircle, contentDescription = null)
-                        Spacer(Modifier.size(6.dp))
-                        FitText(stringResource(R.string.block_mark_done))
-                    }
-                    if (focus.current == null) {
-                        FilledTonalButton(colors = heroTonal, onClick = { onStartNow(block) }, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Outlined.PlayArrow, contentDescription = null)
-                            Spacer(Modifier.size(6.dp))
-                            FitText(stringResource(R.string.quick_window_start))
-                        }
-                    } else {
-                        FilledTonalButton(colors = heroTonal, onClick = { onOpen(block) }, modifier = Modifier.weight(1f)) {
-                            FitText(stringResource(R.string.edit))
-                        }
-                    }
-                }
-            }
-            if (focus.totalMinutes > 0) {
-                Spacer(Modifier.height(12.dp))
-                LinearProgressIndicator(
-                    progress = { focus.doneMinutes / focus.totalMinutes.toFloat() },
-                    color = androidx.compose.ui.graphics.Color.White,
-                    trackColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f),
-                    strokeCap = androidx.compose.ui.graphics.StrokeCap.Round,
-                    modifier = Modifier.fillMaxWidth().height(8.dp),
-                )
-                Text(
-                    stringResource(R.string.today_progress, durationText(focus.doneMinutes), durationText(focus.totalMinutes)),
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
         }
     }
 }
@@ -693,90 +559,3 @@ private fun QuickPresets(selected: Int, onSelect: (Int) -> Unit) {
     }
 }
 
-// ---------------------------------------------------------------------------- phone time
-@Composable
-private fun PhoneTodayCard(phone: TodayPhone, actions: TodayActions) {
-    val shape = MaterialTheme.shapes.medium
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        if (!phone.hasAccess) {
-            Row(
-                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow, shape).padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(androidx.compose.material.icons.Icons.Outlined.PhoneAndroid, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text(
-                    stringResource(R.string.phone_access_needed),
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
-                )
-                TextButton(onClick = actions.onAllowUsageAccess) { FitText(stringResource(R.string.phone_allow)) }
-            }
-            return@Column
-        }
-        val over = phone.goalMinutes > 0 && phone.minutes > phone.goalMinutes
-        val accent = if (over) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                .clickable(onClick = actions.onOpenInsights)
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-                .testTag("phone_today"),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(androidx.compose.material.icons.Icons.Outlined.PhoneAndroid, contentDescription = null, tint = accent)
-            Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                Text(
-                    if (phone.goalMinutes > 0) {
-                        stringResource(R.string.phone_today_goal, durationText(phone.minutes), durationText(phone.goalMinutes))
-                    } else {
-                        stringResource(R.string.phone_today, durationText(phone.minutes))
-                    },
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (phone.goalMinutes > 0) {
-                    LinearProgressIndicator(
-                        progress = { (phone.minutes.toFloat() / phone.goalMinutes).coerceIn(0f, 1f) },
-                        color = accent,
-                        trackColor = accent.copy(alpha = 0.18f),
-                        strokeCap = androidx.compose.ui.graphics.StrokeCap.Round,
-                        drawStopIndicator = {},
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(5.dp),
-                    )
-                }
-            }
-            if (over) {
-                Text(
-                    stringResource(R.string.phone_over_goal, durationText(phone.minutes - phone.goalMinutes)),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = accent,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-        }
-        phone.reclaimMinutes?.let { usual ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.secondaryContainer, shape)
-                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
-                    .testTag("phone_reclaim"),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.phone_reclaim, durationText(usual)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(onClick = actions.onQuickWindow) { FitText(stringResource(R.string.phone_reclaim_action)) }
-            }
-        }
-    }
-}

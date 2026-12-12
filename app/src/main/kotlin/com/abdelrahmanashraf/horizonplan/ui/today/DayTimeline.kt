@@ -44,6 +44,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
@@ -68,10 +72,10 @@ import com.abdelrahmanashraf.horizonplan.ui.common.clock
 import com.abdelrahmanashraf.horizonplan.ui.common.durationText
 import com.abdelrahmanashraf.horizonplan.ui.theme.LocalHorizonPalette
 
-/** 75 dp per hour: tight, yet a 15-minute block (19 dp) still fits one line of title; the day is ~1,800 dp. */
-private val MinuteHeight: Dp = 1.25.dp
-private val HourLabelWidth = 48.dp
-private val EnergyStripWidth = 4.dp
+/** 90 dp per hour: easy to read and tap; a 15-minute block (22 dp) still shows its title. */
+private val MinuteHeight: Dp = 1.5.dp
+private val HourLabelWidth = 46.dp
+private val EnergyStripWidth = 3.dp
 /** Space above 00:00 so its label is not cut off. */
 private val TopInset = 10.dp
 /** Room at the end so the last blocks can scroll above the floating buttons. */
@@ -176,41 +180,63 @@ fun DayTimeline(
                         Modifier
                             .width(EnergyStripWidth)
                             .height(MinuteHeight * 60)
-                            .background(lerp(palette.energyLow, palette.energyHigh, (level - 1) / 9f)),
+                            .background(lerp(palette.energyLow, palette.energyHigh, (level - 1) / 9f).copy(alpha = 0.55f)),
                     )
                 }
             }
 
-            // Anchors.
+            // Anchors (fixed times, prayers, events): quiet striped bands behind the work, so tasks stand out.
+            val bandColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+            val stripeColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)
+            val bandText = MaterialTheme.colorScheme.onSurfaceVariant
             anchors.forEach { raw ->
                 val anchor = raw.copy(start = raw.start.coerceIn(0, MINUTES_IN_DAY), end = raw.end.coerceIn(0, MINUTES_IN_DAY))
                 if (anchor.end <= anchor.start) return@forEach
-                TimelineSlot(start = anchor.start, end = anchor.end, minutePx = minutePx, contentStart = contentStart) {
-                    Surface(
-                        color = palette.anchor.container,
-                        contentColor = palette.anchor.content,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.fillMaxSize().padding(vertical = 1.dp).alpha(0.9f),
+                TimelineSlot(start = anchor.start, end = anchor.end, minutePx = minutePx, contentStart = HourLabelWidth + EnergyStripWidth, endPadding = 0.dp) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(bandColor)
+                            .drawBehind {
+                                val step = 10.dp.toPx()
+                                var x = -size.height
+                                while (x < size.width) {
+                                    drawLine(stripeColor, Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = 1.dp.toPx())
+                                    x += step
+                                }
+                            },
                     ) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.Top) {
-                            Icon(anchorIcon(anchor.kind), contentDescription = null, modifier = Modifier.size(16.dp))
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 10.dp, end = 12.dp, top = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(anchorIcon(anchor.kind), contentDescription = null, tint = bandText, modifier = Modifier.size(12.dp))
                             Text(
-                                anchorTitle(anchor.title),
-                                style = MaterialTheme.typography.labelMedium,
-                                modifier = Modifier.padding(start = 6.dp).weight(1f),
+                                anchorTitle(anchor.title) + if (raw.end - raw.start >= 30) "  " + stringResource(R.string.time_range, clock(raw.start), clock(raw.end % MINUTES_IN_DAY)) else "",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = bandText,
+                                modifier = Modifier.padding(start = 4.dp),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            if (raw.end - raw.start >= 30) {
-                                Text(
-                                    stringResource(R.string.time_range, clock(raw.start), clock(raw.end % MINUTES_IN_DAY)),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    maxLines = 1,
-                                )
-                            }
                         }
                     }
                 }
+            }
+
+            // Free time between work (30 min or more), as a small quiet label.
+            freeGaps(blocks, anchors).forEach { (gs, ge) ->
+                val mid = (gs + ge) / 2
+                val half = with(density) { 9.dp.roundToPx() }
+                Text(
+                    stringResource(R.string.free_gap, durationText(ge - gs)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier
+                        .offset { IntOffset(0, (mid * minutePx).toInt() - half) }
+                        .padding(start = contentStart + 12.dp)
+                        .testTag("free_gap"),
+                )
             }
 
             // Planned / done / missed blocks.
@@ -298,18 +324,23 @@ private fun TimelineSlot(
     end: Int,
     minutePx: Float,
     contentStart: Dp,
+    endPadding: Dp = 10.dp,
     content: @Composable () -> Unit,
 ) {
     Box(
         Modifier
             .offset { IntOffset(0, (start * minutePx).toInt()) }
-            .padding(start = contentStart, end = 8.dp)
+            .padding(start = contentStart, end = endPadding)
             .fillMaxWidth()
             // Exactly start..end on the time axis, so blocks line up with the hour grid and never overlap.
             .height(MinuteHeight * (end - start).coerceAtLeast(1)),
     ) { content() }
 }
 
+/**
+ * Soft card: light category tint, a colour bar at the start, bold title, small time.
+ * Done: check mark, faded. Missed: dashed outline on a clear card.
+ */
 @Composable
 private fun TimelineBlock(block: ScheduledBlock, onClick: () -> Unit) {
     val palette = LocalHorizonPalette.current
@@ -323,93 +354,134 @@ private fun TimelineBlock(block: ScheduledBlock, onClick: () -> Unit) {
     val missedText = stringResource(R.string.block_missed)
     val minutes = block.durationMinutes
     val radius = if (minutes < 20) 6.dp else 10.dp
+    val shape = RoundedCornerShape(radius)
     val status = if (missed) " · $missedText" else ""
-    val decoration = if (done) TextDecoration.LineThrough else null
-    Surface(
-        color = colors.container,
-        contentColor = colors.content,
-        shape = RoundedCornerShape(radius),
-        border = if (block.isPinned) BorderStroke(2.dp, colors.content.copy(alpha = 0.6f)) else null,
-        modifier = Modifier
+    val dashColor = colors.accent.copy(alpha = 0.7f)
+    Box(
+        Modifier
             .fillMaxSize()
-            .padding(vertical = if (minutes < 15) 0.5.dp else 1.dp)  // hairline gap between back-to-back blocks
-            .alpha(if (missed) 0.45f else if (done) 0.7f else 1f)
+            .padding(vertical = if (minutes < 15) 0.5.dp else 1.5.dp)  // a hairline gap between back-to-back blocks
+            .clip(shape)
+            .background(if (missed) MaterialTheme.colorScheme.surface.copy(alpha = 0.6f) else colors.container.copy(alpha = if (done) 0.55f else 1f))
+            .then(
+                if (missed) Modifier.drawBehind {
+                    drawRoundRect(
+                        color = dashColor,
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius.toPx()),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(
+                            width = 1.5.dp.toPx(),
+                            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
+                        ),
+                    )
+                } else Modifier,
+            )
+            .then(if (block.isPinned) Modifier.border(1.5.dp, colors.accent.copy(alpha = 0.6f), shape) else Modifier)
             .clickable(onClick = onClick)
             .testTag("block_${block.id}"),
     ) {
-        Row(Modifier.fillMaxSize()) {
-            Box(Modifier.width(4.dp).fillMaxHeight().background(colors.accent))
-            when {
-                // Tall: icon, title (2 lines for long blocks) and the from-to time with duration.
-                minutes >= 40 -> Row(
-                    Modifier.weight(1f).fillMaxHeight().padding(horizontal = 10.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(
-                        if (block.type == BlockType.BREAK) breakIcon else categoryIcon(block.category),
-                        tint = colors.accent,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp).padding(top = 2.dp),
-                    )
-                    Column(Modifier.weight(1f)) {
+        val content = if (done || missed) colors.content.copy(alpha = 0.7f) else colors.content
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides content) {
+            Row(Modifier.fillMaxSize()) {
+                Box(Modifier.padding(vertical = 3.dp).width(3.dp).fillMaxHeight().background(colors.accent.copy(alpha = if (done || missed) 0.5f else 1f), RoundedCornerShape(2.dp)))
+                when {
+                    // Tall: title (2 lines when long) and the from-to time with duration under it.
+                    minutes >= 45 -> Row(
+                        Modifier.weight(1f).fillMaxHeight().padding(start = 8.dp, end = 8.dp, top = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    if (block.type == BlockType.BREAK) breakIcon else categoryIcon(block.category),
+                                    tint = colors.accent,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    title,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = if (minutes >= 75) 2 else 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(start = 6.dp),
+                                )
+                            }
+                            Text(
+                                "$time · ${durationText(minutes)}$status",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = content.copy(alpha = 0.75f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(start = 20.dp, top = 1.dp),
+                            )
+                        }
+                        BlockMarks(block.isPinned, done, pinnedCd, doneCd)
+                    }
+                    // Medium: one line, title then from-to time.
+                    minutes >= 20 -> Row(
+                        Modifier.weight(1f).fillMaxHeight().padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            if (block.type == BlockType.BREAK) breakIcon else categoryIcon(block.category),
+                            tint = colors.accent,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                        )
                         Text(
                             title,
                             style = MaterialTheme.typography.labelLarge,
-                            maxLines = if (minutes >= 70) 2 else 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textDecoration = decoration,
-                        )
-                        Text(
-                            "$time · ${durationText(minutes)}$status",
-                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
+                        Text("$time$status", style = MaterialTheme.typography.labelSmall, color = content.copy(alpha = 0.75f), maxLines = 1)
+                        BlockMarks(block.isPinned, done, pinnedCd, doneCd)
                     }
-                    BlockMarks(block.isPinned, done, pinnedCd, doneCd)
-                }
-                // Medium: one line, title then from-to time.
-                minutes >= 20 -> Row(
-                    Modifier.weight(1f).fillMaxHeight().padding(horizontal = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        if (block.type == BlockType.BREAK) breakIcon else categoryIcon(block.category),
-                        tint = colors.accent,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textDecoration = decoration,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text("$time$status", style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                    BlockMarks(block.isPinned, done, pinnedCd, doneCd)
-                }
-                // Short (5-15 min): a thin bar with the title only; the time is in the accessibility label.
-                else -> Row(
-                    Modifier.weight(1f).fillMaxHeight().padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (minutes >= 14) {
-                        Text(
-                            title,
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textDecoration = decoration,
-                            modifier = Modifier.weight(1f).semantics { contentDescription = "$title, $time" },
-                        )
+                    // Short (5-19 min): the title only; the time is in the accessibility label.
+                    else -> Row(
+                        Modifier.weight(1f).fillMaxHeight().padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (minutes >= 12) {
+                            Text(
+                                title,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f).semantics { contentDescription = "$title, $time" },
+                            )
+                        }
+                        if (done) Icon(Icons.Outlined.CheckCircle, contentDescription = doneCd, tint = colors.accent, modifier = Modifier.size(12.dp))
                     }
                 }
             }
         }
     }
+}
+
+/** Gaps of 30 min or more between work on this day that no anchor covers. */
+private fun freeGaps(blocks: List<ScheduledBlock>, anchors: List<TimelineAnchor>): List<Pair<Int, Int>> {
+    val work = blocks.filter { it.status != BlockStatus.MISSED }
+    if (work.size < 2) return emptyList()
+    val busy = (work.map { it.startMinute to it.endMinute } + anchors.map { it.start to it.end })
+        .map { (a, b) -> a.coerceIn(0, MINUTES_IN_DAY) to b.coerceIn(0, MINUTES_IN_DAY) }
+        .filter { it.second > it.first }
+        .sortedBy { it.first }
+    val first = work.minOf { it.startMinute }
+    val last = work.maxOf { it.endMinute }
+    val gaps = mutableListOf<Pair<Int, Int>>()
+    var cursor = first
+    for ((a, b) in busy) {
+        if (b <= cursor) continue
+        if (a >= last) break
+        if (a - cursor >= 30) gaps += cursor to a
+        cursor = maxOf(cursor, b)
+    }
+    return gaps
 }
 
 @Composable

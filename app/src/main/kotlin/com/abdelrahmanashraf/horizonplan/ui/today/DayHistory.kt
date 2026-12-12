@@ -44,40 +44,6 @@ import com.abdelrahmanashraf.horizonplan.ui.common.categoryLabel
 import com.abdelrahmanashraf.horizonplan.ui.common.clock
 import com.abdelrahmanashraf.horizonplan.ui.common.durationText
 
-/** "Planned 6h · Did 5h · 83%" for the day on screen (opens Insights on that day) and "Add work done". */
-@Composable
-internal fun DaySummaryBar(planned: Int, did: Int, canLog: Boolean, onOpenInsights: () -> Unit, onLogWork: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Surface(
-            shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            modifier = Modifier.weight(1f).clickable(onClick = onOpenInsights).testTag("day_summary"),
-        ) {
-            Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Insights, contentDescription = null, modifier = Modifier.size(16.dp))
-                Text(
-                    stringResource(R.string.day_summary, durationText(planned), durationText(did)) +
-                        if (planned > 0) " · ${Math.round(100.0 * did / planned)}%" else "",
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 6.dp),
-                )
-            }
-        }
-        if (canLog) {
-            TextButton(onClick = onLogWork, modifier = Modifier.testTag("log_work")) {
-                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.log_work), modifier = Modifier.padding(start = 4.dp))
-            }
-        }
-    }
-}
-
 /** Fix done work: when it started and how long it really took. */
 @Composable
 internal fun EditDoneDialog(block: ScheduledBlock, onDismiss: () -> Unit, onSave: (start: Int, minutes: Int) -> Unit) {
