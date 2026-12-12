@@ -112,7 +112,12 @@ sealed interface VoiceUi {
     data class Listening(val text: String = "", val preview: List<VoiceItem> = emptyList()) : VoiceUi
     data class Review(val transcript: String, val drafts: List<VoiceDraft>) : VoiceUi
     data object Saving : VoiceUi
-    data class Done(val placements: List<VoicePlacement>, val canUndo: Boolean = true) : VoiceUi
+    data class Done(
+        val placements: List<VoicePlacement>,
+        val canUndo: Boolean = true,
+        /** Work moved out of the way of new anchors. */
+        val anchorRooms: List<com.abdelrahmanashraf.horizonplan.domain.repository.AnchorRoom> = emptyList(),
+    ) : VoiceUi
     data class Problem(val transcript: String, val kind: Kind) : VoiceUi {
         enum class Kind { NO_MATCH, NO_TASKS, OFFLINE_UNAVAILABLE, MIC_DENIED, NOT_AVAILABLE, FAILED, HOLD_HINT }
     }
@@ -302,6 +307,7 @@ class VoiceViewModel @Inject constructor(
         undo.clear()
         val saved = mutableListOf<Pair<Long, VoiceDraft>>()
         val others = mutableListOf<VoicePlacement>()
+        val anchorIds = mutableListOf<Long>()
         for (d in drafts) {
             when (d.type) {
                 VoiceItemType.TASK -> saved += saveTask(d) to d
@@ -317,6 +323,7 @@ class VoiceViewModel @Inject constructor(
                         ),
                     )
                     undo += { anchors.delete(id) }
+                    anchorIds += id
                     others += other(d)
                 }
                 VoiceItemType.LESSON -> {
@@ -330,8 +337,11 @@ class VoiceViewModel @Inject constructor(
             }
         }
         voice.saveMemory(memory)
-        runCatching { schedule.planWeek() }
-        _ui.value = VoiceUi.Done(others + placements(saved))
+        // New anchors push covered work right after them; the planner runs only when there is new work to place.
+        val rooms = anchorIds.mapNotNull { runCatching { schedule.makeRoomForAnchor(it) }.getOrNull() }
+            .filter { it.moved > 0 || it.pinnedClashes.isNotEmpty() }
+        if (drafts.any { it.type != VoiceItemType.ANCHOR }) runCatching { schedule.planWeek() }
+        _ui.value = VoiceUi.Done(others + placements(saved), anchorRooms = rooms)
     }
 
     private fun other(d: VoiceDraft) = VoicePlacement(

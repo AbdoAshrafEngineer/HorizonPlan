@@ -85,6 +85,12 @@ interface ScheduleRepository {
     suspend fun reoptimizeDay(day: LocalDate): PlanDiagnostics
     /** Marks work done. [actualMinutes] is what the user said it took; null works it out from the time of the tap. */
     suspend fun completeBlock(blockId: Long, actualMinutes: Int? = null)
+    /**
+     * A new or changed anchor covers planned work: move it right after the anchor (later work slides along),
+     * split work in progress, keep pinned work and report it. Returns what happened.
+     */
+    suspend fun makeRoomForAnchor(anchorId: Long): AnchorRoom = AnchorRoom("", 0, emptyList())
+
     /** Real time / planned time per category over the last 30 days (only categories with enough done work). */
     suspend fun paceByCategory(): Map<com.abdelrahmanashraf.horizonplan.domain.model.Category, Double> = emptyMap()
     suspend fun setPinned(blockId: Long, pinned: Boolean)
@@ -101,3 +107,6 @@ interface TimeProvider {
     fun nowMinute(): Int
     fun millis(): Long
 }
+
+/** What happened to planned work when an anchor was added: how many items moved and which pinned ones it covers. */
+data class AnchorRoom(val anchorTitle: String, val moved: Int, val pinnedClashes: List<String>)

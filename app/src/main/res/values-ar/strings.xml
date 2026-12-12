@@ -310,6 +310,15 @@
     <string name="delete_history_title">حذفه مع سجله؟</string>
     <string name="delete_history_text">سيُحذف كل وقته، المنجز والفائت، من الإحصاءات والتقويم أيضًا.</string>
     <string name="deleted_with_history">تم الحذف مع السجل.</string>
+    <plurals name="anchor_moved">
+        <item quantity="zero">لم يُنقل شيء بعد %2$s.</item>
+        <item quantity="one">نُقل عنصر واحد بعد %2$s.</item>
+        <item quantity="two">نُقل عنصران بعد %2$s.</item>
+        <item quantity="few">نُقلت %1$d عناصر بعد %2$s.</item>
+        <item quantity="many">نُقل %1$d عنصرًا بعد %2$s.</item>
+        <item quantity="other">نُقل %1$d عنصر بعد %2$s.</item>
+    </plurals>
+    <string name="anchor_pinned_clash">%1$s المثبّت يتداخل مع %2$s وتُرك في مكانه.</string>
     <string name="headline_planned">المخطط</string>
     <string name="headline_did">المنجز</string>
     <string name="headline_missed">فاتك %1$s من العمل المخطط.</string>

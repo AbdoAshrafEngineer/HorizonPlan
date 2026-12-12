@@ -716,7 +716,7 @@ private fun Notice(text: String) {
 @Composable
 private fun DoneContent(ui: VoiceUi.Done, viewModel: VoiceViewModel) {
     val locale = currentLocale()
-    val needsAttention = ui.placements.any { it.lateMinutes > 0 }
+    val needsAttention = ui.placements.any { it.lateMinutes > 0 } || ui.anchorRooms.any { it.pinnedClashes.isNotEmpty() }
     // Clean result: close by itself after a few seconds (Undo is available until then).
     LaunchedEffect(ui) {
         if (!needsAttention) {
@@ -728,6 +728,14 @@ private fun DoneContent(ui: VoiceUi.Done, viewModel: VoiceViewModel) {
         stringResource(if (ui.placements.size > 1) R.string.voice_added_many else R.string.voice_added_one, ui.placements.size),
         style = MaterialTheme.typography.titleMedium,
     )
+    val res = androidx.compose.ui.platform.LocalResources.current
+    ui.anchorRooms.forEach { room ->
+        Text(
+            com.abdelrahmanashraf.horizonplan.ui.settings.anchorRoomText(res, room),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (room.pinnedClashes.isNotEmpty()) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     ui.placements.filter { it.type != VoiceItemType.TASK }.forEach { p ->
         val d = p.draft ?: return@forEach
         Row(verticalAlignment = Alignment.Top) {

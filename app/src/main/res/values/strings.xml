@@ -319,6 +319,11 @@
     <string name="delete_history_title">Delete it and its history?</string>
     <string name="delete_history_text">All its time, done and missed, is removed from Insights and the calendar too.</string>
     <string name="deleted_with_history">Deleted, with its history.</string>
+    <plurals name="anchor_moved">
+        <item quantity="one">Moved %1$d item after %2$s.</item>
+        <item quantity="other">Moved %1$d items after %2$s.</item>
+    </plurals>
+    <string name="anchor_pinned_clash">Pinned %1$s overlaps %2$s and was kept.</string>
     <string name="headline_planned">Planned</string>
     <string name="headline_did">Did</string>
     <string name="headline_missed">%1$s of planned work was missed.</string>

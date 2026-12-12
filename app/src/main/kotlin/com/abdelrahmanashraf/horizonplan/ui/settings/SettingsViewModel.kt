@@ -44,9 +44,15 @@ data class SettingsUiState(
     val anchors: List<Anchor> = emptyList(),
     val anchorDraft: AnchorDraft? = null,
     val isBusy: Boolean = false,
+    /** What a newly saved anchor moved (shown once as a short note). */
+    val anchorRoom: com.abdelrahmanashraf.horizonplan.domain.repository.AnchorRoom? = null,
 )
 
-private data class SettingsLocal(val anchorDraft: AnchorDraft? = null, val isBusy: Boolean = false)
+private data class SettingsLocal(
+    val anchorDraft: AnchorDraft? = null,
+    val isBusy: Boolean = false,
+    val anchorRoom: com.abdelrahmanashraf.horizonplan.domain.repository.AnchorRoom? = null,
+)
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -81,7 +87,7 @@ class SettingsViewModel @Inject constructor(
         settingsRepository.settings,
         anchorRepository.observeAnchors(),
         local,
-    ) { s, a, l -> SettingsUiState(s, a, l.anchorDraft, l.isBusy) }
+    ) { s, a, l -> SettingsUiState(s, a, l.anchorDraft, l.isBusy, l.anchorRoom) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
     fun setPreset(preset: EnergyPreset) = persistAndReplan {
@@ -152,15 +158,33 @@ class SettingsViewModel @Inject constructor(
         val d = local.value.anchorDraft ?: return
         if (!d.isValid) return
         local.update { it.copy(anchorDraft = null) }
-        persistAndReplan {
-            anchorRepository.save(
-                Anchor(
-                    id = d.id, title = d.title.trim(), kind = d.kind, startMinute = d.startMinute,
-                    endMinute = d.endMinute, dayMask = d.dayMask, isActive = d.isActive,
-                ),
-            )
+        val anchor = Anchor(
+            id = d.id, title = d.title.trim(), kind = d.kind, startMinute = d.startMinute,
+            endMinute = d.endMinute, dayMask = d.dayMask, isActive = d.isActive,
+        )
+        if (!d.isActive) {
+            persistAndReplan { anchorRepository.save(anchor) }
+            return
+        }
+        // Planned work it covers moves right after it; nothing else is reshuffled.
+        viewModelScope.launch {
+            local.update { it.copy(isBusy = true) }
+            try {
+                val saved = anchorRepository.save(anchor)
+                val id = if (d.id != 0L) d.id else saved
+                val room = schedule.makeRoomForAnchor(id)
+                if (room.moved > 0 || room.pinnedClashes.isNotEmpty()) local.update { it.copy(anchorRoom = room) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                runCatching { schedule.planWeek() }
+            } finally {
+                local.update { it.copy(isBusy = false) }
+            }
         }
     }
+
+    fun anchorRoomShown() = local.update { it.copy(anchorRoom = null) }
 
     fun deleteAnchor(id: Long) {
         local.update { it.copy(anchorDraft = null) }

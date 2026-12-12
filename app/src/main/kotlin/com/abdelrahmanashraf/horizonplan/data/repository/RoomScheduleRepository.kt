@@ -212,6 +212,47 @@ class RoomScheduleRepository @Inject constructor(
     }
 
     // ------------------------------------------------------------------ internals
+    override suspend fun makeRoomForAnchor(anchorId: Long): com.abdelrahmanashraf.horizonplan.domain.repository.AnchorRoom = planningMutex.withLock {
+        val s = snapshot()
+        val anchor = s.anchors.firstOrNull { it.id == anchorId && it.isActive }
+            ?: return@withLock com.abdelrahmanashraf.horizonplan.domain.repository.AnchorRoom("", 0, emptyList())
+        val others = s.anchors.filter { it !== anchor }
+        var moved = 0
+        val clashes = mutableListOf<String>()
+        var overflow = false
+        val changedDays = mutableListOf<Long>()
+        val newBlocks = mutableListOf<com.abdelrahmanashraf.horizonplan.domain.model.ScheduledBlock>()
+        for (d in 0 until HORIZON_DAYS) {
+            val date = s.today.plusDays(d.toLong())
+            val ranges = com.abdelrahmanashraf.horizonplan.domain.planning.AnchorExpander.blockedRanges(listOf(anchor), date)
+            if (ranges.isEmpty()) continue
+            val day = date.toEpochDay()
+            val result = com.abdelrahmanashraf.horizonplan.domain.planning.AnchorMove.push(
+                blocks = s.blocks.filter { it.epochDay == day },
+                anchorRanges = ranges,
+                otherBusy = com.abdelrahmanashraf.horizonplan.domain.planning.AnchorExpander.blockedRanges(others, date),
+                nowMinute = if (d == 0) s.nowMinute else 0,
+            )
+            clashes += result.pinnedClashes.map { it.title }
+            if (!result.changed) continue
+            moved += result.moved.size
+            overflow = overflow || result.overflow.isNotEmpty()
+            changedDays += day
+            newBlocks += result.blocks
+        }
+        if (changedDays.isNotEmpty()) {
+            withContext(io) {
+                db.withTransaction {
+                    scheduleDao.deleteDays(changedDays)
+                    scheduleDao.insertAll(newBlocks.map { it.toEntity() })
+                }
+            }
+        }
+        // Work that no longer fits that day goes back to the planner.
+        if (overflow) planWeekLocked()
+        com.abdelrahmanashraf.horizonplan.domain.repository.AnchorRoom(anchor.title, moved, clashes.distinct())
+    }
+
     private suspend fun planWeekLocked(): PlanDiagnostics {
         val snapshot = snapshot()
         val outcome = withContext(default) { coordinator.planWeek(snapshot) }

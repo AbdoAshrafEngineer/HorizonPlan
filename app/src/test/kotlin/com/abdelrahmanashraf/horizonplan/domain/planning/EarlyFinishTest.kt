@@ -123,3 +123,44 @@ class ActualTimeTest {
         assertEquals(24 * 60, y.endMinute)
     }
 }
+
+class AnchorMoveTest {
+    private fun r(a: Int, b: Int) = com.abdelrahmanashraf.horizonplan.domain.engine.MinuteRange(a, b)
+    private fun b(id: Long, start: Int, dur: Int, pinned: Boolean = false, status: com.abdelrahmanashraf.horizonplan.domain.model.BlockStatus = com.abdelrahmanashraf.horizonplan.domain.model.BlockStatus.PLANNED) =
+        com.abdelrahmanashraf.horizonplan.domain.model.ScheduledBlock(id = id, epochDay = 1, startMinute = start, durationMinutes = dur, type = com.abdelrahmanashraf.horizonplan.domain.model.BlockType.TASK, title = "t$id", category = com.abdelrahmanashraf.horizonplan.domain.model.Category.CODE, cognitiveLoad = 2, priority = 3, itemKey = "T$id#0", isPinned = pinned, status = status)
+
+    @Test fun coveredWorkGoesRightAfterAndLaterWorkSlides() {
+        // Meeting 14-16 over a task 14:30-15:30; next task 16:00-17:00 slides to 17:00.
+        val res = AnchorMove.push(listOf(b(1, 870, 60), b(2, 960, 60), b(3, 600, 60)), listOf(r(840, 960)), emptyList(), 0)
+        val byId = res.blocks.associateBy { it.id }
+        assertEquals(960, byId[1]!!.startMinute)
+        assertEquals(1020, byId[2]!!.startMinute)
+        assertEquals(600, byId[3]!!.startMinute)   // before the meeting: untouched
+        assertEquals(2, res.moved.size)
+    }
+
+    @Test fun skipsOtherBusyTimeAndReportsOverflow() {
+        val res = AnchorMove.push(listOf(b(1, 840, 60), b(2, 1380, 50)), listOf(r(840, 900)), listOf(r(900, 960)), 0)
+        assertEquals(960, res.blocks.first { it.id == 1L }.startMinute)          // after the meeting and the prayer/event
+        val late = AnchorMove.push(listOf(b(1, 1380, 50)), listOf(r(1380, 1420)), emptyList(), 0)
+        assertEquals(1, late.overflow.size)                                      // no room before midnight
+    }
+
+    @Test fun pinnedStaysAndIsReported() {
+        val res = AnchorMove.push(listOf(b(1, 840, 60, pinned = true)), listOf(r(840, 960)), emptyList(), 0)
+        assertEquals(840, res.blocks.single().startMinute)
+        assertEquals(1, res.pinnedClashes.size)
+    }
+
+    @Test fun runningWorkSplitsAtTheAnchor() {
+        // Task 13:00-15:00, now 13:30, meeting 14:00-15:00: 13:00-14:00 kept, 60 min continue at 15:00.
+        val res = AnchorMove.push(listOf(b(1, 780, 120)), listOf(r(840, 900)), emptyList(), 810)
+        val parts = res.blocks.sortedBy { it.startMinute }
+        assertEquals(listOf(780 to 60, 900 to 60), parts.map { it.startMinute to it.durationMinutes })
+    }
+
+    @Test fun nothingCoveredNothingChanges() {
+        val res = AnchorMove.push(listOf(b(1, 600, 60)), listOf(r(840, 900)), emptyList(), 0)
+        assertEquals(false, res.changed)
+    }
+}

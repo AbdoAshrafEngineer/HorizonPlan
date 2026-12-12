@@ -81,10 +81,18 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val settings = state.settings
     var advancedOpen by rememberSaveable { mutableStateOf(false) }
+    val snackbar = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
+    val resources = androidx.compose.ui.platform.LocalResources.current
+    androidx.compose.runtime.LaunchedEffect(state.anchorRoom) {
+        val room = state.anchorRoom ?: return@LaunchedEffect
+        viewModel.anchorRoomShown()
+        snackbar.showSnackbar(anchorRoomText(resources, room), duration = androidx.compose.material3.SnackbarDuration.Long)
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = { TopAppBar(title = { Text(stringResource(R.string.settings_title)) }) },
+        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) },
     ) { padding ->
         LazyColumn(
             modifier = Modifier.padding(padding).fillMaxSize(),
@@ -443,3 +451,11 @@ private fun AnchorEditorDialog(
     }
 }
 
+
+/** "Moved 2 items after Meeting." plus a warning for pinned work the anchor covers. */
+internal fun anchorRoomText(res: android.content.res.Resources, room: com.abdelrahmanashraf.horizonplan.domain.repository.AnchorRoom): String {
+    val parts = mutableListOf<String>()
+    if (room.moved > 0) parts += res.getQuantityString(R.plurals.anchor_moved, room.moved, room.moved, room.anchorTitle)
+    if (room.pinnedClashes.isNotEmpty()) parts += res.getString(R.string.anchor_pinned_clash, room.pinnedClashes.joinToString(", "), room.anchorTitle)
+    return parts.joinToString(" ")
+}
