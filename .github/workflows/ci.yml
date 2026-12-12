@@ -108,10 +108,19 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: chmod +x gradlew && ./gradlew :app:connectedDebugAndroidTest || { find app/build/outputs/androidTest-results -name '*.xml' -exec grep -h -B2 -A12 -E '<failure|<error' {} + | head -200; find app/build/outputs/androidTest-results -name '*.txt' -exec tail -40 {} +; exit 1; }
+          script: |
+            chmod +x gradlew && ./gradlew :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || { find app/build/outputs/androidTest-results -name '*.xml' -exec grep -h -B2 -A12 -E '<failure|<error' {} + | head -200; find app/build/outputs/androidTest-results -name '*.txt' -exec tail -40 {} +; exit 1; }
+            adb pull /sdcard/Android/data/com.abdelrahmanashraf.horizonplan.debug/files/screens screens || true
       - name: Upload device test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: device-test-reports
           path: app/build/reports/androidTests/
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screens/
+          if-no-files-found: ignore
