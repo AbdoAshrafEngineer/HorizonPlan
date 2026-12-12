@@ -46,6 +46,24 @@ fun formatClock(minuteOfDay: Int, locale: Locale): String {
     )
 }
 
+/** True when the locale shows times with AM/PM. */
+fun uses12Hour(locale: Locale): Boolean =
+    java.time.format.DateTimeFormatterBuilder.getLocalizedDateTimePattern(null, FormatStyle.SHORT, java.time.chrono.IsoChronology.INSTANCE, locale).contains('a')
+
+/** Short hour label for the timeline gutter: "7 AM" or "07:00". */
+fun formatHour(hour: Int, locale: Locale): String =
+    LocalTime.of(hour.coerceIn(0, 23), 0).format(
+        DateTimeFormatter.ofPattern(if (uses12Hour(locale)) "h a" else "HH:mm", locale).withDecimalStyle(DecimalStyle.of(locale)),
+    )
+
+/** Time without AM/PM, for tight spots like the "now" chip: "10:40". */
+fun formatClockCompact(minuteOfDay: Int, locale: Locale): String {
+    val m = minuteOfDay.coerceIn(0, 24 * 60 - 1)
+    return LocalTime.of(m / 60, m % 60).format(
+        DateTimeFormatter.ofPattern(if (uses12Hour(locale)) "h:mm" else "HH:mm", locale).withDecimalStyle(DecimalStyle.of(locale)),
+    )
+}
+
 fun formatDate(date: LocalDate, locale: Locale, pattern: String = "EEE d MMM"): String =
     date.format(DateTimeFormatter.ofPattern(pattern, locale).withDecimalStyle(DecimalStyle.of(locale)))
 

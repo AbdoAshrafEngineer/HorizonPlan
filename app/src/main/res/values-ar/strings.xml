@@ -335,6 +335,7 @@
     <string name="now_until">الآن · حتى %1$s</string>
     <string name="next_at">التالي · %1$s</string>
     <string name="free_gap">وقت فارغ %1$s</string>
+    <string name="done_short">تم</string>
     <string name="headline_planned">المخطط</string>
     <string name="headline_did">المنجز</string>
     <string name="headline_missed">فاتك %1$s من العمل المخطط.</string>

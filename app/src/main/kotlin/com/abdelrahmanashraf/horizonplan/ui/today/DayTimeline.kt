@@ -156,9 +156,10 @@ fun DayTimeline(
 
             // Hour labels, centred on their line.
             val labelHalf = with(density) { 7.dp.roundToPx() }
+            val locale = com.abdelrahmanashraf.horizonplan.ui.common.currentLocale()
             for (hour in 0..23) {
                 Text(
-                    clock(hour * 60),
+                    com.abdelrahmanashraf.horizonplan.ui.common.formatHour(hour, locale),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.End,
@@ -289,7 +290,11 @@ fun DayTimeline(
                     .height(16.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text(clock(nowMinute), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    Text(
+                        com.abdelrahmanashraf.horizonplan.ui.common.formatClockCompact(nowMinute, com.abdelrahmanashraf.horizonplan.ui.common.currentLocale()),
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                    )
                 }
             }
             Box(
@@ -437,7 +442,7 @@ private fun TimelineBlock(block: ScheduledBlock, onClick: () -> Unit) {
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        Text("$time$status", style = MaterialTheme.typography.labelSmall, color = content.copy(alpha = 0.75f), maxLines = 1)
+                        Text(clock(block.startMinute), style = MaterialTheme.typography.labelSmall, color = content.copy(alpha = 0.75f), maxLines = 1)
                         BlockMarks(block.isPinned, done, pinnedCd, doneCd)
                     }
                     // Short (5-19 min): the title only; the time is in the accessibility label.

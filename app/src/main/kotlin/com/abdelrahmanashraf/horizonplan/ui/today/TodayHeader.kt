@@ -81,12 +81,10 @@ internal fun DayHeader(
                 val did = state.didMinutes
                 ProgressRing(fraction = if (planned > 0) did / planned.toFloat() else 0f, label = if (planned > 0) "${Math.round(100.0 * did / planned)}%" else "–")
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                    Text(
-                        stringResource(R.string.day_summary, durationText(planned), durationText(did)),
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Stat(stringResource(R.string.headline_planned), durationText(planned))
+                        Stat(stringResource(R.string.headline_did), durationText(did))
+                    }
                     PhoneLine(state, actions)
                 }
                 if (!state.date.isAfter(state.today)) {
@@ -209,7 +207,7 @@ private fun NowLine(current: ScheduledBlock?, next: ScheduledBlock?, actions: To
             ) {
                 Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(4.dp))
-                FitText(stringResource(R.string.block_mark_done))
+                Text(stringResource(R.string.done_short), maxLines = 1)
             }
         } else {
             FilledTonalButton(
@@ -219,9 +217,18 @@ private fun NowLine(current: ScheduledBlock?, next: ScheduledBlock?, actions: To
             ) {
                 Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(4.dp))
-                FitText(stringResource(R.string.quick_window_start))
+                Text(stringResource(R.string.quick_window_start), maxLines = 1)
             }
         }
+    }
+}
+
+/** "Planned" over "1h 30m": label small and muted, value bold. */
+@Composable
+private fun Stat(label: String, value: String) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
