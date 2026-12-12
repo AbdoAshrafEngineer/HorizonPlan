@@ -169,9 +169,9 @@ fun TimePickerDialog(
 fun DatePickerSheet(
     initial: LocalDate,
     onDismiss: () -> Unit,
-    onConfirm: (LocalDate) -> Unit,
     /** Last day that can be picked (null: any). */
     latest: LocalDate? = null,
+    onConfirm: (LocalDate) -> Unit,
 ) {
     val state = rememberDatePickerState(
         initialSelectedDateMillis = initial.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
