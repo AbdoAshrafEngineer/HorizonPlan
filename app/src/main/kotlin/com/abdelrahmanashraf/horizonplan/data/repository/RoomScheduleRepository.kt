@@ -146,6 +146,37 @@ class RoomScheduleRepository @Inject constructor(
         if (freedSlot) planWeekLocked()
     }
 
+    override suspend fun moveToDay(blockId: Long, date: LocalDate): LocalDate? = planningMutex.withLock {
+        val today = time.today()
+        val target = date.coerceIn(today, today.plusDays(HORIZON_DAYS - 1L))
+        val (from, newDeadline) = withContext(io) {
+            db.withTransaction {
+                val block = scheduleDao.getById(blockId) ?: return@withTransaction null
+                if (block.status != BlockStatus.PLANNED || block.type == BlockType.BREAK || block.epochDay == target.toEpochDay()) return@withTransaction null
+                // Same time of day if it is still ahead; the day's re-plan then finds the best free time.
+                val start = if (target == today) maxOf(block.startMinute, ((time.nowMinute() + 4) / 5) * 5) else block.startMinute
+                scheduleDao.update(
+                    block.copy(
+                        epochDay = target.toEpochDay(),
+                        startMinute = start.coerceAtMost(MINUTES_PER_DAY - block.durationMinutes),
+                        isPinned = false,
+                    ),
+                )
+                var moved: LocalDate? = null
+                block.taskId?.let { taskDao.getById(it) }?.let { task ->
+                    if (task.deadlineEpochDay < target.toEpochDay()) {
+                        taskDao.update(task.copy(deadlineEpochDay = target.toEpochDay()))
+                        moved = target
+                    }
+                }
+                LocalDate.ofEpochDay(block.epochDay) to moved
+            }
+        } ?: return@withLock null
+        reoptimizeLocked(target)
+        if (from >= today) reoptimizeLocked(from)  // the freed time on the old day is used by its other work
+        newDeadline
+    }
+
     override suspend fun undoDone(blockId: Long) {
         planningMutex.withLock {
             val changed = withContext(io) {

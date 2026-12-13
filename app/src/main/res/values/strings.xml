@@ -341,6 +341,10 @@
     <string name="next_at">NEXT · %1$s</string>
     <string name="free_gap">Free %1$s</string>
     <string name="done_short">Done</string>
+    <string name="block_move_day">Move to another day</string>
+    <string name="moved_to_day">Moved to %1$s.</string>
+    <string name="moved_deadline_too">Deadline moved to %1$s too.</string>
+    <string name="show_day">Show</string>
     <string name="headline_planned">Planned</string>
     <string name="headline_did">Did</string>
     <string name="headline_missed">%1$s of planned work was missed.</string>

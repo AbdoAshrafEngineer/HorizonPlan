@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.EventAvailable
@@ -140,6 +141,7 @@ fun TodayRoute(onOpenInsights: () -> Unit = {}, viewModel: TodayViewModel = hilt
                 editing = block
             },
             onLogWork = { logging = true },
+            onMoveToDay = { block, day -> viewModel.moveToDay(block.id, day) },
             onOpenDayInsights = { day ->
                 com.abdelrahmanashraf.horizonplan.ui.insights.InsightsDayRequest.day = day
                 onOpenInsights()
@@ -236,6 +238,7 @@ data class TodayActions(
     val onDeleteBlock: (ScheduledBlock) -> Unit = {},
     val onEditDone: (ScheduledBlock) -> Unit = {},
     val onLogWork: () -> Unit = {},
+    val onMoveToDay: (ScheduledBlock, java.time.LocalDate) -> Unit = { _, _ -> },
     val onOpenDayInsights: (java.time.LocalDate) -> Unit = {},
 )
 
@@ -276,8 +279,18 @@ fun TodayScreen(
                 resources.getString(R.string.reopt_result, message.millis.toInt())
             }
             is TodayMessage.Failure -> resources.getString(R.string.error_generic, message.detail)
+            is TodayMessage.MovedToDay -> {
+                val day = formatDate(message.day, currentLocaleOf(resources), "EEEE d MMM")
+                resources.getString(R.string.moved_to_day, day) +
+                    (message.newDeadline?.let { " " + resources.getString(R.string.moved_deadline_too, day) } ?: "")
+            }
         }
-        snackbar.showSnackbar(text)
+        val result = snackbar.showSnackbar(
+            text,
+            actionLabel = if (message is TodayMessage.MovedToDay) resources.getString(R.string.show_day) else null,
+            duration = if (message is TodayMessage.MovedToDay) androidx.compose.material3.SnackbarDuration.Long else androidx.compose.material3.SnackbarDuration.Short,
+        )
+        if (message is TodayMessage.MovedToDay && result == androidx.compose.material3.SnackbarResult.ActionPerformed) actions.onPickDay(message.day)
         actions.onMessageShown()
     }
     val hasWork = state.blocks.any { it.type != BlockType.BREAK }
@@ -381,7 +394,7 @@ fun TodayScreen(
     }
 
     state.selectedBlock?.let { block ->
-        BlockActionsSheet(block = block, nowMinute = if (state.isToday) state.nowMinute else if (state.isPast) 24 * 60 else 0, canStartNow = state.isToday, actions = actions)
+        BlockActionsSheet(block = block, nowMinute = if (state.isToday) state.nowMinute else if (state.isPast) 24 * 60 else 0, canStartNow = state.isToday, today = state.today, actions = actions)
     }
     state.quick?.let { quick -> QuickWindowSheet(quick = quick, actions = actions) }
 }
@@ -406,7 +419,20 @@ private fun EmptyToday(isBusy: Boolean, onPlanWeek: () -> Unit) {
 }
 
 @Composable
-private fun BlockActionsSheet(block: ScheduledBlock, nowMinute: Int, canStartNow: Boolean, actions: TodayActions) {
+private fun BlockActionsSheet(block: ScheduledBlock, nowMinute: Int, canStartNow: Boolean, today: java.time.LocalDate, actions: TodayActions) {
+    var pickMoveDay by rememberSaveable(block.id) { mutableStateOf(false) }
+    if (pickMoveDay) {
+        com.abdelrahmanashraf.horizonplan.ui.common.DatePickerSheet(
+            initial = maxOf(today, java.time.LocalDate.ofEpochDay(block.epochDay)).plusDays(1).coerceAtMost(today.plusDays(com.abdelrahmanashraf.horizonplan.domain.planning.HORIZON_DAYS - 1L)),
+            onDismiss = { pickMoveDay = false },
+            earliest = today,
+            latest = today.plusDays(com.abdelrahmanashraf.horizonplan.domain.planning.HORIZON_DAYS - 1L),
+            onConfirm = {
+                pickMoveDay = false
+                actions.onMoveToDay(block, it)
+            },
+        )
+    }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var pickTime by rememberSaveable { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = actions.onDismissBlock, sheetState = sheetState) {
@@ -496,6 +522,13 @@ private fun BlockActionsSheet(block: ScheduledBlock, nowMinute: Int, canStartNow
                     Spacer(Modifier.size(8.dp))
                     Text(stringResource(R.string.block_set_time))
                 }
+                if (block.type != BlockType.BREAK) {
+                    OutlinedButton(onClick = { pickMoveDay = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("move_day")) {
+                        Icon(Icons.Outlined.CalendarMonth, contentDescription = null)
+                        Spacer(Modifier.size(8.dp))
+                        Text(stringResource(R.string.block_move_day))
+                    }
+                }
             }
         }
     }
@@ -559,3 +592,6 @@ private fun QuickPresets(selected: Int, onSelect: (Int) -> Unit) {
     }
 }
 
+
+/** The app's locale from resources (for text built outside composition). */
+private fun currentLocaleOf(resources: android.content.res.Resources): java.util.Locale = resources.configuration.locales[0]

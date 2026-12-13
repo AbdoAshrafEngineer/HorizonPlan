@@ -91,6 +91,12 @@ interface ScheduleRepository {
      */
     suspend fun makeRoomForAnchor(anchorId: Long): AnchorRoom = AnchorRoom("", 0, emptyList())
 
+    /**
+     * Moves one planned block to another day (today .. the last planned day); the planner picks its time there.
+     * When that day is after the task's deadline, the deadline moves too: the new deadline is returned.
+     */
+    suspend fun moveToDay(blockId: Long, date: java.time.LocalDate): java.time.LocalDate? = null
+
     /** Done -> not done: its work goes back to the plan (missed if its time has passed). */
     suspend fun undoDone(blockId: Long) {}
 

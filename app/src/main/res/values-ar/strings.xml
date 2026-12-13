@@ -336,6 +336,10 @@
     <string name="next_at">التالي · %1$s</string>
     <string name="free_gap">وقت فارغ %1$s</string>
     <string name="done_short">تم</string>
+    <string name="block_move_day">نقل إلى يوم آخر</string>
+    <string name="moved_to_day">نُقلت إلى %1$s.</string>
+    <string name="moved_deadline_too">ونُقل الموعد النهائي إلى %1$s أيضًا.</string>
+    <string name="show_day">عرض</string>
     <string name="headline_planned">المخطط</string>
     <string name="headline_did">المنجز</string>
     <string name="headline_missed">فاتك %1$s من العمل المخطط.</string>

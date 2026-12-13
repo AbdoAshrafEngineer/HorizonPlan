@@ -144,4 +144,15 @@ class TodayScreenTest {
         assertEquals(day, insightsDay)
         compose.onNodeWithTag("log_work").assertIsDisplayed()
     }
+
+    @Test
+    fun plannedBlockOffersMoveToAnotherDay() {
+        compose.setContent {
+            HorizonTheme(dynamicColor = false) {
+                TodayScreen(state = TodayUiState(date = LocalDate.of(2026, 12, 13), nowMinute = 8 * 60, blocks = listOf(block), selectedBlock = block), actions = TodayActions())
+            }
+        }
+        compose.onNodeWithTag("move_day").performScrollTo().assertIsDisplayed().performClick()
+        compose.waitForIdle()
+    }
 }

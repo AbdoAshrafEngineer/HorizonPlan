@@ -44,6 +44,8 @@ data class QuickWindowState(
 sealed interface TodayMessage {
     data class Reoptimized(val millis: Long, val deferredCount: Int) : TodayMessage
     data class Failure(val detail: String) : TodayMessage
+    /** A block went to another day; [newDeadline] is set when the task's deadline moved with it. */
+    data class MovedToDay(val day: LocalDate, val newDeadline: LocalDate?) : TodayMessage
 }
 
 /** Phone time for Today (null when tracking is off). */
@@ -183,6 +185,14 @@ class TodayViewModel @Inject constructor(
     fun showDay(date: LocalDate) {
         selectBlock(null)
         picked.value = date.takeIf { it != time.today() }
+    }
+
+    fun moveToDay(blockId: Long, day: LocalDate) {
+        selectBlock(null)
+        runBusy {
+            val deadline = schedule.moveToDay(blockId, day)
+            local.update { it.copy(message = TodayMessage.MovedToDay(day, deadline)) }
+        }
     }
 
     fun undoDone(blockId: Long) {
