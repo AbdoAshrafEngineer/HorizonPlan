@@ -23,11 +23,26 @@ object ActualTime {
     /** Done tapped more than this after the planned end: ask how long it really took. */
     const val ASK_AFTER_MINUTES = 15
 
-    /** Late (well past its end) or missed work: the user is asked for the real time instead of guessing. */
+    /**
+     * Ask for the real time unless Done is tapped right at the planned end (up to [ASK_AFTER_MINUTES] after it):
+     * finished early (or not started yet), late, missed, or another day.
+     */
     fun askOnDone(block: ScheduledBlock, todayEpochDay: Long, nowMinute: Int): Boolean =
         block.status == com.abdelrahmanashraf.horizonplan.domain.model.BlockStatus.MISSED ||
-            block.epochDay < todayEpochDay ||
-            (block.epochDay == todayEpochDay && nowMinute > block.endMinute + ASK_AFTER_MINUTES)
+            block.epochDay != todayEpochDay ||
+            nowMinute < block.endMinute ||
+            nowMinute > block.endMinute + ASK_AFTER_MINUTES
+
+    /** Done with a said time before the work's planned start (later today or another day ahead): it is placed ending now. */
+    fun doneAhead(block: ScheduledBlock, actual: Int, todayEpochDay: Long, nowMinute: Int): ScheduledBlock? {
+        val notStarted = block.epochDay > todayEpochDay || (block.epochDay == todayEpochDay && block.startMinute >= nowMinute)
+        if (!notStarted) return null
+        val start = (nowMinute - actual).coerceAtLeast(0)
+        return block.copy(
+            epochDay = todayEpochDay, startMinute = start, durationMinutes = (nowMinute - start).coerceAtLeast(1),
+            plannedMinutes = block.plannedOrDuration, status = com.abdelrahmanashraf.horizonplan.domain.model.BlockStatus.DONE, isPinned = false,
+        )
+    }
 
     /** What the "how long did it take?" sheet starts with: planned start to now for today, else the plan. */
     fun prefill(block: ScheduledBlock, todayEpochDay: Long, nowMinute: Int): Int =
@@ -38,7 +53,8 @@ object ActualTime {
      * kept inside its day. The plan is remembered in plannedMinutes.
      */
     fun stretched(block: ScheduledBlock, actual: Int, todayEpochDay: Long, nowMinute: Int): ScheduledBlock {
-        if (actual == block.durationMinutes) return block
+        val endsAfterNow = block.epochDay == todayEpochDay && block.startMinute + actual > nowMinute
+        if (actual == block.durationMinutes && !endsAfterNow) return block
         var start = block.startMinute
         if (block.epochDay == todayEpochDay && start + actual > nowMinute) start = (nowMinute - actual).coerceAtLeast(0)
         val duration = actual.coerceAtMost(24 * 60 - start).coerceAtLeast(1)

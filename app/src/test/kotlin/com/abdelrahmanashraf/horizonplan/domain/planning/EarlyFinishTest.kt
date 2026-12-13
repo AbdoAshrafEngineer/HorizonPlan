@@ -103,9 +103,13 @@ class ActualTimeTest {
 
     @Test fun asksOnlyForLateOrMissedWork() {
         assertEquals(false, ActualTime.askOnDone(b(today, 9 * 60, 60), today, 10 * 60 + 10))   // 10 min after the end: no
+        assertEquals(false, ActualTime.askOnDone(b(today, 9 * 60, 60), today, 10 * 60))        // right at the end: no
+        assertEquals(true, ActualTime.askOnDone(b(today, 9 * 60, 60), today, 9 * 60 + 58))     // 2 min early: ask
+        assertEquals(40, ActualTime.prefill(b(today, 9 * 60, 60), today, 9 * 60 + 40))         // prefilled with the real time
+        assertEquals(60, ActualTime.prefill(b(today, 18 * 60, 60), today, 9 * 60 + 40))        // not started yet: the plan
         assertEquals(true, ActualTime.askOnDone(b(today, 9 * 60, 60), today, 12 * 60 + 30))    // 2.5 h after the end
         assertEquals(true, ActualTime.askOnDone(b(today - 1, 9 * 60, 60), today, 8 * 60))      // from yesterday
-        assertEquals(false, ActualTime.askOnDone(b(today + 1, 9 * 60, 60), today, 8 * 60))     // future: early finish
+        assertEquals(true, ActualTime.askOnDone(b(today + 1, 9 * 60, 60), today, 8 * 60))      // future day: ask, prefilled with the plan
         assertEquals(210, ActualTime.prefill(b(today, 9 * 60, 60), today, 12 * 60 + 30))       // 9:00 -> 12:30
         assertEquals(60, ActualTime.prefill(b(today - 1, 9 * 60, 60), today, 12 * 60))
     }
@@ -162,5 +166,29 @@ class AnchorMoveTest {
     @Test fun nothingCoveredNothingChanges() {
         val res = AnchorMove.push(listOf(b(1, 600, 60)), listOf(r(840, 900)), emptyList(), 0)
         assertEquals(false, res.changed)
+    }
+}
+
+class DoneAheadTest {
+    private val today = 20_000L
+    private fun b(day: Long, start: Int, dur: Int) =
+        com.abdelrahmanashraf.horizonplan.domain.model.ScheduledBlock(epochDay = day, startMinute = start, durationMinutes = dur, type = com.abdelrahmanashraf.horizonplan.domain.model.BlockType.TASK, title = "t", category = com.abdelrahmanashraf.horizonplan.domain.model.Category.CODE, cognitiveLoad = 2, priority = 3, itemKey = "T1#0")
+
+    @Test fun notStartedWorkEndsNowWithTheSaidTime() {
+        val m = ActualTime.doneAhead(b(today + 2, 9 * 60, 60), 45, today, 15 * 60)!!
+        assertEquals(today, m.epochDay)
+        assertEquals(15 * 60 - 45, m.startMinute)
+        assertEquals(15 * 60, m.endMinute)
+        assertEquals(60, m.plannedMinutes)
+        assertNull(ActualTime.doneAhead(b(today, 9 * 60, 60), 45, today, 9 * 60 + 40))   // already running: stays in place
+    }
+
+    @Test fun moreThanPassedMeansItStartedEarlier() {
+        val s = ActualTime.stretched(b(today, 9 * 60, 60), 60, today, 9 * 60 + 40)
+        assertEquals(8 * 60 + 40, s.startMinute)
+        assertEquals(9 * 60 + 40, s.endMinute)
+        val shorter = ActualTime.stretched(b(today, 9 * 60, 60), 40, today, 9 * 60 + 40)
+        assertEquals(9 * 60, shorter.startMinute)
+        assertEquals(9 * 60 + 40, shorter.endMinute)
     }
 }

@@ -94,12 +94,16 @@ class RoomScheduleRepository @Inject constructor(
                 val now = time.nowMinute()
                 val actual = givenActual?.coerceIn(1, 24 * 60)
                     ?: com.abdelrahmanashraf.horizonplan.domain.planning.ActualTime.of(block.toDomain(), todayDay, now)
-                val early = if (givenActual != null) null else com.abdelrahmanashraf.horizonplan.domain.planning.EarlyFinish.moved(block.toDomain(), todayDay, now)
+                val early = if (givenActual != null) {
+                    com.abdelrahmanashraf.horizonplan.domain.planning.ActualTime.doneAhead(block.toDomain(), actual, todayDay, now)
+                } else {
+                    com.abdelrahmanashraf.horizonplan.domain.planning.EarlyFinish.moved(block.toDomain(), todayDay, now)
+                }
                 val doneBlock = early ?: com.abdelrahmanashraf.horizonplan.domain.planning.ActualTime.stretched(
                     block.toDomain().copy(status = BlockStatus.DONE), actual, todayDay, now,
                 )
-                // Ran over today: later work it now covers is moved to the next free time.
-                freedSlot = early != null || (block.epochDay == todayDay && doneBlock.endMinute > block.startMinute + block.durationMinutes)
+                // Finished early (time freed: later work moves up) or ran over (later work it covers moves on): re-plan.
+                freedSlot = early != null || (block.epochDay == todayDay && doneBlock.endMinute != block.startMinute + block.durationMinutes)
                 scheduleDao.update(doneBlock.toEntity().copy(actualMinutes = actual))
                 when (block.type) {
                     BlockType.TASK -> block.taskId?.let { taskId ->
