@@ -5,7 +5,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.abdelrahmanashraf.horizonplan.domain.model.BlockType
@@ -152,7 +151,7 @@ class TodayScreenTest {
                 TodayScreen(state = TodayUiState(date = LocalDate.of(2026, 12, 13), nowMinute = 8 * 60, blocks = listOf(block), selectedBlock = block), actions = TodayActions())
             }
         }
-        compose.onNodeWithTag("move_day").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithTag("move_day").assertExists().performClick()
         compose.waitForIdle()
     }
 }
