@@ -158,9 +158,9 @@ class TodayScreenTest {
 
     @Test
     fun longBlockSplitsHalfToTheNextDayByDefault() {
-        val long = block.copy(durationMinutes = 120)
-        var split: Triple<Long, Int, LocalDate>? = null
         val day = LocalDate.of(2026, 12, 13)
+        val long = block.copy(durationMinutes = 120, epochDay = day.toEpochDay())
+        var split: Triple<Long, Int, LocalDate>? = null
         compose.setContent {
             HorizonTheme(dynamicColor = false) {
                 TodayScreen(
