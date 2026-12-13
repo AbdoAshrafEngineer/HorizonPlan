@@ -97,6 +97,12 @@ interface ScheduleRepository {
      */
     suspend fun moveToDay(blockId: Long, date: java.time.LocalDate): java.time.LocalDate? = null
 
+    /**
+     * Splits a planned block: the first part stays (same start), [moveMinutes] go to [date] (same day allowed),
+     * where the planner picks the time. Parts are at least 15 minutes. Returns the new deadline if it moved.
+     */
+    suspend fun splitBlock(blockId: Long, moveMinutes: Int, date: java.time.LocalDate): java.time.LocalDate? = null
+
     /** Done -> not done: its work goes back to the plan (missed if its time has passed). */
     suspend fun undoDone(blockId: Long) {}
 

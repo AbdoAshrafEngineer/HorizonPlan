@@ -340,6 +340,12 @@
     <string name="moved_to_day">نُقلت إلى %1$s.</string>
     <string name="moved_deadline_too">ونُقل الموعد النهائي إلى %1$s أيضًا.</string>
     <string name="show_day">عرض</string>
+    <string name="block_split">تقسيم</string>
+    <string name="split_move_label">نقل</string>
+    <string name="split_keep">يبقى %1$s هنا، من %2$s.</string>
+    <string name="split_to_day">إلى: %1$s</string>
+    <string name="split_same_day">نفس اليوم، لاحقًا</string>
+    <string name="split_done">نُقل %1$s إلى %2$s.</string>
     <string name="headline_planned">المخطط</string>
     <string name="headline_did">المنجز</string>
     <string name="headline_missed">فاتك %1$s من العمل المخطط.</string>

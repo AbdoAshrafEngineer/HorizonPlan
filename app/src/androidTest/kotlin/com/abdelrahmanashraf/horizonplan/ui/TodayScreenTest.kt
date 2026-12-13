@@ -155,4 +155,22 @@ class TodayScreenTest {
         compose.onNodeWithTag("move_day").assertExists().performClick()
         compose.waitForIdle()
     }
+
+    @Test
+    fun longBlockSplitsHalfToTheNextDayByDefault() {
+        val long = block.copy(durationMinutes = 120)
+        var split: Triple<Long, Int, LocalDate>? = null
+        val day = LocalDate.of(2026, 12, 13)
+        compose.setContent {
+            HorizonTheme(dynamicColor = false) {
+                TodayScreen(
+                    state = TodayUiState(date = day, nowMinute = 6 * 60, blocks = listOf(long), selectedBlock = long),
+                    actions = TodayActions(onSplit = { b, m, d -> split = Triple(b.id, m, d) }),
+                )
+            }
+        }
+        compose.onNodeWithTag("split_block").performClick()
+        compose.onNodeWithTag("split_confirm").performClick()
+        assertEquals(Triple(42L, 60, day.plusDays(1)), split)
+    }
 }

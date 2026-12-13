@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.automirrored.outlined.CallSplit
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.EventAvailable
@@ -142,6 +143,7 @@ fun TodayRoute(onOpenInsights: () -> Unit = {}, viewModel: TodayViewModel = hilt
             },
             onLogWork = { logging = true },
             onMoveToDay = { block, day -> viewModel.moveToDay(block.id, day) },
+            onSplit = { block, minutes, day -> viewModel.split(block.id, minutes, day) },
             onOpenDayInsights = { day ->
                 com.abdelrahmanashraf.horizonplan.ui.insights.InsightsDayRequest.day = day
                 onOpenInsights()
@@ -239,6 +241,7 @@ data class TodayActions(
     val onEditDone: (ScheduledBlock) -> Unit = {},
     val onLogWork: () -> Unit = {},
     val onMoveToDay: (ScheduledBlock, java.time.LocalDate) -> Unit = { _, _ -> },
+    val onSplit: (ScheduledBlock, Int, java.time.LocalDate) -> Unit = { _, _, _ -> },
     val onOpenDayInsights: (java.time.LocalDate) -> Unit = {},
 )
 
@@ -279,6 +282,14 @@ fun TodayScreen(
                 resources.getString(R.string.reopt_result, message.millis.toInt())
             }
             is TodayMessage.Failure -> resources.getString(R.string.error_generic, message.detail)
+            is TodayMessage.Split -> {
+                val day = formatDate(message.day, currentLocaleOf(resources), "EEEE d MMM")
+                val m = message.minutes
+                val amount = if (m >= 60 && m % 60 != 0) resources.getString(R.string.duration_h_m, m / 60, m % 60)
+                    else if (m >= 60) resources.getString(R.string.duration_h, m / 60) else resources.getString(R.string.duration_m, m)
+                resources.getString(R.string.split_done, amount, day) +
+                    (message.newDeadline?.let { " " + resources.getString(R.string.moved_deadline_too, day) } ?: "")
+            }
             is TodayMessage.MovedToDay -> {
                 val day = formatDate(message.day, currentLocaleOf(resources), "EEEE d MMM")
                 resources.getString(R.string.moved_to_day, day) +
@@ -287,10 +298,16 @@ fun TodayScreen(
         }
         val result = snackbar.showSnackbar(
             text,
-            actionLabel = if (message is TodayMessage.MovedToDay) resources.getString(R.string.show_day) else null,
-            duration = if (message is TodayMessage.MovedToDay) androidx.compose.material3.SnackbarDuration.Long else androidx.compose.material3.SnackbarDuration.Short,
+            actionLabel = if (message is TodayMessage.MovedToDay || message is TodayMessage.Split) resources.getString(R.string.show_day) else null,
+            duration = if (message is TodayMessage.MovedToDay || message is TodayMessage.Split) androidx.compose.material3.SnackbarDuration.Long else androidx.compose.material3.SnackbarDuration.Short,
         )
-        if (message is TodayMessage.MovedToDay && result == androidx.compose.material3.SnackbarResult.ActionPerformed) actions.onPickDay(message.day)
+        if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+            when (message) {
+                is TodayMessage.MovedToDay -> actions.onPickDay(message.day)
+                is TodayMessage.Split -> actions.onPickDay(message.day)
+                else -> Unit
+            }
+        }
         actions.onMessageShown()
     }
     val hasWork = state.blocks.any { it.type != BlockType.BREAK }
@@ -421,6 +438,19 @@ private fun EmptyToday(isBusy: Boolean, onPlanWeek: () -> Unit) {
 @Composable
 private fun BlockActionsSheet(block: ScheduledBlock, nowMinute: Int, canStartNow: Boolean, today: java.time.LocalDate, actions: TodayActions) {
     var pickMoveDay by rememberSaveable(block.id) { mutableStateOf(false) }
+    var splitting by rememberSaveable(block.id) { mutableStateOf(false) }
+    if (splitting) {
+        SplitDialog(
+            block = block,
+            today = today,
+            nowMinute = nowMinute,
+            onDismiss = { splitting = false },
+            onSplit = { minutes, day ->
+                splitting = false
+                actions.onSplit(block, minutes, day)
+            },
+        )
+    }
     if (pickMoveDay) {
         com.abdelrahmanashraf.horizonplan.ui.common.DatePickerSheet(
             initial = maxOf(today, java.time.LocalDate.ofEpochDay(block.epochDay)).plusDays(1).coerceAtMost(today.plusDays(com.abdelrahmanashraf.horizonplan.domain.planning.HORIZON_DAYS - 1L)),
@@ -523,10 +553,19 @@ private fun BlockActionsSheet(block: ScheduledBlock, nowMinute: Int, canStartNow
                     Text(stringResource(R.string.block_set_time))
                 }
                 if (block.type != BlockType.BREAK) {
-                    OutlinedButton(onClick = { pickMoveDay = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("move_day")) {
-                        Icon(Icons.Outlined.CalendarMonth, contentDescription = null)
-                        Spacer(Modifier.size(8.dp))
-                        Text(stringResource(R.string.block_move_day))
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { pickMoveDay = true }, modifier = Modifier.weight(1f).testTag("move_day")) {
+                            Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.size(6.dp))
+                            FitText(stringResource(R.string.block_move_day))
+                        }
+                        if (com.abdelrahmanashraf.horizonplan.domain.planning.SplitRules.canSplit(block, today.toEpochDay(), if (block.epochDay == today.toEpochDay()) nowMinute else 0)) {
+                            OutlinedButton(onClick = { splitting = true }, modifier = Modifier.weight(1f).testTag("split_block")) {
+                                Icon(Icons.AutoMirrored.Outlined.CallSplit, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.size(6.dp))
+                                FitText(stringResource(R.string.block_split))
+                            }
+                        }
                     }
                 }
             }

@@ -177,6 +177,47 @@ class RoomScheduleRepository @Inject constructor(
         newDeadline
     }
 
+    override suspend fun splitBlock(blockId: Long, moveMinutes: Int, date: LocalDate): LocalDate? = planningMutex.withLock {
+        val today = time.today()
+        val target = date.coerceIn(today, today.plusDays(HORIZON_DAYS - 1L))
+        val now = time.nowMinute()
+        val (from, newDeadline) = withContext(io) {
+            db.withTransaction {
+                val block = scheduleDao.getById(blockId) ?: return@withTransaction null
+                if (block.status != BlockStatus.PLANNED || block.type == BlockType.BREAK) return@withTransaction null
+                val running = block.epochDay == today.toEpochDay() && block.startMinute < now
+                val minKeep = maxOf(com.abdelrahmanashraf.horizonplan.domain.planning.SplitRules.MIN_PART, if (running) now - block.startMinute else 0)
+                val move = moveMinutes.coerceIn(com.abdelrahmanashraf.horizonplan.domain.planning.SplitRules.MIN_PART, block.durationMinutes - minKeep)
+                if (block.durationMinutes - move < minKeep) return@withTransaction null
+                val keep = block.durationMinutes - move
+                scheduleDao.update(block.copy(durationMinutes = keep))
+                val sameDay = target.toEpochDay() == block.epochDay
+                val start = when {
+                    sameDay -> block.startMinute + keep
+                    target == today -> maxOf(block.startMinute, ((now + 4) / 5) * 5)
+                    else -> block.startMinute
+                }.coerceAtMost(MINUTES_PER_DAY - move)
+                scheduleDao.insert(
+                    block.copy(
+                        id = 0, epochDay = target.toEpochDay(), startMinute = start, durationMinutes = move,
+                        isPinned = false, itemKey = block.itemKey + "~s" + time.millis(),
+                    ),
+                )
+                var moved: LocalDate? = null
+                block.taskId?.let { taskDao.getById(it) }?.let { task ->
+                    if (task.deadlineEpochDay < target.toEpochDay()) {
+                        taskDao.update(task.copy(deadlineEpochDay = target.toEpochDay()))
+                        moved = target
+                    }
+                }
+                LocalDate.ofEpochDay(block.epochDay) to moved
+            }
+        } ?: return@withLock null
+        reoptimizeLocked(target)
+        if (from != target && from >= today) reoptimizeLocked(from)
+        newDeadline
+    }
+
     override suspend fun undoDone(blockId: Long) {
         planningMutex.withLock {
             val changed = withContext(io) {

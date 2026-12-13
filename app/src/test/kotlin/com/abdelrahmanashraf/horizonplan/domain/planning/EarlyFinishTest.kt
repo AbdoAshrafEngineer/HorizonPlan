@@ -192,3 +192,22 @@ class DoneAheadTest {
         assertEquals(9 * 60 + 40, shorter.endMinute)
     }
 }
+
+class SplitRulesTest {
+    private val today = 20_000L
+    private fun b(day: Long, start: Int, dur: Int) =
+        com.abdelrahmanashraf.horizonplan.domain.model.ScheduledBlock(epochDay = day, startMinute = start, durationMinutes = dur, type = com.abdelrahmanashraf.horizonplan.domain.model.BlockType.TASK, title = "t", category = com.abdelrahmanashraf.horizonplan.domain.model.Category.CODE, cognitiveLoad = 2, priority = 3, itemKey = "T1#0")
+
+    @Test fun halfByDefaultAndPartsOfAtLeast15() {
+        assertEquals(90, SplitRules.initialMove(b(today + 1, 540, 180), today, 600))
+        assertEquals(165, SplitRules.maxMove(b(today + 1, 540, 180), today, 600))
+        assertEquals(false, SplitRules.canSplit(b(today + 1, 540, 25), today, 600))
+        assertEquals(true, SplitRules.canSplit(b(today + 1, 540, 30), today, 600))
+    }
+
+    @Test fun runningKeepsWhatAlreadyRan() {
+        // 9:00-12:00, now 10:30: at least 90 min stay, at most 90 move.
+        assertEquals(90, SplitRules.maxMove(b(today, 540, 180), today, 630))
+        assertEquals(false, SplitRules.canSplit(b(today, 540, 60), today, 590))
+    }
+}

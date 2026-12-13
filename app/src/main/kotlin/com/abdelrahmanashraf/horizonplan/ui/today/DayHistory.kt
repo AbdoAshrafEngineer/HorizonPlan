@@ -143,3 +143,71 @@ internal fun LogWorkDialog(
         TimePickerDialog(initialMinute = start, onDismiss = { pickTime = false }, onConfirm = { start = it; pickTime = false })
     }
 }
+
+/** Split a long block: how much moves (starts at half) and to which day (same day allowed); the first part stays. */
+@Composable
+internal fun SplitDialog(
+    block: ScheduledBlock,
+    today: java.time.LocalDate,
+    nowMinute: Int,
+    onDismiss: () -> Unit,
+    onSplit: (minutes: Int, day: java.time.LocalDate) -> Unit,
+) {
+    val todayDay = today.toEpochDay()
+    val now = if (block.epochDay == todayDay) nowMinute else 0
+    val maxMove = com.abdelrahmanashraf.horizonplan.domain.planning.SplitRules.maxMove(block, todayDay, now)
+    val last = today.plusDays(com.abdelrahmanashraf.horizonplan.domain.planning.HORIZON_DAYS - 1L)
+    var move by rememberSaveable(block.id) { mutableIntStateOf(com.abdelrahmanashraf.horizonplan.domain.planning.SplitRules.initialMove(block, todayDay, now)) }
+    var dayEpoch by rememberSaveable(block.id) {
+        val next = java.time.LocalDate.ofEpochDay(block.epochDay).plusDays(1)
+        androidx.compose.runtime.mutableLongStateOf((if (next <= last) next else java.time.LocalDate.ofEpochDay(block.epochDay)).toEpochDay())
+    }
+    var pickDay by rememberSaveable { mutableStateOf(false) }
+    val day = java.time.LocalDate.ofEpochDay(dayEpoch)
+    val locale = com.abdelrahmanashraf.horizonplan.ui.common.currentLocale()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.block_split)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(block.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                DurationStepper(
+                    label = stringResource(R.string.split_move_label),
+                    minutes = move,
+                    onChange = { move = it.coerceIn(com.abdelrahmanashraf.horizonplan.domain.planning.SplitRules.MIN_PART, maxMove) },
+                    modifier = Modifier.testTag("split_minutes"),
+                )
+                Text(
+                    stringResource(R.string.split_keep, durationText(block.durationMinutes - move), clock(block.startMinute)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(onClick = { pickDay = true }, modifier = Modifier.fillMaxWidth().testTag("split_day")) {
+                    Text(
+                        stringResource(
+                            R.string.split_to_day,
+                            if (dayEpoch == block.epochDay) stringResource(R.string.split_same_day)
+                            else com.abdelrahmanashraf.horizonplan.ui.common.formatDate(day, locale, "EEEE d MMM"),
+                        ),
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSplit(move, day) }, modifier = Modifier.testTag("split_confirm")) { Text(stringResource(R.string.block_split)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+    if (pickDay) {
+        com.abdelrahmanashraf.horizonplan.ui.common.DatePickerSheet(
+            initial = day,
+            onDismiss = { pickDay = false },
+            earliest = maxOf(today, java.time.LocalDate.ofEpochDay(block.epochDay)),
+            latest = last,
+            onConfirm = {
+                pickDay = false
+                dayEpoch = it.toEpochDay()
+            },
+        )
+    }
+}
