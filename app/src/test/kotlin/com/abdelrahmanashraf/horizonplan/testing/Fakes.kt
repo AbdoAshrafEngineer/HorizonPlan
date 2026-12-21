@@ -229,6 +229,9 @@ class FakeScheduleRepository : ScheduleRepository {
         return nextDiagnostics
     }
     override suspend fun completeBlock(blockId: Long, actualMinutes: Int?) { calls += "complete:$blockId" }
+    var freeToday = 24 * 60
+    override suspend fun freeMinutesToday(): Int = freeToday
+    override suspend fun completeTask(taskId: Long, actualMinutes: Int) { calls += "completeTask:$taskId:$actualMinutes" }
     override suspend fun setPinned(blockId: Long, pinned: Boolean) { calls += "pin:$blockId:$pinned" }
     override suspend fun shiftBlock(blockId: Long, newStartMinute: Int) { calls += "shift:$blockId:$newStartMinute" }
     override suspend fun quickOptions(windowMinutes: Int): List<QuickOption> {

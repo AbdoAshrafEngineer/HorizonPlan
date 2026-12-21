@@ -28,8 +28,7 @@ object ActualTime {
      * finished early (or not started yet), late, missed, or another day.
      */
     fun askOnDone(block: ScheduledBlock, todayEpochDay: Long, nowMinute: Int): Boolean =
-        block.status == com.abdelrahmanashraf.horizonplan.domain.model.BlockStatus.MISSED ||
-            block.epochDay != todayEpochDay ||
+        block.epochDay != todayEpochDay ||
             nowMinute < block.endMinute ||
             nowMinute > block.endMinute + ASK_AFTER_MINUTES
 
@@ -57,7 +56,8 @@ object ActualTime {
         if (actual == block.durationMinutes && !endsAfterNow) return block
         var start = block.startMinute
         if (block.epochDay == todayEpochDay && start + actual > nowMinute) start = (nowMinute - actual).coerceAtLeast(0)
-        val duration = actual.coerceAtMost(24 * 60 - start).coerceAtLeast(1)
+        val dayEnd = if (block.epochDay == todayEpochDay) nowMinute else 24 * 60
+        val duration = actual.coerceAtMost(dayEnd - start).coerceAtLeast(1)
         return block.copy(startMinute = start, durationMinutes = duration, plannedMinutes = block.plannedOrDuration)
     }
 

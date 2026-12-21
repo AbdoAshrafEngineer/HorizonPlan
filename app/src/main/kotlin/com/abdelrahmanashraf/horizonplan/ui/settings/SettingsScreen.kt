@@ -5,6 +5,8 @@ package com.abdelrahmanashraf.horizonplan.ui.settings
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -169,7 +171,9 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
                     }
                 }
             }
-            items(state.anchors, key = { it.id }) { anchor -> AnchorRow(anchor, onClick = { viewModel.editAnchor(anchor) }) }
+            // One-time anchors that are over stay in their day's history but not in this list.
+            val current = state.anchors.filter { a -> a.specificEpochDay?.let { it >= java.time.LocalDate.now().toEpochDay() } ?: true }
+            items(current, key = { it.id }) { anchor -> AnchorRow(anchor, onClick = { viewModel.editAnchor(anchor) }) }
 
             // ---------------------------------------------------------- prayer times
             item { SectionTitle(stringResource(R.string.prayer_title)) }
@@ -349,7 +353,8 @@ private fun SteppedSlider(
 private fun AnchorRow(anchor: Anchor, onClick: () -> Unit) {
     val locale = currentLocale()
     val days = DayOfWeek.entries.filter { anchor.dayMask and Anchor.maskOf(it) != 0 }
-    val dayText = if (anchor.dayMask == Anchor.ALL_DAYS) "" else " · " + days.joinToString(" ") { dayShortName(it, locale) }
+    val dayText = anchor.specificEpochDay?.let { " · " + com.abdelrahmanashraf.horizonplan.ui.common.formatDate(java.time.LocalDate.ofEpochDay(it), locale) }
+        ?: if (anchor.dayMask == Anchor.ALL_DAYS) "" else " · " + days.joinToString(" ") { dayShortName(it, locale) }
     val overnight = if (anchor.crossesMidnight) " (" + stringResource(R.string.anchor_overnight) + ")" else ""
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
@@ -373,12 +378,13 @@ private fun AnchorEditorDialog(
 ) {
     var pickStart by rememberSaveable { mutableStateOf(false) }
     var pickEnd by rememberSaveable { mutableStateOf(false) }
+    var pickDate by rememberSaveable { mutableStateOf(false) }
     val locale = currentLocale()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.anchor_edit_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = draft.title,
                     onValueChange = { v -> onChange { it.copy(title = v) } },
@@ -411,7 +417,15 @@ private fun AnchorEditorDialog(
                     Text(stringResource(R.string.anchor_overnight), style = MaterialTheme.typography.bodySmall)
                 }
                 Text(stringResource(R.string.anchor_days), style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = draft.date == null, onClick = { onChange { it.copy(date = null) } }, label = { Text(stringResource(R.string.anchor_repeats)) })
+                    FilterChip(
+                        selected = draft.date != null,
+                        onClick = { pickDate = true },
+                        label = { Text(draft.date?.let { com.abdelrahmanashraf.horizonplan.ui.common.formatDate(it, locale) } ?: stringResource(R.string.anchor_once)) },
+                    )
+                }
+                if (draft.date == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     DayOfWeek.entries.forEach { day ->
                         val bit = Anchor.maskOf(day)
                         FilterChip(
@@ -437,6 +451,16 @@ private fun AnchorEditorDialog(
             }
         },
     )
+    if (pickDate) {
+        com.abdelrahmanashraf.horizonplan.ui.common.DatePickerSheet(
+            initial = draft.date ?: java.time.LocalDate.now(),
+            onDismiss = { pickDate = false },
+            earliest = java.time.LocalDate.now(),
+        ) { d ->
+            pickDate = false
+            onChange { it.copy(date = d) }
+        }
+    }
     if (pickStart) {
         TimePickerDialog(draft.startMinute, onDismiss = { pickStart = false }) { m ->
             pickStart = false

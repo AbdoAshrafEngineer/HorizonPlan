@@ -93,15 +93,21 @@ interface ScheduleRepository {
 
     /**
      * Moves one planned block to another day (today .. the last planned day); the planner picks its time there.
-     * When that day is after the task's deadline, the deadline moves too: the new deadline is returned.
+     * When that day is after the task's deadline, the deadline moves too.
      */
-    suspend fun moveToDay(blockId: Long, date: java.time.LocalDate): java.time.LocalDate? = null
+    suspend fun moveToDay(blockId: Long, date: LocalDate): MoveResult = MoveResult(date, null)
 
     /**
      * Splits a planned block: the first part stays (same start), [moveMinutes] go to [date] (same day allowed),
-     * where the planner picks the time. Parts are at least 15 minutes. Returns the new deadline if it moved.
+     * where the planner picks the time. Parts are at least 15 minutes and are locked.
      */
-    suspend fun splitBlock(blockId: Long, moveMinutes: Int, date: java.time.LocalDate): java.time.LocalDate? = null
+    suspend fun splitBlock(blockId: Long, moveMinutes: Int, date: LocalDate): MoveResult = MoveResult(date, null)
+
+    /** Ticked off in the task list: all its remaining work counts as done now and took [actualMinutes]. */
+    suspend fun completeTask(taskId: Long, actualMinutes: Int) {}
+
+    /** Minutes left today that nothing uses yet. */
+    suspend fun freeMinutesToday(): Int = 24 * 60
 
     /** Done -> not done: its work goes back to the plan (missed if its time has passed). */
     suspend fun undoDone(blockId: Long) {}
@@ -137,3 +143,6 @@ interface TimeProvider {
 
 /** What happened to planned work when an anchor was added: how many items moved and which pinned ones it covers. */
 data class AnchorRoom(val anchorTitle: String, val moved: Int, val pinnedClashes: List<String>)
+
+/** Where moved work landed ([day] is null when nothing was free) and the task's new deadline when it moved along. */
+data class MoveResult(val day: LocalDate?, val newDeadline: LocalDate?)

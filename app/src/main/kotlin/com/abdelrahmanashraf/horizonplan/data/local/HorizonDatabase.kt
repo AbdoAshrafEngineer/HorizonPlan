@@ -25,6 +25,12 @@ abstract class HorizonDatabase : RoomDatabase() {
     abstract fun scheduleDao(): ScheduleDao
     abstract fun phoneUsageDao(): PhoneUsageDao
 
+    /**
+     * One lock for everything that reads the plan and writes it back. Planning takes up to a few seconds in
+     * "Best plan" mode; without this, a delete or undo in that window would be overwritten by the older plan.
+     */
+    val planLock = kotlinx.coroutines.sync.Mutex()
+
     companion object {
         const val NAME = "horizonplan.db"
     }

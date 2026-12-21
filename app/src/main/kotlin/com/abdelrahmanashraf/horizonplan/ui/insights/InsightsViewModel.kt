@@ -39,13 +39,13 @@ data class InsightsUiState(
 @HiltViewModel
 class InsightsViewModel @Inject constructor(
     schedule: ScheduleRepository,
-    time: TimeProvider,
+    private val time: TimeProvider,
     phoneUsage: com.abdelrahmanashraf.horizonplan.domain.repository.PhoneUsageRepository,
     settings: com.abdelrahmanashraf.horizonplan.domain.repository.SettingsRepository,
     tasks: com.abdelrahmanashraf.horizonplan.domain.repository.TaskRepository,
 ) : ViewModel() {
 
-    private val today = time.today()
+    private val today get() = time.today()
     private val range = MutableStateFlow(InsightsRange.of(InsightsPeriod.DAY, today))  // opens on Today
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)

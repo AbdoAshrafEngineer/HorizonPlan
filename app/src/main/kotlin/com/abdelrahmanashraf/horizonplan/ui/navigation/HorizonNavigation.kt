@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -71,6 +72,7 @@ fun HorizonNavHost(welcomeViewModel: WelcomeViewModel = hiltViewModel()) {
         navigationSuiteItems = {
             TopLevel.entries.forEach { dest ->
                 item(
+                    modifier = androidx.compose.ui.Modifier.testTag("nav_${dest.name.lowercase()}"),
                     selected = current?.hierarchy?.any { it.hasRoute(dest.routeClass) } == true,
                     onClick = {
                         navController.navigate(dest.route) {
@@ -105,7 +107,16 @@ fun HorizonNavHost(welcomeViewModel: WelcomeViewModel = hiltViewModel()) {
                     }
                 })
             }
-            composable<WeekDestination> { WeekRoute() }
+            composable<WeekDestination> {
+                WeekRoute(onOpenDay = { day ->
+                    com.abdelrahmanashraf.horizonplan.ui.today.DayRequest.day = day
+                    navController.navigate(TodayDestination) {
+                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                })
+            }
             composable<BacklogDestination> { BacklogRoute() }
             composable<InsightsDestination> { InsightsRoute() }
             composable<SettingsDestination> { SettingsRoute() }

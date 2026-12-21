@@ -66,7 +66,7 @@ class TodayWidget : GlanceAppWidget() {
                 .map {
                     WidgetRow(
                         time = formatClock(it.startMinute, locale),
-                        title = it.title,
+                        title = if (it.type == BlockType.BREAK) ctx.getString(R.string.block_break) else it.title,
                         accent = if (it.type == BlockType.BREAK) Amber else accentOf(it.category),
                         now = it.startMinute <= now,
                         isBreak = it.type == BlockType.BREAK,

@@ -168,7 +168,7 @@ class WeekViewModelTest {
         viewModel.uiState.test {
             awaitItem()
             viewModel.planWeek()
-            advanceUntilIdle()
+            runCurrent()
             val state = expectMostRecentItem()
             assertEquals(7, state.days.size)
             assertNotNull(state.diagnostics)
@@ -212,6 +212,36 @@ class BacklogViewModelTest {
         advanceUntilIdle()
         assertTrue(tasks.tasks.value.isEmpty())
         assertTrue(schedule.calls.isEmpty())
+    }
+
+    @Test
+    fun `quick add is due today, or tomorrow when today is full`() = runTest(main.dispatcher) {
+        val tasks = FakeTaskRepository()
+        val schedule = FakeScheduleRepository()
+        val time = FakeTimeProvider()
+        val viewModel = BacklogViewModel(tasks, FakeLearningRepository(), schedule, FakeSettingsRepository(), time)
+        viewModel.quickAdd("Call bank")
+        advanceUntilIdle()
+        schedule.freeToday = 10
+        viewModel.quickAdd("Buy milk")
+        advanceUntilIdle()
+        assertEquals(
+            mapOf("Call bank" to time.date.toEpochDay(), "Buy milk" to time.date.toEpochDay() + 1),
+            tasks.tasks.value.associate { it.title to it.deadlineEpochDay },
+        )
+    }
+
+    @Test
+    fun `ticking a task asks how long it took before completing it`() = runTest(main.dispatcher) {
+        val schedule = FakeScheduleRepository()
+        val viewModel = BacklogViewModel(FakeTaskRepository(), FakeLearningRepository(), schedule, FakeSettingsRepository(), FakeTimeProvider())
+        val task = com.abdelrahmanashraf.horizonplan.domain.model.Task(id = 3, title = "Report", durationMinutes = 60, deadlineEpochDay = 1, priority = 3, cognitiveLoad = 2, category = Category.ADMIN)
+        viewModel.toggleCompleted(task)
+        advanceUntilIdle()
+        assertTrue(schedule.calls.isEmpty())
+        viewModel.confirmComplete(75)
+        advanceUntilIdle()
+        assertEquals(listOf("completeTask:3:75", "planWeek"), schedule.calls)
     }
 
     @Test

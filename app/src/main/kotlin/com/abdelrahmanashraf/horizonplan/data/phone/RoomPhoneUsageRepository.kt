@@ -43,6 +43,7 @@ class RoomPhoneUsageRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val dao: PhoneUsageDao,
     private val scheduleDao: ScheduleDao,
+    private val db: com.abdelrahmanashraf.horizonplan.data.local.HorizonDatabase,
     private val time: TimeProvider,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : PhoneUsageRepository {
@@ -83,7 +84,7 @@ class RoomPhoneUsageRepository @Inject constructor(
                     }
                 }
                 dao.deleteBefore(today.minusDays(KEEP_DAYS.toLong()).toEpochDay())
-                if (checkPlan) markBlocksLostToPhone(today)
+                if (checkPlan) db.planLock.withLock { markBlocksLostToPhone(today) }
             }
         }
     }

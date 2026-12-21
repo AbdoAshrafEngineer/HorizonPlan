@@ -299,11 +299,22 @@ class VoiceViewModel @Inject constructor(
     // ------------------------------------------------------------------ saving
 
     private suspend fun save(drafts: List<VoiceDraft>) {
+        // First, so a second tap on Add cannot save everything twice.
+        _ui.value = VoiceUi.Saving
+        try {
+            saveAll(drafts)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            _ui.value = VoiceUi.Problem(lastTranscript, VoiceUi.Problem.Kind.FAILED)
+        }
+    }
+
+    private suspend fun saveAll(drafts: List<VoiceDraft>) {
         // Learn from real mistakes: keep (sentence, corrected type) on the phone when the user changed the type.
         drafts.filter { it.understoodType != null && it.understoodType != it.type && it.type != VoiceItemType.SETTING }.forEach {
             runCatching { corrections.record(it.parsed.spoken.ifBlank { it.title }, it.understoodType!!, it.type) }
         }
-        _ui.value = VoiceUi.Saving
         undo.clear()
         val saved = mutableListOf<Pair<Long, VoiceDraft>>()
         val others = mutableListOf<VoicePlacement>()

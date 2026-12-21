@@ -37,12 +37,17 @@ class MainActivity : AppCompatActivity() {
         // Seed on first run and roll the plan forward whenever the app returns to the foreground.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                try {
-                    initializer.onAppStart()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.e(TAG, "Startup planning failed", e)
+                // Again when midnight passes with the app open: yesterday closes and today gets its plan.
+                while (true) {
+                    val day = java.time.LocalDate.now()
+                    try {
+                        initializer.onAppStart()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Startup planning failed", e)
+                    }
+                    while (java.time.LocalDate.now() == day) kotlinx.coroutines.delay(30_000)
                 }
             }
         }

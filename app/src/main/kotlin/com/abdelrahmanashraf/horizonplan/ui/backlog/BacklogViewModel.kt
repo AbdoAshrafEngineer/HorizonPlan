@@ -7,6 +7,7 @@ import com.abdelrahmanashraf.horizonplan.domain.model.CognitiveLoad
 import com.abdelrahmanashraf.horizonplan.domain.model.LearningGoal
 import com.abdelrahmanashraf.horizonplan.domain.model.LearningModule
 import com.abdelrahmanashraf.horizonplan.domain.model.Task
+import com.abdelrahmanashraf.horizonplan.domain.voice.VoiceCapturePlanner
 import com.abdelrahmanashraf.horizonplan.domain.repository.LearningRepository
 import com.abdelrahmanashraf.horizonplan.domain.planning.PlanItemFactory
 import com.abdelrahmanashraf.horizonplan.domain.repository.ScheduleRepository
@@ -78,6 +79,8 @@ data class BacklogUiState(
     val goals: List<LearningGoal> = emptyList(),
     val taskDraft: TaskDraft? = null,
     val goalDraft: GoalDraft? = null,
+    /** Task being ticked off: waiting for "how long did it take?". */
+    val completing: Task? = null,
     val isBusy: Boolean = false,
     val message: BacklogMessage? = null,
     /** Start of the calendar week used for weekly learning progress. */
@@ -87,6 +90,8 @@ data class BacklogUiState(
 private data class BacklogLocal(
     val taskDraft: TaskDraft? = null,
     val goalDraft: GoalDraft? = null,
+    /** Task being ticked off: waiting for "how long did it take?". */
+    val completing: Task? = null,
     val isBusy: Boolean = false,
     val message: BacklogMessage? = null,
 )
@@ -115,6 +120,7 @@ class BacklogViewModel @Inject constructor(
             goals = g,
             taskDraft = l.taskDraft,
             goalDraft = l.goalDraft,
+            completing = l.completing,
             isBusy = l.isBusy,
             message = l.message,
             weekStartEpochDay = PlanItemFactory.weekStart(today, userSettings.weekStartDay).toEpochDay(),
@@ -122,7 +128,23 @@ class BacklogViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BacklogUiState(time.today()))
 
     // ---------------------------------------------------------------- tasks
-    fun newTask() = local.update { it.copy(taskDraft = TaskDraft(deadline = time.today().plusDays(2))) }
+    /** Due today, or tomorrow when today has no room left (same rule as adding by voice). */
+    fun newTask() {
+        val today = time.today()
+        local.update { it.copy(taskDraft = TaskDraft(deadline = today)) }
+        viewModelScope.launch {
+            val deadline = defaultDeadline(TaskDraft(deadline = today).durationMinutes)
+            updateTaskDraft { if (it.id == 0L && it.deadline == today) it.copy(deadline = deadline) else it }
+        }
+    }
+
+    private suspend fun defaultDeadline(minutes: Int): LocalDate = try {
+        VoiceCapturePlanner.defaultDeadline(time.today(), minutes, schedule.freeMinutesToday())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        time.today()
+    }
 
     fun editTask(task: Task) = local.update {
         it.copy(
@@ -174,7 +196,7 @@ class BacklogViewModel @Inject constructor(
         }
     }
 
-    /** One-line capture: 30 min, normal priority, medium load, due in 2 days. Details can be edited later. */
+    /** One-line capture: 30 min, normal priority, medium load, due today (tomorrow if today is full). Details can be edited later. */
     fun quickAdd(title: String) {
         val clean = title.trim()
         if (clean.isEmpty()) return
@@ -183,7 +205,7 @@ class BacklogViewModel @Inject constructor(
                 Task(
                     title = clean,
                     durationMinutes = 30,
-                    deadlineEpochDay = time.today().plusDays(2).toEpochDay(),
+                    deadlineEpochDay = defaultDeadline(30).toEpochDay(),
                     priority = 3,
                     cognitiveLoad = CognitiveLoad.MEDIUM,
                     category = Category.ADMIN,
@@ -207,8 +229,18 @@ class BacklogViewModel @Inject constructor(
         mutateAndReplan { undo() }
     }
 
-    fun toggleCompleted(task: Task) = mutateAndReplan {
-        tasks.save(task.copy(isCompleted = !task.isCompleted))
+    /** Ticking a task asks how long it took (so Insights counts it); unticking opens it again. */
+    fun toggleCompleted(task: Task) {
+        if (task.isCompleted) mutateAndReplan { tasks.save(task.copy(isCompleted = false)) }
+        else local.update { it.copy(completing = task) }
+    }
+
+    fun cancelComplete() = local.update { it.copy(completing = null) }
+
+    fun confirmComplete(minutes: Int) {
+        val task = local.value.completing ?: return
+        local.update { it.copy(completing = null) }
+        mutateAndReplan { schedule.completeTask(task.id, minutes) }
     }
 
     // ---------------------------------------------------------------- learning goals

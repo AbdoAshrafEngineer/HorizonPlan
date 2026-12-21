@@ -54,7 +54,7 @@ internal fun EditDoneDialog(block: ScheduledBlock, onDismiss: () -> Unit, onSave
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.edit_done_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(block.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 OutlinedButton(onClick = { pickTime = true }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.edit_done_start, clock(start)))
@@ -169,7 +169,7 @@ internal fun SplitDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.block_split)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(block.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 DurationStepper(
                     label = stringResource(R.string.split_move_label),

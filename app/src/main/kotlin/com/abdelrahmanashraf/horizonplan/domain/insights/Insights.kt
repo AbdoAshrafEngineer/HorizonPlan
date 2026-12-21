@@ -69,7 +69,7 @@ data class Insights(
     val learningMinutes: Int,
     /** Change in done minutes vs the previous period of the same length, in percent; null if no data. */
     val trendPercent: Int?,
-    /** Everything that was due: planned minutes of done and missed work. */
+    /** Everything that was due: planned minutes of done and missed work, plus the rest of today's plan. */
     val plannedMinutes: Int = 0,
     /** Real minutes spent on done work. */
     val actualMinutes: Int = 0,
@@ -153,11 +153,13 @@ object InsightsCalculator {
             missedByHour = missedHours.toList(),
             learningMinutes = doneBlocks.filter { it.type == BlockType.LEARNING }.sumOf { it.durationMinutes },
             trendPercent = if (previousDone == 0) null else Math.round(100.0 * (done - previousDone) / previousDone).toInt(),
-            plannedMinutes = doneBlocks.sumOf { it.plannedOrDuration } + days.sumOf { d -> d.missedBlocks.sumOf { it.plannedOrDuration } },
+            // Done and missed work, plus what is still ahead today: "Planned 6h, did 2h" makes sense all day long.
+            plannedMinutes = doneBlocks.sumOf { it.plannedOrDuration } + days.sumOf { d -> d.missedBlocks.sumOf { it.plannedOrDuration } } +
+                days.filter { it.date == today }.sumOf { it.plannedMinutes },
             actualMinutes = doneBlocks.sumOf { actualOf(it) },
             donePlannedMinutes = doneBlocks.sumOf { it.plannedOrDuration },
             byTask = doneBlocks.groupBy { it.taskId?.let { id -> "T$id" } ?: it.moduleId?.let { id -> "M$id" } ?: it.title }
-                .map { (_, l) -> PlanVsActual(l.last().title, l.first().category, l.sumOf { it.plannedOrDuration }, l.sumOf { actualOf(it) }) }
+                .map { (_, l) -> PlanVsActual(nameOf(l.last()), l.first().category, l.sumOf { it.plannedOrDuration }, l.sumOf { actualOf(it) }) }
                 .sortedWith(compareByDescending<PlanVsActual> { kotlin.math.abs(it.diff) }.thenByDescending { it.actual }),
             categoryPace = doneBlocks.groupBy { it.category }
                 .map { (c, l) -> PlanVsActual(c.name, c, l.sumOf { it.plannedOrDuration }, l.sumOf { actualOf(it) }) }
@@ -165,11 +167,15 @@ object InsightsCalculator {
             overdue = doneBlocks.filter { it.taskId != null && it.taskId in deadlines }.groupBy { it.taskId!! }
                 .mapNotNull { (id, l) ->
                     val late = (l.maxOf { it.epochDay } - deadlines.getValue(id)).toInt()
-                    if (late <= 0) null else OverdueTask(l.maxBy { it.epochDay }.title, l.first().category, late, l.sumOf { it.plannedOrDuration }, l.sumOf { actualOf(it) })
+                    if (late <= 0) null else OverdueTask(nameOf(l.maxBy { it.epochDay }), l.first().category, late, l.sumOf { it.plannedOrDuration }, l.sumOf { actualOf(it) })
                 }
                 .sortedWith(compareByDescending<OverdueTask> { it.daysLate }.thenByDescending { it.actual }),
         )
     }
+
+    /** The task's own name: long tasks are planned as "Report (1/3)", "Report (2/3)"... */
+    private fun nameOf(b: ScheduledBlock): String = if (b.taskId != null) b.title.replace(CHUNK_SUFFIX, "") else b.title
+    private val CHUNK_SUFFIX = Regex(""" \(\d+/\d+\)$""")
 
     /** Real minutes of a done block; older history without a record counts as its timeline length. */
     private fun actualOf(b: ScheduledBlock): Int = b.actualMinutes ?: b.durationMinutes

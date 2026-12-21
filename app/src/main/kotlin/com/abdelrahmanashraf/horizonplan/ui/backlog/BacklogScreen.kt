@@ -141,6 +141,12 @@ fun BacklogRoute(viewModel: BacklogViewModel = hiltViewModel()) {
         }
     }
 
+    state.completing?.let { task ->
+        com.abdelrahmanashraf.horizonplan.ui.today.HowLongDialog(
+            id = task.id, title = task.title, planned = task.remainingMinutes, initialMinutes = task.remainingMinutes,
+            onDismiss = viewModel::cancelComplete, onConfirm = viewModel::confirmComplete,
+        )
+    }
     state.taskDraft?.let { draft ->
         TaskEditorSheet(
             draft = draft,

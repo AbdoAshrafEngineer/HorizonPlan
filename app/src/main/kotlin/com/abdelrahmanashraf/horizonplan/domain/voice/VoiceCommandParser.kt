@@ -380,8 +380,8 @@ class VoiceCommandParser(
         if (Regex("weekdays|work ?days|ايام الشغل|ايام العمل|ايام الدوام|ايام الاسبوع").containsMatchIn(n)) return workDays() to null
         if (words("today", "tonight", "النهارده", "النهارده").anyIn(n)) return Anchor.ALL_DAYS to today
         if (words("tomorrow", "بكره", "بكرا").anyIn(n)) return Anchor.ALL_DAYS to today.plusDays(1)
-        // "from Sunday to Thursday" / "من الاحد للخميس"
-        val dayRe = Regex("(?:from|من)\\s+(?:يوم\\s+)?(\\S+)\\s+(?:to|till|until|لحد|الي|لل|ل)\\s*(?:يوم\\s+)?(\\S+)")
+        // "(from) Sunday to Thursday" / "من الاحد للخميس"
+        val dayRe = Regex("(?:(?:from|من)\\s+)?(?:يوم\\s+)?(\\S+)\\s+(?:to|through|till|until|لحد|الي|لل|ل)\\s*(?:يوم\\s+)?(\\S+)")
         dayRe.findAll(n).forEach { m ->
             val a = dayOf(m.groupValues[1], explicit = true)
             val b = dayOf(m.groupValues[2], explicit = true)

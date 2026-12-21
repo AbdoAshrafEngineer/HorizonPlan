@@ -177,4 +177,18 @@ class InsightsCalculatorTest {
         assertEquals(3, i.overdue[0].daysLate)
         assertEquals(90, i.overdue[0].extra)
     }
+
+    @Test
+    fun `planned includes the rest of today and long tasks keep their own name`() {
+        val i = InsightsCalculator.compute(
+            listOf(
+                block(0, 60, BlockStatus.DONE).copy(taskId = 1, title = "Report (1/2)"),
+                block(0, 60, BlockStatus.PLANNED, start = 900).copy(taskId = 1, title = "Report (2/2)"),
+            ),
+            today, InsightsPeriod.DAY,
+        )
+        assertEquals(120, i.plannedMinutes)
+        assertEquals(60, i.actualMinutes)
+        assertEquals("Report", i.byTask.single().label)
+    }
 }

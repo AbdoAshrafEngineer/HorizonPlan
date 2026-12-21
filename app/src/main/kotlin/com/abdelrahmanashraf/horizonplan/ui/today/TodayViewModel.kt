@@ -46,6 +46,8 @@ sealed interface TodayMessage {
     data class Failure(val detail: String) : TodayMessage
     /** A block went to another day; [newDeadline] is set when the task's deadline moved with it. */
     data class MovedToDay(val day: LocalDate, val newDeadline: LocalDate?) : TodayMessage
+    /** No free time was found for moved or split work; it waits in the task list. */
+    data object NoRoom : TodayMessage
     /** Part of a block ([minutes]) went to [day]. */
     data class Split(val day: LocalDate, val minutes: Int, val newDeadline: LocalDate?) : TodayMessage
 }
@@ -79,15 +81,10 @@ data class TodayUiState(
     val isToday: Boolean get() = date == today
     val isPast: Boolean get() = date < today
     /**
-     * Planned minutes as Insights counts them (done + missed work, so both screens agree);
-     * a day ahead shows what is planned on it.
+     * Planned minutes as Insights counts them: done and missed work plus what is still ahead.
      */
     val plannedMinutes: Int get() = blocks.filter { it.type != BlockType.BREAK }.sumOf {
-        when {
-            it.status != BlockStatus.PLANNED -> it.plannedOrDuration
-            date > today -> it.durationMinutes
-            else -> 0
-        }
+        if (it.status != BlockStatus.PLANNED) it.plannedOrDuration else if (date >= today) it.durationMinutes else 0
     }
     val didMinutes: Int get() = blocks.filter { it.type != BlockType.BREAK && it.status == BlockStatus.DONE }.sumOf { it.actualMinutes ?: it.durationMinutes }
 }
@@ -192,16 +189,16 @@ class TodayViewModel @Inject constructor(
     fun moveToDay(blockId: Long, day: LocalDate) {
         selectBlock(null)
         runBusy {
-            val deadline = schedule.moveToDay(blockId, day)
-            local.update { it.copy(message = TodayMessage.MovedToDay(day, deadline)) }
+            val result = schedule.moveToDay(blockId, day)
+            local.update { it.copy(message = result.day?.let { d -> TodayMessage.MovedToDay(d, result.newDeadline) } ?: TodayMessage.NoRoom) }
         }
     }
 
     fun split(blockId: Long, moveMinutes: Int, day: LocalDate) {
         selectBlock(null)
         runBusy {
-            val deadline = schedule.splitBlock(blockId, moveMinutes, day)
-            local.update { it.copy(message = TodayMessage.Split(day, moveMinutes, deadline)) }
+            val result = schedule.splitBlock(blockId, moveMinutes, day)
+            local.update { it.copy(message = result.day?.let { d -> TodayMessage.Split(d, moveMinutes, result.newDeadline) } ?: TodayMessage.NoRoom) }
         }
     }
 

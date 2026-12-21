@@ -52,6 +52,8 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Surface
@@ -97,6 +99,8 @@ fun TodayRoute(onOpenInsights: () -> Unit = {}, viewModel: TodayViewModel = hilt
         viewModel.refreshPhone()
         onPauseOrDispose { }
     }
+    // Opened from a day card on the Week page: show that day.
+    LaunchedEffect(Unit) { DayRequest.take()?.let(viewModel::showDay) }
     // Late or missed work: ask how long it really took (prefilled) before marking it done.
     var asking by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<ScheduledBlock?>(null) }
     asking?.let { block ->
@@ -177,17 +181,20 @@ fun TodayRoute(onOpenInsights: () -> Unit = {}, viewModel: TodayViewModel = hilt
 
 /** "How long did it take?": the real time for late or missed work, prefilled, with the plan shown for comparison. */
 @Composable
-internal fun HowLongDialog(block: ScheduledBlock, initialMinutes: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
-    var minutes by androidx.compose.runtime.saveable.rememberSaveable(block.id) {
+internal fun HowLongDialog(block: ScheduledBlock, initialMinutes: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) =
+    HowLongDialog(block.id, block.title, block.plannedOrDuration, initialMinutes, onDismiss, onConfirm)
+
+@Composable
+internal fun HowLongDialog(id: Long, title: String, planned: Int, initialMinutes: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
+    var minutes by androidx.compose.runtime.saveable.rememberSaveable(id) {
         androidx.compose.runtime.mutableIntStateOf(initialMinutes.coerceIn(5, 16 * 60))
     }
-    val planned = block.plannedOrDuration
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.how_long_title)) },
         text = {
-            androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(block.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 com.abdelrahmanashraf.horizonplan.ui.common.DurationStepper(
                     label = stringResource(R.string.how_long_label),
                     minutes = minutes,
@@ -212,7 +219,7 @@ internal fun HowLongDialog(block: ScheduledBlock, initialMinutes: Int, onDismiss
             }
         },
         dismissButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+            androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         },
     )
 }
@@ -277,11 +284,12 @@ fun TodayScreen(
         val message = state.message ?: return@LaunchedEffect
         val text = when (message) {
             is TodayMessage.Reoptimized -> if (message.deferredCount > 0) {
-                resources.getString(R.string.reopt_result_deferred, message.deferredCount)
+                resources.getQuantityString(R.plurals.week_not_placed, message.deferredCount, message.deferredCount)
             } else {
-                resources.getString(R.string.reopt_result, message.millis.toInt())
+                resources.getString(R.string.replanned)
             }
             is TodayMessage.Failure -> resources.getString(R.string.error_generic, message.detail)
+            TodayMessage.NoRoom -> resources.getString(R.string.move_no_room)
             is TodayMessage.Split -> {
                 val day = formatDate(message.day, currentLocaleOf(resources), "EEEE d MMM")
                 val m = message.minutes
@@ -466,7 +474,7 @@ private fun BlockActionsSheet(block: ScheduledBlock, nowMinute: Int, canStartNow
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var pickTime by rememberSaveable { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = actions.onDismissBlock, sheetState = sheetState) {
-        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
             Text(
                 if (block.type == BlockType.BREAK) stringResource(R.string.block_break) else block.title,
                 style = MaterialTheme.typography.titleLarge,

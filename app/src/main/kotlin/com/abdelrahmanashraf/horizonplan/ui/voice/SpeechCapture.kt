@@ -30,6 +30,7 @@ sealed interface SpeechEvent {
 class SpeechCapture(private val context: Context, private val onEvent: (SpeechEvent) -> Unit) {
 
     private var recognizer: SpeechRecognizer? = null
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private var lastPartial = ""
     /** Finger still down: recognizer sessions that end on a pause are restarted and joined. */
     private var holding = false
@@ -117,7 +118,14 @@ class SpeechCapture(private val context: Context, private val onEvent: (SpeechEv
                             confidence = minOf(confidence, 0.6f)
                         }
                         release()
-                        if (holding) begin(language, onDevice = usingOnDevice, onlineAllowed = online) else deliver()
+                        when {
+                            !holding -> deliver()
+                            // Give a busy engine a moment instead of asking again in a tight loop.
+                            error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> handler.postDelayed({
+                                if (holding && recognizer == null) begin(language, onDevice = usingOnDevice, onlineAllowed = online)
+                            }, 250)
+                            else -> begin(language, onDevice = usingOnDevice, onlineAllowed = online)
+                        }
                     }
                     else -> {
                         Log.w(TAG, "Recognition error $error")

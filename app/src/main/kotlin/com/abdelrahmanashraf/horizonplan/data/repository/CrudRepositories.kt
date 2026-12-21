@@ -22,7 +22,12 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+/** Runs [block] on [io] while no plan is being computed (see [HorizonDatabase.planLock]). */
+private suspend fun <T> HorizonDatabase.locked(io: CoroutineDispatcher, block: suspend () -> T): T =
+    planLock.withLock { withContext(io) { block() } }
 
 @Singleton
 class RoomTaskRepository @Inject constructor(
@@ -35,7 +40,7 @@ class RoomTaskRepository @Inject constructor(
 
     override fun observeTasks(): Flow<List<Task>> = taskDao.observeAll().map { list -> list.map { it.toDomain() } }
 
-    override suspend fun save(task: Task): Long = withContext(io) {
+    override suspend fun save(task: Task): Long = db.locked(io) {
         db.withTransaction {
             val existing = if (task.id != 0L) taskDao.getById(task.id) else null
             val toSave = if (existing == null) {
@@ -60,7 +65,7 @@ class RoomTaskRepository @Inject constructor(
         }
     }
 
-    override suspend fun delete(taskId: Long): com.abdelrahmanashraf.horizonplan.domain.repository.Undo = withContext(io) {
+    override suspend fun delete(taskId: Long): com.abdelrahmanashraf.horizonplan.domain.repository.Undo = db.locked(io) {
         db.withTransaction {
             val task = taskDao.getById(taskId)
             // Planned time is rebuilt by the next plan; done and missed time is history to put back on Undo.
@@ -68,7 +73,7 @@ class RoomTaskRepository @Inject constructor(
             scheduleDao.deleteAllForTask(taskId)
             taskDao.delete(taskId)
             val undo: com.abdelrahmanashraf.horizonplan.domain.repository.Undo = {
-                withContext(io) {
+                db.locked(io) {
                     db.withTransaction {
                         task?.let { taskDao.upsert(it) }
                         if (history.isNotEmpty()) scheduleDao.insertAll(history)
@@ -91,7 +96,7 @@ class RoomLearningRepository @Inject constructor(
     override fun observeGoals(): Flow<List<LearningGoal>> =
         learningDao.observeGoals().map { list -> list.map { it.toDomain() } }
 
-    override suspend fun save(goal: LearningGoal): Long = withContext(io) {
+    override suspend fun save(goal: LearningGoal): Long = db.locked(io) {
         db.withTransaction {
             val upserted = learningDao.upsertGoal(goal.toEntity())
             val goalId = if (goal.id != 0L) goal.id else upserted
@@ -114,7 +119,7 @@ class RoomLearningRepository @Inject constructor(
         }
     }
 
-    override suspend fun delete(goalId: Long): com.abdelrahmanashraf.horizonplan.domain.repository.Undo = withContext(io) {
+    override suspend fun delete(goalId: Long): com.abdelrahmanashraf.horizonplan.domain.repository.Undo = db.locked(io) {
         db.withTransaction {
             val goal = learningDao.getGoals().firstOrNull { it.goal.id == goalId }
             val modules = goal?.modules.orEmpty()
@@ -123,7 +128,7 @@ class RoomLearningRepository @Inject constructor(
             scheduleDao.deleteAllForGoal(goalId, modules.map { it.id })
             learningDao.deleteGoal(goalId)  // lessons go with it (cascade)
             val undo: com.abdelrahmanashraf.horizonplan.domain.repository.Undo = {
-                withContext(io) {
+                db.locked(io) {
                     db.withTransaction {
                         goal?.let { g ->
                             learningDao.upsertGoal(g.goal)

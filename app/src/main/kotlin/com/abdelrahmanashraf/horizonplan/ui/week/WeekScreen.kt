@@ -56,13 +56,13 @@ import com.abdelrahmanashraf.horizonplan.ui.common.formatDate
 import com.abdelrahmanashraf.horizonplan.ui.common.reasonLabel
 
 @Composable
-fun WeekRoute(viewModel: WeekViewModel = hiltViewModel()) {
+fun WeekRoute(onOpenDay: (java.time.LocalDate) -> Unit = {}, viewModel: WeekViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    WeekScreen(state = state, onPlanWeek = viewModel::planWeek, onMessageShown = viewModel::messageShown)
+    WeekScreen(state = state, onPlanWeek = viewModel::planWeek, onMessageShown = viewModel::messageShown, onOpenDay = onOpenDay)
 }
 
 @Composable
-fun WeekScreen(state: WeekUiState, onPlanWeek: () -> Unit, onMessageShown: () -> Unit) {
+fun WeekScreen(state: WeekUiState, onPlanWeek: () -> Unit, onMessageShown: () -> Unit, onOpenDay: (java.time.LocalDate) -> Unit = {}) {
     val snackbar = remember { SnackbarHostState() }
     val resources = androidx.compose.ui.platform.LocalResources.current
     LaunchedEffect(state.message) {
@@ -71,7 +71,7 @@ fun WeekScreen(state: WeekUiState, onPlanWeek: () -> Unit, onMessageShown: () ->
             is WeekMessage.Planned -> if (message.diagnostics.isFeasible) {
                 resources.getString(R.string.replanned)
             } else {
-                resources.getString(R.string.week_plan_bottleneck, message.diagnostics.deferred.size)
+                resources.getQuantityString(R.plurals.week_not_placed, message.diagnostics.deferred.size, message.diagnostics.deferred.size)
             }
             is WeekMessage.Failure -> resources.getString(R.string.error_generic, message.detail)
         }
@@ -98,7 +98,7 @@ fun WeekScreen(state: WeekUiState, onPlanWeek: () -> Unit, onMessageShown: () ->
         ) {
             if (state.isBusy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             item { DiagnosticsBanner(state.diagnostics) }
-            items(state.days, key = { it.date.toEpochDay() }) { day -> DayCapacityCard(day, state.highLoadCap) }
+            items(state.days, key = { it.date.toEpochDay() }) { day -> DayCapacityCard(day, state.highLoadCap, onClick = { onOpenDay(day.date) }) }
             if (state.goals.isNotEmpty()) {
                 item { SectionTitle(stringResource(R.string.week_learning_title)) }
                 items(state.goals, key = { it.goalId }) { goal -> GoalProgressRow(goal) }
@@ -120,7 +120,7 @@ private fun DiagnosticsBanner(diagnostics: PlanDiagnostics?) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.CheckCircle, contentDescription = null)
                 Spacer(Modifier.width(12.dp))
-                Text(stringResource(R.string.week_plan_ok, durationText(diagnostics.scheduledMinutes), diagnostics.solveMillis.toInt()))
+                Text(stringResource(R.string.week_plan_ok, durationText(diagnostics.scheduledMinutes)))
             }
         }
         else -> Card(
@@ -135,7 +135,7 @@ private fun DiagnosticsBanner(diagnostics: PlanDiagnostics?) {
                     Icon(Icons.Outlined.WarningAmber, contentDescription = null)
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        stringResource(R.string.week_plan_bottleneck, diagnostics.deferred.size),
+                        androidx.compose.ui.res.pluralStringResource(R.plurals.week_not_placed, diagnostics.deferred.size, diagnostics.deferred.size),
                         style = MaterialTheme.typography.titleSmall,
                     )
                 }
@@ -166,7 +166,7 @@ private fun DiagnosticsBanner(diagnostics: PlanDiagnostics?) {
 private const val MAX_BANNER_ITEMS = 6
 
 @Composable
-private fun DayCapacityCard(day: DaySummary, highLoadCap: Int) {
+private fun DayCapacityCard(day: DaySummary, highLoadCap: Int, onClick: () -> Unit) {
     val locale = currentLocale()
     val offset = day.date.toEpochDay() - java.time.LocalDate.now().toEpochDay()
     val label = when (offset) {
@@ -176,6 +176,7 @@ private fun DayCapacityCard(day: DaySummary, highLoadCap: Int) {
     }
     val isToday = offset == 0L
     Card(
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         border = if (isToday) androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,

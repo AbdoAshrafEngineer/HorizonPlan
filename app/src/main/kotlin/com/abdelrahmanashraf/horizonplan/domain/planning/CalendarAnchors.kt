@@ -56,7 +56,7 @@ object CalendarAnchors {
                 start = pieceEnd
             }
         }
-        return out.distinctBy { it.id }
+        return out.distinctBy { it.id to it.startMinute }
     }
 
     fun isCalendar(anchor: Anchor): Boolean = anchor.id <= ID_BASE

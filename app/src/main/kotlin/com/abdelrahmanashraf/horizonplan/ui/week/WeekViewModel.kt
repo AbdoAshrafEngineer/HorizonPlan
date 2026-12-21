@@ -26,7 +26,11 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -73,18 +77,28 @@ class WeekViewModel @Inject constructor(
     private val time: TimeProvider,
 ) : ViewModel() {
 
-    private val today = time.today()
+    /** Follows the calendar, so the page is right after midnight too. */
+    private val today = flow {
+        while (true) {
+            emit(time.today())
+            delay(30_000)
+        }
+    }.distinctUntilChanged()
+
     private val local = MutableStateFlow(WeekLocal())
 
-    private val data = combine(
-        schedule.observeRange(today, today.plusDays(HORIZON_DAYS - 1L)),
-        anchors.observePlanningAnchors(),
-        learning.observeGoals(),
-        settings.settings,
-    ) { blocks, anchorList, goals, userSettings -> buildState(blocks, anchorList, goals, userSettings) }
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val data = today.flatMapLatest { day ->
+        combine(
+            schedule.observeRange(day, day.plusDays(HORIZON_DAYS - 1L)),
+            anchors.observePlanningAnchors(),
+            learning.observeGoals(),
+            settings.settings,
+        ) { blocks, anchorList, goals, userSettings -> buildState(day, blocks, anchorList, goals, userSettings) }
+    }
 
     val uiState: StateFlow<WeekUiState> = combine(data, schedule.observeLastPlan(), local) { base, plan, l ->
-        base.copy(diagnostics = plan?.takeIf { it.startEpochDay == today.toEpochDay() }, isBusy = l.isBusy, message = l.message)
+        base.copy(diagnostics = plan?.takeIf { it.startEpochDay == base.days.first().date.toEpochDay() }, isBusy = l.isBusy, message = l.message)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WeekUiState())
 
     fun planWeek() {
@@ -106,6 +120,7 @@ class WeekViewModel @Inject constructor(
     fun messageShown() = local.update { it.copy(message = null) }
 
     private fun buildState(
+        today: LocalDate,
         blocks: List<ScheduledBlock>,
         anchorList: List<Anchor>,
         goals: List<LearningGoal>,

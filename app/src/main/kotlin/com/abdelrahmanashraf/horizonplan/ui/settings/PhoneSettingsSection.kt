@@ -18,6 +18,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -34,14 +36,30 @@ import com.abdelrahmanashraf.horizonplan.ui.common.openUsageAccessSettings
 @Composable
 fun PhoneSettingsSection(settings: PhoneSettings, hasAccess: Boolean, onChange: (PhoneSettings) -> Unit) {
     val context = LocalContext.current
+    // Google Play asks for a clear in-app explanation and a yes right before the system page.
+    var explain by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (explain) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { explain = false },
+            title = { Text(stringResource(R.string.phone_disclosure_title)) },
+            text = { Text(stringResource(R.string.phone_disclosure_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    explain = false
+                    onChange(settings.copy(enabled = true))
+                    openUsageAccessSettings(context)
+                }) { Text(stringResource(R.string.phone_disclosure_agree)) }
+            },
+            dismissButton = { TextButton(onClick = { explain = false }) { Text(stringResource(R.string.voice_online_deny)) } },
+        )
+    }
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Switchable(stringResource(R.string.phone_track), stringResource(R.string.phone_track_hint), settings.enabled) { on ->
-                onChange(settings.copy(enabled = on))
-                if (on && !hasAccess) openUsageAccessSettings(context)
+                if (on && !hasAccess) explain = true else onChange(settings.copy(enabled = on))
             }
             if (!settings.enabled) return@Column
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -55,7 +73,7 @@ fun PhoneSettingsSection(settings: PhoneSettings, hasAccess: Boolean, onChange: 
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f).padding(start = 8.dp),
                 )
-                if (!hasAccess) TextButton(onClick = { openUsageAccessSettings(context) }) { FitText(stringResource(R.string.phone_allow)) }
+                if (!hasAccess) TextButton(onClick = { explain = true }) { FitText(stringResource(R.string.phone_allow)) }
             }
             HorizontalDivider()
             Text(stringResource(R.string.phone_goal), style = MaterialTheme.typography.bodyLarge)

@@ -50,6 +50,11 @@ class VoiceCommandParserTest {
         assertEquals(sunToThu, a.dayMask)
     }
 
+    @Test fun dayRangeWithoutFrom() {
+        assertEquals(sunToThu, anchor("I work from 9 to 5 Sunday to Thursday").dayMask)
+        assertEquals(sunToThu, anchor("Work 9 to 5 Sunday through Thursday").dayMask)
+    }
+
     @Test fun workWeekdays() = assertEquals(sunToThu, anchor("Work from 9 to 5 weekdays").dayMask)
 
     @Test fun gymTwoDaysInferredTimeIsFlagged() {

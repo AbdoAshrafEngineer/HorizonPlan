@@ -35,8 +35,10 @@ data class AnchorDraft(
     val endMinute: Int = 17 * 60,
     val dayMask: Int = Anchor.ALL_DAYS,
     val isActive: Boolean = true,
+    /** Set for a one-time anchor ("dentist on Monday"); [dayMask] is then ignored. */
+    val date: java.time.LocalDate? = null,
 ) {
-    val isValid: Boolean get() = title.isNotBlank() && dayMask != 0 && startMinute != endMinute
+    val isValid: Boolean get() = title.isNotBlank() && (date != null || dayMask != 0) && startMinute != endMinute
 }
 
 data class SettingsUiState(
@@ -146,7 +148,7 @@ class SettingsViewModel @Inject constructor(
     fun newAnchor() = local.update { it.copy(anchorDraft = AnchorDraft()) }
 
     fun editAnchor(anchor: Anchor) = local.update {
-        it.copy(anchorDraft = AnchorDraft(anchor.id, anchor.title, anchor.kind, anchor.startMinute, anchor.endMinute, anchor.dayMask, anchor.isActive))
+        it.copy(anchorDraft = AnchorDraft(anchor.id, anchor.title, anchor.kind, anchor.startMinute, anchor.endMinute, anchor.dayMask, anchor.isActive, anchor.specificEpochDay?.let(java.time.LocalDate::ofEpochDay)))
     }
 
     fun updateAnchorDraft(transform: (AnchorDraft) -> AnchorDraft) =
@@ -161,6 +163,7 @@ class SettingsViewModel @Inject constructor(
         val anchor = Anchor(
             id = d.id, title = d.title.trim(), kind = d.kind, startMinute = d.startMinute,
             endMinute = d.endMinute, dayMask = d.dayMask, isActive = d.isActive,
+            specificEpochDay = d.date?.toEpochDay(),
         )
         if (!d.isActive) {
             persistAndReplan { anchorRepository.save(anchor) }

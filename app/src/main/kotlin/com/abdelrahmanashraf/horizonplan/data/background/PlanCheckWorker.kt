@@ -21,6 +21,7 @@ import com.abdelrahmanashraf.horizonplan.MainActivity
 import com.abdelrahmanashraf.horizonplan.R
 import com.abdelrahmanashraf.horizonplan.data.calendar.CalendarAnchorSource
 import com.abdelrahmanashraf.horizonplan.domain.model.AppLanguage
+import com.abdelrahmanashraf.horizonplan.domain.planning.ActualTime
 import com.abdelrahmanashraf.horizonplan.domain.planning.AnchorExpander
 import com.abdelrahmanashraf.horizonplan.domain.planning.PlanWatch
 import com.abdelrahmanashraf.horizonplan.domain.repository.ScheduleRepository
@@ -44,6 +45,9 @@ interface BackgroundEntryPoint {
     fun settings(): SettingsRepository
     fun calendar(): CalendarAnchorSource
     fun time(): TimeProvider
+    fun tasks(): com.abdelrahmanashraf.horizonplan.domain.repository.TaskRepository
+    fun learning(): com.abdelrahmanashraf.horizonplan.domain.repository.LearningRepository
+    fun anchors(): com.abdelrahmanashraf.horizonplan.domain.repository.AnchorRepository
 }
 
 /**
@@ -63,7 +67,8 @@ class PlanCheckWorker(context: Context, params: WorkerParameters) : CoroutineWor
             val today = e.time().today()
             val now = e.time().nowMinute()
             val blocks = schedule.observeDay(today).first()
-            val missed = PlanWatch.missed(blocks, now)
+            // Give the user the same few minutes to tap Done that the app gives before calling it missed.
+            val missed = PlanWatch.missed(blocks, now - ActualTime.ASK_AFTER_MINUTES)
             val fixed = AnchorExpander.blockedRanges(e.calendar().current(), today)
             val ctx = localized(applicationContext, settings.language)
             val diagnostics = if (missed.isNotEmpty() || PlanWatch.clashes(blocks, fixed, now)) {

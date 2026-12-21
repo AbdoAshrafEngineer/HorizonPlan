@@ -12,16 +12,13 @@
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
     <string name="delete">Delete</string>
-    <string name="done">Done</string>
     <string name="ok">OK</string>
     <string name="add">Add</string>
-    <string name="edit">Edit</string>
     <string name="duration_h_m">%1$dh %2$dm</string>
     <string name="duration_h">%1$dh</string>
     <string name="duration_m">%1$dm</string>
     <string name="time_range">%1$s – %2$s</string>
-    <string name="priority_short">P%1$d</string>
-    <string name="optimizing">Optimizing…</string>
+    <string name="optimizing">Planning…</string>
     <string name="error_generic">Something went wrong: %1$s</string>
 
     <!-- Categories -->
@@ -47,9 +44,7 @@
 
     <!-- Today -->
     <string name="today_title">Today</string>
-    <string name="reoptimize_today">Re-optimize</string>
-    <string name="reoptimize_today_cd">Re-optimize today from now</string>
-    <string name="quick_window">Quick window</string>
+    <string name="reoptimize_today">Re-plan today</string>
     <string name="quick_window_cd">I have a few minutes right now</string>
     <string name="quick_window_title">I have … right now</string>
     <string name="quick_window_empty">Nothing fits that window. Try a longer one.</string>
@@ -67,8 +62,6 @@
     <string name="block_missed">Missed</string>
     <string name="energy_strip_cd">Energy level by hour</string>
     <string name="now_label">Now</string>
-    <string name="reopt_result">Re-optimized in %1$d ms</string>
-    <string name="reopt_result_deferred">Re-optimized. %1$d item(s) moved back to the backlog.</string>
 
     <!-- Week -->
     <string name="week_title">This week</string>
@@ -77,9 +70,8 @@
     <string name="week_load">Deep work %1$s / %2$s</string>
     <string name="week_learning_title">Learning goals</string>
     <string name="week_learning_progress">%1$s of %2$s this week · %3$s planned</string>
-    <string name="week_plan_ok">Everything fits. Planned %1$s in %2$d ms.</string>
-    <string name="week_plan_bottleneck">%1$d item(s) could not be scheduled</string>
-    <string name="week_over_capacity">Demand exceeds capacity by %1$s</string>
+    <string name="week_plan_ok">Everything fits: %1$s planned.</string>
+    <string name="week_over_capacity">You need %1$s more than the free time you have.</string>
     <string name="week_never_planned">Tap “Plan my week” to build your schedule.</string>
     <string name="status_deadline_conflict">Misses deadline</string>
     <string name="status_deferred">Deferred</string>
@@ -92,7 +84,7 @@
     <string name="reason_none">deferred</string>
 
     <!-- Backlog -->
-    <string name="backlog_title">Backlog</string>
+    <string name="backlog_title">Tasks</string>
     <string name="tab_tasks">Tasks</string>
     <string name="tab_learning">Learning</string>
     <string name="add_task">New task</string>
@@ -100,7 +92,6 @@
     <string name="tasks_empty">No tasks yet. Add one with the + button.</string>
     <string name="goals_empty">No learning goals yet.</string>
     <string name="task_due">due %1$s</string>
-    <string name="task_overdue">overdue</string>
     <string name="task_remaining">%1$s left</string>
     <string name="task_title_hint">What needs doing?</string>
     <string name="task_duration">Duration</string>
@@ -111,7 +102,6 @@
     <string name="task_pin">Fixed start time</string>
     <string name="task_pin_day">Day</string>
     <string name="task_pin_time">Time</string>
-    <string name="task_complete_cd">Mark task complete</string>
     <string name="task_split_hint">Longer than 90 min: it will be split into focus blocks.</string>
     <string name="replanned">Plan updated</string>
 
@@ -130,20 +120,20 @@
     <string name="increase_cd">Increase</string>
 
     <!-- Settings -->
-    <string name="settings_title">Energy &amp; anchors</string>
-    <string name="energy_profile">Energy profile</string>
+    <string name="settings_title">Settings</string>
+    <string name="energy_profile">Your energy</string>
     <string name="preset_lark">Morning lark</string>
     <string name="preset_owl">Night owl</string>
     <string name="preset_custom">Custom</string>
     <string name="energy_editor_hint">Drag the bars to shape your day.</string>
     <string name="energy_bar_cd">%1$s, energy %2$d of 10</string>
-    <string name="burnout_title">Anti-burnout</string>
+    <string name="burnout_title">Breaks and deep work</string>
     <string name="high_load_cap">Max deep work per day: %1$s</string>
     <string name="break_after">Break after %1$s of focus</string>
     <string name="break_length">Break length: %1$s</string>
-    <string name="anchors_title">Fixed anchors</string>
-    <string name="anchor_add">Add anchor</string>
-    <string name="anchor_edit_title">Anchor</string>
+    <string name="anchors_title">Fixed times</string>
+    <string name="anchor_add">Add</string>
+    <string name="anchor_edit_title">Fixed time</string>
     <string name="anchor_title_hint">Title</string>
     <string name="anchor_start">Start</string>
     <string name="anchor_end">End</string>
@@ -155,21 +145,12 @@
     <string name="language_system">System</string>
     <string name="language_english">English</string>
     <string name="language_arabic">العربية</string>
-    <string name="advanced_hint">Defaults are tuned. Changes apply on the next plan.</string>
     <string name="reset_defaults">Reset defaults</string>
-    <string name="apply_and_replan">Apply &amp; re-plan</string>
 
     <!-- UX v2 -->
-    <string name="today_next_up">Up next</string>
-    <string name="today_in_progress">In progress</string>
     <string name="today_nothing_left">Nothing left for today</string>
-    <string name="today_progress">%1$s of %2$s done</string>
-    <string name="today_energy_now">Energy now %1$d/10</string>
-    <string name="today_until">until %1$s</string>
-    <string name="today_starts_at">at %1$s</string>
     <string name="today_free_time">Free time?</string>
     <string name="quick_add_hint">Add a task, then press enter</string>
-    <string name="add_task_cd">Add task with details</string>
     <string name="section_overdue">Overdue</string>
     <string name="section_today">Due today</string>
     <string name="section_week">Next 7 days</string>
@@ -243,7 +224,7 @@
     <string name="plan_mode_title">Plan quality</string>
     <string name="plan_mode_fast">Fast</string>
     <string name="plan_mode_best">Best plan</string>
-    <string name="plan_mode_hint">Best plan uses the HiGHS optimizer to find the mathematically best week. It takes a few seconds instead of milliseconds.</string>
+    <string name="plan_mode_hint">Best plan searches longer for the best possible week. It takes a few seconds; Fast is instant.</string>
     <string name="advanced_title">How should I plan?</string>
     <string name="style_hint">Pick a style. Your week is re-planned right away.</string>
     <string name="style_balanced">Balanced</string>
@@ -288,16 +269,6 @@
     <string name="insights_last_days">%1$d days</string>
     <string name="insights_empty_title">No history yet</string>
     <string name="insights_empty_text">Mark blocks as done on the Today screen. Your progress, streaks and best hours will show up here.</string>
-    <string name="stat_focus_time">Focus time</string>
-    <string name="stat_trend_up">▲ %1$d%% vs before</string>
-    <string name="stat_trend_down">▼ %1$d%% vs before</string>
-    <string name="stat_completion">Completed</string>
-    <string name="stat_missed">%1$s missed</string>
-    <string name="stat_streak">Streak</string>
-    <string name="stat_days">%1$d days</string>
-    <string name="stat_best_streak">Best: %1$d days</string>
-    <string name="stat_daily_average">Daily average</string>
-    <string name="stat_active_days">%1$d of %2$d days active</string>
     <string name="chart_daily_title">Daily focus</string>
     <string name="chart_daily_cd">Daily chart: %1$s done, %2$s missed</string>
     <string name="legend_done">Done</string>
@@ -313,9 +284,6 @@
     <string name="how_long_under">Planned %1$s: %2$s less.</string>
     <string name="how_long_same">Same as planned (%1$s).</string>
     <string name="overdue_title">Finished after the deadline</string>
-    <string name="overdue_row">%1$d days late · %2$s</string>
-    <string name="overdue_row_one">1 day late · %1$s</string>
-    <string name="overdue_summary">%1$d tasks finished late, with %2$s extra time.</string>
     <string name="delete_history_title">Delete it and its history?</string>
     <string name="delete_history_text">All its time, done and missed, is removed from Insights and the calendar too.</string>
     <string name="deleted_with_history">Deleted, with its history.</string>
@@ -326,7 +294,6 @@
     <string name="anchor_pinned_clash">Pinned %1$s overlaps %2$s and was kept.</string>
     <string name="pick_day">Pick a day</string>
     <string name="back_to_today">Today</string>
-    <string name="day_summary">Planned %1$s · Did %2$s</string>
     <string name="day_empty_past">Nothing was recorded on this day. Add work you did with "Add work done".</string>
     <string name="day_empty_future">Nothing planned for this day yet.</string>
     <string name="log_work">Add work done</string>
@@ -388,15 +355,11 @@
     <string name="phone_privacy">Everything stays on this phone. HorizonPlan and the home screen are not counted.</string>
     <string name="phone_today">Phone today: %1$s</string>
     <string name="phone_today_goal">Phone today: %1$s of %2$s</string>
-    <string name="phone_over_goal">+%1$s</string>
     <string name="phone_reclaim">You usually spend %1$s on your phone around now. Use it for a task?</string>
     <string name="phone_reclaim_action">Pick a task</string>
     <string name="phone_lane_cd">Phone use</string>
-    <string name="phone_total">Screen time</string>
-    <string name="phone_tracked_days">%1$d days tracked</string>
     <string name="phone_within_goal">%1$d of %2$d days within goal</string>
     <string name="phone_during_work">%1$s of phone time fell inside planned work blocks.</string>
-    <string name="phone_peak_hour">You use your phone most around %1$s.</string>
     <string name="phone_apps_title">Apps (%1$d)</string>
     <string name="phone_opens">%1$d opens</string>
     <string name="phone_show_all">Show all %1$d apps</string>
@@ -476,9 +439,7 @@
     <string name="voice_anchor_label">Name</string>
     <string name="voice_course_label">Course</string>
     <string name="voice_lesson_label">Lesson</string>
-    <string name="voice_weekly">%1$s a week</string>
     <string name="voice_every_day">Every day</string>
-    <string name="voice_flip_ampm">AM/PM was guessed: tap the time to switch.</string>
     <string name="voice_done_anchor">%1$s · %2$s – %3$s · %4$s</string>
     <string name="voice_done_lesson">%1$s · %2$s · %3$s</string>
     <string name="voice_set_dark">Dark mode</string>
@@ -512,31 +473,19 @@
     <string name="guide_courses_count">%1$d courses</string>
     <string name="guide_0_title">Talk to plan</string>
     <string name="guide_0_body">Hold the mic, speak, release. Arabic or English.</string>
-    <string name="guide_0_ex">بنام من 12 ل 8 كل يوم</string>
     <string name="guide_1_title">When do you sleep and work?</string>
     <string name="guide_1_body">These times stay free of tasks.</string>
-    <string name="guide_1_ex1">بنام من 12 بالليل ل 8 الصبح كل يوم</string>
-    <string name="guide_1_ex2">بشتغل من 9 ل 5 من الأحد للخميس</string>
-    <string name="guide_1_ex3">Gym from 7 to 8 pm every Saturday and Monday</string>
+    <string name="guide_1_ex1">I sleep from 12 am to 8 am every day</string>
+    <string name="guide_1_ex2">I work from 9 to 5 Sunday to Thursday</string>
     <string name="guide_2_title">Your city</string>
     <string name="guide_2_body">For prayer times.</string>
-    <string name="guide_2_ex1">شغل مواعيد الصلاة في القاهرة</string>
-    <string name="guide_2_ex2">Prayer times on, Jeddah</string>
+    <string name="guide_2_ex1">Turn on prayer times in Cairo</string>
     <string name="guide_3_title">When do you focus best?</string>
     <string name="guide_3_body">Hard work goes there.</string>
-    <string name="guide_3_ex1">بركز أحسن الصبح</string>
-    <string name="guide_3_ex2">I focus best at night</string>
+    <string name="guide_3_ex1">I focus best in the morning</string>
     <string name="guide_4_title">Your first task</string>
     <string name="guide_4_body">What, how long, by when.</string>
-    <string name="guide_4_ex1">عايز اخلص البيرول موديول ساعتين لحد الأحد ومهم</string>
-    <string name="guide_4_ex2">Call the client tomorrow at 11, 15 minutes</string>
-    <string name="guide_4_ex3">Kotlin course lesson 1, 45 minutes</string>
-    <string name="guide_5_title">Change settings anytime</string>
-    <string name="guide_5_body">The same mic changes settings too. You can open this guide again from Settings.</string>
-    <string name="guide_5_ex1">dark mode</string>
-    <string name="guide_5_ex2">هدف الموبايل ساعتين</string>
-    <string name="guide_5_ex3">break every 90 minutes</string>
-    <string name="guide_5_ex4">وضع رمضان شغال</string>
+    <string name="guide_4_ex1">Finish the payroll module 2 hours by Sunday, important</string>
     <string name="voice_hold_hint">Keep holding the mic while you talk, then release. You can also type below.</string>
     <string name="voice_bar_title">Hold the mic, or type ⌨</string>
     <string name="voice_bar_hint">Tasks, fixed times, lessons or settings</string>
@@ -566,16 +515,34 @@
     <string name="voice_lesson_duration">Lesson length</string>
     <string name="voice_weekly_goal">Weekly goal</string>
     <string name="duration_label">Duration</string>
-    <string name="voice_ai_note">✨ Type picked by the built-in classifier. Change it above if it is wrong.</string>
-    <string name="ai_section">Understanding</string>
-    <string name="ai_hint">A tiny built-in classifier (offline, instant) tells a task from a fixed time or a lesson. Your words stay the title exactly as said, and you always check the card before it is saved.</string>
+    <string name="voice_ai_note">✨ Type chosen from your words. Change it above if it is wrong.</string>
+    <string name="ai_section">Tasks, fixed times and lessons</string>
+    <string name="ai_hint">The app tells them apart from your words, on the phone and offline. Your words stay the title, and you always check the card before it is saved.</string>
     <string name="type_instead">Type instead</string>
     <string name="type_title">Type it</string>
     <string name="type_placeholder">e.g. Finish payroll module 2 hours by Sunday</string>
     <string name="type_send">Understand</string>
-    <string name="ai_corrections">You corrected %1$d sentences. They stay on this phone and can train the next model.</string>
+    <string name="ai_corrections">You corrected %1$d sentences. They stay on this phone unless you share them.</string>
     <string name="ai_corrections_share">Share corrections</string>
     <string name="timeline_back_to_now">Now</string>
     <string name="block_missed_note">Marked missed because its time passed without “done”, or the phone was in use most of it. Its work was moved to a later slot.</string>
     <string name="block_did_it_anyway">I did it, mark done</string>
+    <string name="move_no_room">No free time fits it this week. It stays in your tasks.</string>
+    <string name="anchor_repeats">Every week</string>
+    <string name="anchor_once">One day</string>
+    <string name="phone_disclosure_title">See your phone time?</string>
+    <string name="phone_disclosure_text">HorizonPlan reads which apps you use and for how long, also when it is closed, to show your phone time and compare it with your work.\n\nThis stays on your phone. It is never sent or shared.\n\nOn the next page, choose HorizonPlan and turn on usage access. You can turn it off at any time.</string>
+    <string name="phone_disclosure_agree">Agree and open</string>
+    <plurals name="overdue_summary">
+        <item quantity="one">%1$d task finished late, with %2$s extra time.</item>
+        <item quantity="other">%1$d tasks finished late, with %2$s extra time.</item>
+    </plurals>
+    <plurals name="overdue_row">
+        <item quantity="one">%1$d day late · %2$s</item>
+        <item quantity="other">%1$d days late · %2$s</item>
+    </plurals>
+    <plurals name="week_not_placed">
+        <item quantity="one">%1$d item does not fit this week</item>
+        <item quantity="other">%1$d items do not fit this week</item>
+    </plurals>
 </resources>

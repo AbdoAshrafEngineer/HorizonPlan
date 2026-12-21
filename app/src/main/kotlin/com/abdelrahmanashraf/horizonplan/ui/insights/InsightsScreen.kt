@@ -283,7 +283,7 @@ private fun OverdueCard(i: Insights) {
     val maxDays = i.overdue.maxOf { it.daysLate }.toFloat()
     ChartCard(stringResource(R.string.overdue_title)) {
         Text(
-            stringResource(R.string.overdue_summary, i.overdue.size, durationText(i.overdue.sumOf { it.extra })),
+            androidx.compose.ui.res.pluralStringResource(R.plurals.overdue_summary, i.overdue.size, i.overdue.size, durationText(i.overdue.sumOf { it.extra })),
             style = MaterialTheme.typography.bodyMedium,
         )
         i.overdue.take(8).forEach { t ->
@@ -296,7 +296,7 @@ private fun OverdueCard(i: Insights) {
                 }
                 val real = stringResource(R.string.pace_row, durationText(t.actual), durationText(t.planned))
                 Text(
-                    if (t.daysLate == 1) stringResource(R.string.overdue_row_one, real) else stringResource(R.string.overdue_row, t.daysLate, real),
+                    androidx.compose.ui.res.pluralStringResource(R.plurals.overdue_row, t.daysLate, t.daysLate, real),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
