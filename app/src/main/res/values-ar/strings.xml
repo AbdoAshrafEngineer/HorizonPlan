@@ -390,8 +390,8 @@
     <string name="voice_similar">توجد مهمة مفتوحة مشابهة: «%1$s»</string>
     <string name="voice_add_new">أضف جديدة</string>
     <string name="voice_update_existing">تحديثها</string>
-    <string name="voice_added_one">أُضيفت مهمة (%1$d)</string>
-    <string name="voice_added_many">أُضيفت %1$d مهام</string>
+    <string name="voice_added_one">تمت الإضافة (%1$d)</string>
+    <string name="voice_added_many">تمت الإضافة (%1$d)</string>
     <string name="voice_landed">%1$s · %2$s – %3$s</string>
     <string name="voice_not_planned">لم توضع في الخطة خلال الأسبوعين القادمين</string>
     <string name="voice_updated">تم التحديث</string>

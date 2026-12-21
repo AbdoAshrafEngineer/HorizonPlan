@@ -79,6 +79,14 @@ android {
             // Upload key when provided (Play builds); otherwise the debug key so it still installs locally.
             signingConfig = if (uploadStore != null) signingConfigs.getByName("upload") else signingConfigs.getByName("debug")
         }
+        // The APK people install from GitHub: as fast and small as the Play build, but with the same id and key
+        // as earlier test APKs, so it installs over them and keeps their data.
+        create("beta") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
     }
 
     compileOptions {

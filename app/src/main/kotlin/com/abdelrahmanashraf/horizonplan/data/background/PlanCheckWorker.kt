@@ -105,7 +105,7 @@ class PlanCheckWorker(context: Context, params: WorkerParameters) : CoroutineWor
         val body = buildString {
             if (missedCount > 0) append(ctx.resources.getQuantityString(R.plurals.alert_missed_body, missedCount, missedCount))
             else append(ctx.getString(R.string.alert_clash_body))
-            next?.let { (title, start) -> append("\n").append(ctx.getString(R.string.alert_next, title, formatClock(start, locale))) }
+            next?.let { (title, start) -> append("\n").append(ctx.getString(R.string.alert_next, com.abdelrahmanashraf.horizonplan.ui.common.bidi(title), formatClock(start, locale))) }
         }
         notify(ctx, REPLAN_ID, ctx.getString(R.string.alert_replanned_title), body)
     }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -82,7 +83,7 @@ fun HorizonNavHost(welcomeViewModel: WelcomeViewModel = hiltViewModel()) {
                         }
                     },
                     icon = { Icon(dest.icon, contentDescription = null) },
-                    label = { com.abdelrahmanashraf.horizonplan.ui.common.FitText(stringResource(dest.label), style = androidx.compose.material3.MaterialTheme.typography.labelMedium) },
+                    label = { com.abdelrahmanashraf.horizonplan.ui.common.FitText(stringResource(dest.label), style = androidx.compose.material3.MaterialTheme.typography.labelMedium, minSize = 7.sp) },
                 )
             }
         },

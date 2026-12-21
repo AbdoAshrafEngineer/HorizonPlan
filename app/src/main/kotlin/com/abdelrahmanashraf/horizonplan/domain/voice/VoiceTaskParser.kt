@@ -135,7 +135,7 @@ class VoiceTaskParser(
 
     private fun known(w: String) = w in NUMBER_WORDS || w in SEPARATORS || w in PRIORITY_WORDS ||
         w in DAY_WORDS || w in FILLER || w in HALF_WORDS || w == "ربع" || w == "تلت" || w == "بعدين" ||
-        w == "الساعه" || w == "ساعه" || w == "ساعتين" || w == "كمان" || w == "مهم" || w == "بكره" ||
+        w == "الساعه" || w == "ساعه" || w == "ساعتين" || w == "كمان" || w == "مهم" || w == "بكره" || w == "غدا" || w == "اليوم" ||
         w.startsWith("ال") && w.substring(2) in DAY_WORDS
 
     // ------------------------------------------------------------------ tagging
@@ -309,10 +309,12 @@ class VoiceTaskParser(
         val s2 = w(t, j + 1)
         fun ok(len: Int, d: LocalDate) = (j + len - i) to Tag.Date(d) as Tag
         when {
-            s in setOf("النهارده", "النهاردا", "today", "tonight", "انهارده", "الليله") -> return ok(1, today)
+            s in setOf("النهارده", "النهاردا", "today", "tonight", "انهارده", "الليله", "اليوم") && !(s == "اليوم" && w(t, j - 1) == "كل") -> return ok(1, today)
             s in setOf("بالليل", "بليل") && j == i -> return ok(1, today)
-            s == "بعد" && s2 in setOf("بكره", "بكرا") -> return ok(2, today.plusDays(2))
+            s == "بعد" && s2 in setOf("بكره", "بكرا", "غد", "الغد") -> return ok(2, today.plusDays(2))
             s in setOf("بكره", "بكرا", "tomorrow") -> return ok(1, today.plusDays(1))
+            // "غدا" is tomorrow in standard Arabic, but lunch in "اعمل غدا".
+            s == "غدا" && w(t, j - 1) !in LUNCH_VERBS -> return ok(1, today.plusDays(1))
             s == "day" && s2 == "after" && w(t, j + 2) == "tomorrow" -> return ok(3, today.plusDays(2))
             s == "بعد" && s2 == "يومين" -> return ok(2, today.plusDays(2))
             s == "بعد" && s2 == "يوم" -> return ok(2, today.plusDays(1))
@@ -548,6 +550,9 @@ class VoiceTaskParser(
             }
             return b.toString().trim()
         }
+
+        /** Words that make a following "غدا" lunch, not tomorrow. */
+        internal val LUNCH_VERBS = setOf("اعمل", "عمل", "حضر", "احضر", "تحضير", "جهز", "تجهيز", "اطبخ", "طبخ", "اكل", "وجبه", "اشتري", "شراء")
 
         internal val NUMBER_WORDS = mapOf(
             "one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5, "six" to 6, "seven" to 7, "eight" to 8,

@@ -65,6 +65,7 @@ fun FitText(
     text: String,
     modifier: Modifier = Modifier,
     style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.labelLarge,
+    minSize: androidx.compose.ui.unit.TextUnit = 10.sp,
 ) {
     val color = androidx.compose.material3.LocalContentColor.current
     androidx.compose.foundation.text.BasicText(
@@ -73,7 +74,7 @@ fun FitText(
         style = style.merge(color = color, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
         maxLines = 1,
         autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(
-            minFontSize = 10.sp,
+            minFontSize = minSize,
             maxFontSize = style.fontSize,
             stepSize = 0.5.sp,
         ),

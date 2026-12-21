@@ -29,8 +29,8 @@ Download the `.aab` artifact when it finishes. Each run gets a higher version co
 
 ## Before you switch your own phone to the Play version
 
-The test APK from GitHub and the Play version are signed with different keys, so Android will not update one
-with the other. You have to uninstall the test APK first, and that deletes its tasks and history.
+The test APK from GitHub and the Play version are two separate apps (`...horizonplan.debug` and `...horizonplan`).
+They can sit side by side, but tasks and history do not move from one to the other.
 
 ## 4. Play Console
 

@@ -46,6 +46,9 @@ fun formatClock(minuteOfDay: Int, locale: Locale): String {
     )
 }
 
+/** User text inside a sentence of the other direction (an Arabic title in English, or the reverse) stays in one piece. */
+fun bidi(text: String): String = android.text.BidiFormatter.getInstance().unicodeWrap(text)
+
 /** "50%" in the reader's own digits. */
 fun percentText(percent: Int, locale: Locale): String = java.text.NumberFormat.getPercentInstance(locale).format(percent / 100.0)
 

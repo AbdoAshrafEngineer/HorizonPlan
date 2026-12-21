@@ -307,7 +307,7 @@ private fun GoalList(goals: List<LearningGoal>, weekStartEpochDay: Long, onEdit:
                     Spacer(Modifier.height(8.dp))
                     goal.modules.forEach { module ->
                         Text(
-                            "${module.orderIndex + 1}. ${module.title} — " +
+                            String.format(currentLocale(), "%d. ", module.orderIndex + 1) + com.abdelrahmanashraf.horizonplan.ui.common.bidi(module.title) + " — " +
                                 stringResource(R.string.goal_module_progress, durationText(module.completedMinutes), durationText(module.totalMinutes)),
                             style = MaterialTheme.typography.bodyMedium,
                             textDecoration = if (module.isComplete) TextDecoration.LineThrough else null,

@@ -144,8 +144,25 @@ class VoiceCommandParser(
             .replace(Regex("[,،;؛]"), "")
             .replace(Regex("([\\p{L}])(\\d)"), "$1 $2")
             .replace(Regex("(\\d)([\\p{L}&&[^:]])"), "$1 $2")
-        return n.split(Regex("\\s+")).joinToString(" ") { w -> VoiceTaskParser.NUMBER_WORDS[w]?.toString() ?: w }
+        return standardArabic(n.split(Regex("\\s+")).map { w -> VoiceTaskParser.NUMBER_WORDS[w]?.toString() ?: w }).joinToString(" ")
             .replace("نص الليل", "12 بالليل").replace("midnight", "12 am").replace("noon", "12 pm")
+    }
+
+    /** Standard Arabic day and time words become the everyday ones the rules below know (same word count). */
+    private fun standardArabic(w: List<String>): List<String> = w.mapIndexed { i, word ->
+        val before = w.getOrNull(i - 1)
+        when (word) {
+            "اليوم" -> if (before == "كل") word else "النهارده"
+            "الظهر", "ظهرا" -> if (before?.toIntOrNull() != null) "الضهر" else word
+            "ليلا" -> "بالليل"
+            // "غدا" is tomorrow, unless it is the thing itself: lunch.
+            "غدا" -> {
+                val hasSubject = w.any { it != word && it.toIntOrNull() == null && it !in ANCHOR_GLUE && VoiceTaskParser.DAY_WORDS[it.removePrefix("ال")] == null }
+                val lunch = !hasSubject || "كل" in w || before in VoiceTaskParser.LUNCH_VERBS || (i == 0 && w.getOrNull(1) == "مع")
+                if (lunch) word else "بكره"
+            }
+            else -> word
+        }
     }
 
     private fun Regex.anyIn(n: String) = containsMatchIn(" $n ")
@@ -379,6 +396,7 @@ class VoiceCommandParser(
         if (words("every day", "everyday", "daily", "كل يوم", "يوميا", "كل الايام").anyIn(n)) return Anchor.ALL_DAYS to null
         if (Regex("weekdays|work ?days|ايام الشغل|ايام العمل|ايام الدوام|ايام الاسبوع").containsMatchIn(n)) return workDays() to null
         if (words("today", "tonight", "النهارده", "النهارده").anyIn(n)) return Anchor.ALL_DAYS to today
+        if (Regex("day after tomorrow|بعد (بكره|بكرا|غد|الغد)(?=\\s|$)").containsMatchIn(n)) return Anchor.ALL_DAYS to today.plusDays(2)
         if (words("tomorrow", "بكره", "بكرا").anyIn(n)) return Anchor.ALL_DAYS to today.plusDays(1)
         // "(from) Sunday to Thursday" / "من الاحد للخميس"
         val dayRe = Regex("(?:(?:from|من)\\s+)?(?:يوم\\s+)?(\\S+)\\s+(?:to|through|till|until|لحد|الي|لل|ل)\\s*(?:يوم\\s+)?(\\S+)")
@@ -495,7 +513,7 @@ class VoiceCommandParser(
             "i", "i'm", "im", "my", "from", "to", "at", "on", "every", "each", "day", "days", "daily", "the", "and", "is", "usually",
             "انا", "عندي", "بكون", "من", "ل", "لل", "الي", "لحد", "كل", "يوم", "يوميا", "الساعه", "و", "في", "عاده", "دايما",
             "بنام", "انام", "هنام", "بشتغل", "sleep", "work", "نوم", "شغل", "الشغل", "النوم", "weekdays", "ايام",
-            "am", "pm", "الصبح", "بالليل", "بليل", "مساء", "العصر", "الضهر", "today", "tomorrow", "بكره", "النهارده",
+            "am", "pm", "الصبح", "بالليل", "بليل", "مساء", "العصر", "الضهر", "today", "tomorrow", "after", "بكره", "بكرا", "بعد", "غد", "الغد", "النهارده",
         )
     }
 }

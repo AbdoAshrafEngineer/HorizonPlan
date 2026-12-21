@@ -150,7 +150,7 @@ private fun DiagnosticsBanner(diagnostics: PlanDiagnostics?) {
                         if (item.status == DeferStatus.DEADLINE_CONFLICT) R.string.status_deadline_conflict else R.string.status_deferred,
                     )
                     Text(
-                        "• ${item.title} (${durationText(item.minutes)}) — $status: ${reasonLabel(item.reason)}",
+                        "• ${com.abdelrahmanashraf.horizonplan.ui.common.bidi(item.title)} (${durationText(item.minutes)}) — $status: ${reasonLabel(item.reason)}",
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(top = 4.dp),
                     )

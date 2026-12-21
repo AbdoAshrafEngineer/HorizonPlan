@@ -240,4 +240,11 @@ class VoiceTaskParserTest {
     }
 
     @Test fun sameWeekdayMeansNextWeek() = assertEquals(day(13), one("Report 1 hour Sunday").deadline)
+
+    @Test fun standardArabicDays() {
+        assertEquals(day(7), one("كتابة التقرير ساعة غدًا").deadline)
+        assertEquals(day(8), one("كتابة التقرير ساعة بعد غد").deadline)
+        assertEquals(day(6), one("مراجعة الفواتير ساعة اليوم").deadline)
+        assertEquals(false, one("تحضير غدا ساعة").deadlineSaid)   // lunch, not tomorrow
+    }
 }

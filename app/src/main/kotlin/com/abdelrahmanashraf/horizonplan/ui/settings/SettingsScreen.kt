@@ -479,7 +479,7 @@ private fun AnchorEditorDialog(
 /** "Moved 2 items after Meeting." plus a warning for pinned work the anchor covers. */
 internal fun anchorRoomText(res: android.content.res.Resources, room: com.abdelrahmanashraf.horizonplan.domain.repository.AnchorRoom): String {
     val parts = mutableListOf<String>()
-    if (room.moved > 0) parts += res.getQuantityString(R.plurals.anchor_moved, room.moved, room.moved, room.anchorTitle)
+    if (room.moved > 0) parts += res.getQuantityString(R.plurals.anchor_moved, room.moved, room.moved, com.abdelrahmanashraf.horizonplan.ui.common.bidi(room.anchorTitle))
     if (room.pinnedClashes.isNotEmpty()) parts += res.getString(R.string.anchor_pinned_clash, room.pinnedClashes.joinToString(", "), room.anchorTitle)
     return parts.joinToString(" ")
 }

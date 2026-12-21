@@ -50,6 +50,21 @@ class VoiceCommandParserTest {
         assertEquals(sunToThu, a.dayMask)
     }
 
+    @Test fun standardArabicTomorrowIsNotEveryDay() {
+        val a = anchor("اجتماع مع العميل غدًا من 3 إلى 4")
+        assertEquals(today.plusDays(1), a.date)
+        assertEquals("اجتماع مع العميل", a.title)
+        assertEquals(today.plusDays(2), anchor("اجتماع مع العميل بعد غد من 3 إلى 4").date)
+        assertEquals(today, anchor("اجتماع مع العميل اليوم من 3 إلى 4").date)
+        assertEquals(today.plusDays(2), anchor("Client meeting day after tomorrow from 3 to 4").date)
+    }
+
+    @Test fun lunchIsStillLunch() {
+        val a = anchor("غدا من 2 ل 3 كل يوم")
+        assertEquals(null, a.date)
+        assertEquals(Anchor.ALL_DAYS, a.dayMask)
+    }
+
     @Test fun dayRangeWithoutFrom() {
         assertEquals(sunToThu, anchor("I work from 9 to 5 Sunday to Thursday").dayMask)
         assertEquals(sunToThu, anchor("I work from 9 to 5 Sunday through Thursday").dayMask)

@@ -395,8 +395,8 @@
     <string name="voice_similar">Similar open task: “%1$s”</string>
     <string name="voice_add_new">Add new</string>
     <string name="voice_update_existing">Update it</string>
-    <string name="voice_added_one">Added %1$d task</string>
-    <string name="voice_added_many">Added %1$d tasks</string>
+    <string name="voice_added_one">Added %1$d item</string>
+    <string name="voice_added_many">Added %1$d items</string>
     <string name="voice_landed">%1$s · %2$s – %3$s</string>
     <string name="voice_not_planned">Not placed in the next two weeks</string>
     <string name="voice_updated">Updated</string>
@@ -520,7 +520,7 @@
     <string name="type_instead">Type instead</string>
     <string name="type_title">Type it</string>
     <string name="type_placeholder">e.g. Finish payroll module 2 hours by Sunday</string>
-    <string name="type_send">Understand</string>
+    <string name="type_send">Continue</string>
     <string name="ai_corrections">You corrected %1$d sentences. They stay on this phone unless you share them.</string>
     <string name="ai_corrections_share">Share corrections</string>
     <string name="timeline_back_to_now">Now</string>

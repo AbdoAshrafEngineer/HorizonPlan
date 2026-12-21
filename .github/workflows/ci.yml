@@ -54,8 +54,10 @@ jobs:
         run: ./gradlew :app:testDebugUnitTest || { grep -rh -A8 '<failure' app/build/test-results/ | head -150; exit 1; }
       - name: Lint
         run: ./gradlew :app:lintDebug || { cat app/build/reports/lint-results-debug.txt 2>/dev/null || find app/build -name 'lint-results*.txt' -exec cat {} +; exit 1; }
-      - name: Release build (R8 minified, verifies keep rules)
-        run: ./gradlew :app:assembleRelease --stacktrace
+      - name: Optimised build (same rules as the Play build)
+        run: |
+          ./gradlew :app:assembleBeta --stacktrace
+          ls -la app/build/outputs/apk/beta/
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -75,11 +77,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk HorizonPlan.apk
+          cp app/build/outputs/apk/beta/app-beta.apk HorizonPlan.apk
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest HorizonPlan.apk \
             --title "HorizonPlan (latest build)" \
-            --notes "Debug APK built from ${GITHUB_SHA::7}. Download HorizonPlan.apk on your Android phone and open it to install."
+            --notes "Optimised test APK built from ${GITHUB_SHA::7}. Download HorizonPlan.apk on your Android phone and open it to install."
 
   device-tests:
     # Instrumented tests (Room DAO, real JNI solver incl. HiGHS, Compose UI) on an x86_64 emulator.
@@ -111,6 +113,7 @@ jobs:
           script: |
             chmod +x gradlew && ./gradlew :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || { find app/build/outputs/androidTest-results -name '*.xml' -exec grep -h -B2 -A12 -E '<failure|<error' {} + | head -200; find app/build/outputs/androidTest-results -name '*.txt' -exec tail -40 {} +; exit 1; }
             adb pull /sdcard/Android/data/com.abdelrahmanashraf.horizonplan.debug/files/screens screens || true
+            ./gradlew :app:assembleBeta && bash .github/scripts/smoke.sh
       - name: Upload device test reports
         if: always()
         uses: actions/upload-artifact@v4
