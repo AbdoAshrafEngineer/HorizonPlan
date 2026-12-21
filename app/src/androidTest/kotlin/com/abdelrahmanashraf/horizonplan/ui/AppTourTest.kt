@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.core.os.LocaleListCompat
@@ -109,6 +110,12 @@ class AppTourTest {
         tap("nav_week"); shot("${p}_04_week")
         tap("nav_backlog"); shot("${p}_05_tasks")
         tap("add_item"); shot("${p}_06_task_editor"); back()
+        tap("tab_learning"); shot("${p}_06b_learning")
+        tap("voice_type")
+        compose.onNodeWithTag("voice_type_field").performTextInput(if (p == "ar") "اجتماع مع العميل غدا من 3 الى 4" else "Finish the payroll module 2 hours by Sunday, important")
+        shot("${p}_06c_type")
+        tap("voice_type_send"); Thread.sleep(800); shot("${p}_06d_review")
+        tap("voice_save"); Thread.sleep(2500); shot("${p}_06e_added"); tap("voice_undo"); Thread.sleep(1500)
         tap("nav_insights"); shot("${p}_07_insights")
         compose.onAllNodes(hasScrollAction()).onFirst().performTouchInput { swipeUp() }
         shot("${p}_08_insights_more")

@@ -130,7 +130,7 @@ fun BacklogRoute(viewModel: BacklogViewModel = hiltViewModel()) {
         Column(Modifier.padding(padding).fillMaxSize()) {
             PrimaryTabRow(selectedTabIndex = tab) {
                 Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.tab_tasks)) })
-                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.tab_learning)) })
+                Tab(selected = tab == 1, onClick = { tab = 1 }, modifier = Modifier.testTag("tab_learning"), text = { Text(stringResource(R.string.tab_learning)) })
             }
             if (state.isBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (tab == 0) {
@@ -243,7 +243,7 @@ private fun TaskList(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        "${stringResource(section.title)} (${sectionTasks.size})",
+                        stringResource(section.title) + String.format(locale, " (%d)", sectionTasks.size),
                         style = MaterialTheme.typography.titleSmall,
                         color = if (section == TaskSection.OVERDUE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                         modifier = Modifier.weight(1f),

@@ -152,7 +152,8 @@ fun PrayerSettingsSection(
                 else -> Cities.byId(location.name)?.let { cityName(it) } ?: location.name
             }
             Text(stringResource(R.string.prayer_city, place), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 12.dp))
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Wraps to two lines on narrow phones instead of squeezing the second button.
+            androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { pickCity = true }) {
                     Icon(Icons.Outlined.LocationCity, contentDescription = null)
                     Spacer(Modifier.size(6.dp))

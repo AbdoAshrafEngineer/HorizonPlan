@@ -198,12 +198,14 @@ private fun DayCapacityCard(day: DaySummary, highLoadCap: Int, onClick: () -> Un
                     )
                 }
                 Spacer(Modifier.width(12.dp))
-                Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Text(
-                    stringResource(R.string.week_free_of, durationText(day.plannedMinutes), durationText(day.freeMinutes)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Column(Modifier.weight(1f)) {
+                    Text(label, style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        stringResource(R.string.week_free_of, durationText(day.plannedMinutes), durationText(day.freeMinutes)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             Spacer(Modifier.height(8.dp))
             LinearProgressIndicator(

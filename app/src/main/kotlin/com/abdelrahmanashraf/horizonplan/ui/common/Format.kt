@@ -46,6 +46,9 @@ fun formatClock(minuteOfDay: Int, locale: Locale): String {
     )
 }
 
+/** "50%" in the reader's own digits. */
+fun percentText(percent: Int, locale: Locale): String = java.text.NumberFormat.getPercentInstance(locale).format(percent / 100.0)
+
 /** True when the locale shows times with AM/PM. */
 fun uses12Hour(locale: Locale): Boolean =
     java.time.format.DateTimeFormatterBuilder.getLocalizedDateTimePattern(null, FormatStyle.SHORT, java.time.chrono.IsoChronology.INSTANCE, locale).contains('a')

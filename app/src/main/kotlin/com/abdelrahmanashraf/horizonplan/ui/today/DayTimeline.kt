@@ -74,7 +74,9 @@ import com.abdelrahmanashraf.horizonplan.ui.theme.LocalHorizonPalette
 
 /** 90 dp per hour: easy to read and tap; a 15-minute block (22 dp) still shows its title. */
 private val MinuteHeight: Dp = 1.5.dp
-private val HourLabelWidth = 46.dp
+/** Grows with the phone's text size so "10 AM" is never cut. */
+private val HourLabelWidth: Dp
+    @Composable get() = 46.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.7f)
 private val EnergyStripWidth = 3.dp
 /** Space above 00:00 so its label is not cut off. */
 private val TopInset = 10.dp
@@ -287,7 +289,7 @@ fun DayTimeline(
                     .offset { IntOffset(0, nowY - chipHalf) }
                     .padding(start = 2.dp)
                     .width(HourLabelWidth - 4.dp)
-                    .height(16.dp),
+                    .height(16.dp * density.fontScale.coerceAtLeast(1f)),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(

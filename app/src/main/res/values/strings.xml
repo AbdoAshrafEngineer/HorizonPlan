@@ -277,7 +277,6 @@
     <string name="chart_best_time_title">Your best time</string>
     <string name="chart_best_time_text">You get the most done when you start around %1$s.</string>
     <string name="history_title">History</string>
-    <string name="history_day_summary">%1$s done · %2$d blocks</string>
     <string name="how_long_title">How long did it take?</string>
     <string name="how_long_label">Real time</string>
     <string name="how_long_over">Planned %1$s: %2$s extra.</string>
@@ -308,7 +307,7 @@
     <string name="next_at">NEXT · %1$s</string>
     <string name="free_gap">Free %1$s</string>
     <string name="done_short">Done</string>
-    <string name="block_move_day">Move to another day</string>
+    <string name="block_move_day">Move day</string>
     <string name="moved_to_day">Moved to %1$s.</string>
     <string name="moved_deadline_too">Deadline moved to %1$s too.</string>
     <string name="show_day">Show</string>
@@ -544,5 +543,9 @@
     <plurals name="week_not_placed">
         <item quantity="one">%1$d item does not fit this week</item>
         <item quantity="other">%1$d items do not fit this week</item>
+    </plurals>
+    <plurals name="history_day_summary">
+        <item quantity="one">%1$s done · %2$d block</item>
+        <item quantity="other">%1$s done · %2$d blocks</item>
     </plurals>
 </resources>

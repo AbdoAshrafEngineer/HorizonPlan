@@ -79,7 +79,7 @@ internal fun DayHeader(
             ) {
                 val planned = state.plannedMinutes
                 val did = state.didMinutes
-                ProgressRing(fraction = if (planned > 0) did / planned.toFloat() else 0f, label = if (planned > 0) "${Math.round(100.0 * did / planned)}%" else "–")
+                ProgressRing(fraction = if (planned > 0) did / planned.toFloat() else 0f, label = if (planned > 0) com.abdelrahmanashraf.horizonplan.ui.common.percentText(Math.round(100.0 * did / planned).toInt(), com.abdelrahmanashraf.horizonplan.ui.common.currentLocale()) else "–")
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Stat(stringResource(R.string.headline_planned), durationText(planned))

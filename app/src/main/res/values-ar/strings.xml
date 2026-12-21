@@ -268,7 +268,6 @@
     <string name="chart_best_time_title">أفضل وقت لك</string>
     <string name="chart_best_time_text">تنجز أكثر عندما تبدأ حوالي %1$s.</string>
     <string name="history_title">السجل</string>
-    <string name="history_day_summary">أنجزت %1$s · %2$d فترة</string>
     <string name="how_long_title">كم استغرقت؟</string>
     <string name="how_long_label">الوقت الفعلي</string>
     <string name="how_long_over">المخطط %1$s: زيادة %2$s.</string>
@@ -303,7 +302,7 @@
     <string name="next_at">التالي · %1$s</string>
     <string name="free_gap">وقت فارغ %1$s</string>
     <string name="done_short">تم</string>
-    <string name="block_move_day">نقل إلى يوم آخر</string>
+    <string name="block_move_day">نقل ليوم آخر</string>
     <string name="moved_to_day">نُقلت إلى %1$s.</string>
     <string name="moved_deadline_too">ونُقل الموعد النهائي إلى %1$s أيضًا.</string>
     <string name="show_day">عرض</string>
@@ -482,7 +481,7 @@
     <string name="guide_4_body">ما هي، وكم تستغرق، ومتى موعدها.</string>
     <string name="guide_4_ex1">عايز اخلص البيرول موديول ساعتين لحد الأحد ومهم</string>
     <string name="voice_hold_hint">أبقِ إصبعك على الميكروفون أثناء الكلام ثم ارفعه. يمكنك أيضًا الكتابة أدناه.</string>
-    <string name="voice_bar_title">اضغط مطولًا على الميكروفون، أو اكتب ⌨</string>
+    <string name="voice_bar_title">اضغط وتكلّم، أو اكتب ⌨</string>
     <string name="voice_bar_hint">مهام، أوقات ثابتة، دروس أو إعدادات</string>
     <string name="voice_offline_how">نزّله مرة واحدة ليعمل الصوت بدون إنترنت. في الهواتف الأقدم: تطبيق Google ← الإعدادات ← الصوت ← التعرّف على الكلام بلا إنترنت.</string>
     <string name="voice_offline_download">تنزيل الصوت بدون إنترنت</string>
@@ -555,5 +554,13 @@
         <item quantity="few">%1$d عناصر لا يتسع لها هذا الأسبوع</item>
         <item quantity="many">%1$d عنصرًا لا يتسع لها هذا الأسبوع</item>
         <item quantity="other">%1$d عنصر لا يتسع لها هذا الأسبوع</item>
+    </plurals>
+    <plurals name="history_day_summary">
+        <item quantity="zero">أنجزت %1$s</item>
+        <item quantity="one">أنجزت %1$s · فترة واحدة</item>
+        <item quantity="two">أنجزت %1$s · فترتان</item>
+        <item quantity="few">أنجزت %1$s · %2$d فترات</item>
+        <item quantity="many">أنجزت %1$s · %2$d فترة</item>
+        <item quantity="other">أنجزت %1$s · %2$d فترة</item>
     </plurals>
 </resources>

@@ -82,7 +82,7 @@ fun HorizonNavHost(welcomeViewModel: WelcomeViewModel = hiltViewModel()) {
                         }
                     },
                     icon = { Icon(dest.icon, contentDescription = null) },
-                    label = { Text(stringResource(dest.label)) },
+                    label = { com.abdelrahmanashraf.horizonplan.ui.common.FitText(stringResource(dest.label), style = androidx.compose.material3.MaterialTheme.typography.labelMedium) },
                 )
             }
         },

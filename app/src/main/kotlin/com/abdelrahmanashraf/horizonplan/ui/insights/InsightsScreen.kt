@@ -186,7 +186,7 @@ private fun HeadlineCard(i: Insights) {
             HeadlineNumber(stringResource(R.string.headline_did), durationText(i.actualMinutes), Modifier.weight(1f))
             if (i.plannedMinutes > 0) {
                 Text(
-                    "${Math.round(100.0 * i.actualMinutes / i.plannedMinutes)}%",
+                    com.abdelrahmanashraf.horizonplan.ui.common.percentText(Math.round(100.0 * i.actualMinutes / i.plannedMinutes).toInt(), com.abdelrahmanashraf.horizonplan.ui.common.currentLocale()),
                     style = MaterialTheme.typography.headlineMedium,
                     color = Color.White,
                 )
@@ -467,14 +467,14 @@ private fun HistoryDay(day: DayStats, phoneMinutes: Int? = null) {
                 Column(Modifier.weight(1f)) {
                     Text(formatDate(day.date, locale, "EEEE d MMM"), style = MaterialTheme.typography.titleSmall)
                     Text(
-                        stringResource(R.string.history_day_summary, durationText(day.doneMinutes), day.doneBlocks.size + day.missedBlocks.size) +
+                        (day.doneBlocks.size + day.missedBlocks.size).let { n -> androidx.compose.ui.res.pluralStringResource(R.plurals.history_day_summary, n, durationText(day.doneMinutes), n) } +
                             (phoneMinutes?.takeIf { it > 0 }?.let { " · " + stringResource(R.string.history_phone, durationText(it)) } ?: ""),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Text(
-                    if (total == 0) "—" else "${Math.round(100.0 * day.doneMinutes / total)}%",
+                    if (total == 0) "—" else com.abdelrahmanashraf.horizonplan.ui.common.percentText(Math.round(100.0 * day.doneMinutes / total).toInt(), locale),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
